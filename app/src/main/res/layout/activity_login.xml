@@ -219,6 +219,7 @@
                         android:autofillHints="password"
                         android:background="@null"
                         android:hint="@string/password_hint"
+                        android:imeOptions="actionDone"
                         android:inputType="textPassword"
                         android:maxLines="1"
                         android:textColor="@color/nordic_obsidian_navy"
@@ -249,6 +250,22 @@
                     android:textStyle="bold"
                     android:visibility="gone"
                     tools:text="Vui lòng nhập mật khẩu"
+                    tools:visibility="visible" />
+
+                <!-- General / Network / Locked Account Error Banner -->
+                <TextView
+                    android:id="@+id/tvErrorGeneral"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_nordic_input_error"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="8dp"
+                    android:textColor="@color/nordic_error_rose"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    tools:text="Tài khoản của bạn đã bị khóa bởi quản trị viên"
                     tools:visibility="visible" />
 
                 <!-- Checkbox & Forgot Password Row -->

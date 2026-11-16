@@ -23,4 +23,9 @@ public final class Constants {
     // Intent extras
     public static final String EXTRA_EMAIL = "extra_email";
     public static final String EXTRA_OTP = "extra_otp";
+    public static final String EXTRA_FULL_NAME = "extra_full_name";
+    public static final String EXTRA_PHONE = "extra_phone";
+    public static final String EXTRA_PASSWORD = "extra_password";
+    public static final String EXTRA_ROLE = "extra_role";
+    public static final String EXTRA_REMAINING_COOLDOWN = "extra_remaining_cooldown";
 }

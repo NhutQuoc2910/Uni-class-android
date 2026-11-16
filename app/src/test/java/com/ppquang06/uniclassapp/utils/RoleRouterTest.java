@@ -28,4 +28,26 @@ public class RoleRouterTest {
         assertEquals(StudentMainActivity.class, RoleRouter.resolveTargetActivity("ROLE_STUDENT"));
         assertEquals(StudentMainActivity.class, RoleRouter.resolveTargetActivity(null));
     }
+
+    @Test
+    public void isValidAuthPayload_checksTokenAndUser() {
+        assertFalse(RoleRouter.isValidAuthPayload(null));
+
+        com.ppquang06.uniclassapp.data.model.response.AuthResponse missingUser =
+                new com.ppquang06.uniclassapp.data.model.response.AuthResponse();
+        missingUser.setToken("jwt-token");
+        assertFalse(RoleRouter.isValidAuthPayload(missingUser));
+
+        com.ppquang06.uniclassapp.data.model.response.AuthResponse blankToken =
+                new com.ppquang06.uniclassapp.data.model.response.AuthResponse();
+        blankToken.setToken("   ");
+        blankToken.setUser(new com.ppquang06.uniclassapp.data.model.response.UserResponse());
+        assertFalse(RoleRouter.isValidAuthPayload(blankToken));
+
+        com.ppquang06.uniclassapp.data.model.response.AuthResponse valid =
+                new com.ppquang06.uniclassapp.data.model.response.AuthResponse();
+        valid.setToken("jwt-token");
+        valid.setUser(new com.ppquang06.uniclassapp.data.model.response.UserResponse());
+        assertTrue(RoleRouter.isValidAuthPayload(valid));
+    }
 }

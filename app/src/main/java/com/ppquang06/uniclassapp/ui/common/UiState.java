@@ -25,12 +25,18 @@ public class UiState<T> {
     private final String message;
     @Nullable
     private final Throwable error;
+    private final int errorCode;
 
     public UiState(Status status, @Nullable T data, @Nullable String message, @Nullable Throwable error) {
+        this(status, data, message, error, 0);
+    }
+
+    public UiState(Status status, @Nullable T data, @Nullable String message, @Nullable Throwable error, int errorCode) {
         this.status = status;
         this.data = data;
         this.message = message;
         this.error = error;
+        this.errorCode = errorCode;
     }
 
     // Factory methods
@@ -64,6 +70,10 @@ public class UiState<T> {
 
     public static <T> UiState<T> error(String message, @Nullable Throwable error, @Nullable T fallbackData) {
         return new UiState<>(Status.ERROR, fallbackData, message, error);
+    }
+
+    public static <T> UiState<T> error(String message, int errorCode, @Nullable T fallbackData) {
+        return new UiState<>(Status.ERROR, fallbackData, message, null, errorCode);
     }
 
     // Helpers
@@ -101,6 +111,10 @@ public class UiState<T> {
     @Nullable
     public Throwable getError() {
         return error;
+    }
+
+    public int getErrorCode() {
+        return errorCode;
     }
 
     @Override

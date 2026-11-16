@@ -8,11 +8,13 @@ import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 public class SessionManager {
     private static volatile SessionManager instance;
     private final SharedPreferences pref;
-    private final SharedPreferences.Editor editor;
+
+    // Dùng cho phiên đăng nhập không chọn "Duy trì đăng nhập" (mất khi kill process)
+    private volatile String inMemoryToken;
+    private volatile UserResponse inMemoryUser;
 
     private SessionManager(Context context) {
         pref = context.getApplicationContext().getSharedPreferences(Constants.PREF_NAME, Context.MODE_PRIVATE);
-        editor = pref.edit();
     }
 
     public static synchronized SessionManager getInstance(Context context) {
@@ -23,33 +25,65 @@ public class SessionManager {
     }
 
     public void saveAuth(String token, UserResponse user) {
-        editor.putString(Constants.KEY_TOKEN, token);
-        if (user != null) {
-            if (user.getId() != null) editor.putString(Constants.KEY_USER_ID, user.getId());
-            editor.putString(Constants.KEY_USER_NAME, user.getFullName());
-            editor.putString(Constants.KEY_USER_EMAIL, user.getEmail());
-            editor.putString(Constants.KEY_USER_ROLE, user.getRole());
-            editor.putString(Constants.KEY_USER_AVATAR, user.getAvatarUrl());
-            editor.putString(Constants.KEY_USER_PHONE, user.getPhone());
+        saveAuth(token, user, true);
+    }
+
+    public void saveAuth(String token, UserResponse user, boolean rememberMe) {
+        this.inMemoryToken = token;
+        this.inMemoryUser = user;
+
+        SharedPreferences.Editor editor = pref.edit();
+        if (rememberMe) {
+            editor.putString(Constants.KEY_TOKEN, token);
+            writeUserToEditor(editor, user);
+        } else {
+            removePersistedAuthKeys(editor);
         }
         editor.apply();
     }
 
     public void saveUser(UserResponse user) {
-        if (user != null) {
-            if (user.getId() != null) editor.putString(Constants.KEY_USER_ID, user.getId());
-            if (user.getFullName() != null) editor.putString(Constants.KEY_USER_NAME, user.getFullName());
-            if (user.getEmail() != null) editor.putString(Constants.KEY_USER_EMAIL, user.getEmail());
-            if (user.getRole() != null) editor.putString(Constants.KEY_USER_ROLE, user.getRole());
-            if (user.getAvatarUrl() != null) editor.putString(Constants.KEY_USER_AVATAR, user.getAvatarUrl());
-            if (user.getPhone() != null) editor.putString(Constants.KEY_USER_PHONE, user.getPhone());
+        if (user == null) {
+            return;
+        }
+        this.inMemoryUser = user;
+        // Chỉ ghi xuống SharedPreferences nếu đang có token được lưu bền vững
+        String persistedToken = pref.getString(Constants.KEY_TOKEN, null);
+        if (persistedToken != null && !persistedToken.trim().isEmpty()) {
+            SharedPreferences.Editor editor = pref.edit();
+            writeUserToEditor(editor, user);
             editor.apply();
         }
     }
 
+    private void writeUserToEditor(SharedPreferences.Editor editor, UserResponse user) {
+        if (user == null) {
+            return;
+        }
+        if (user.getId() != null) {
+            editor.putString(Constants.KEY_USER_ID, user.getId());
+        } else {
+            editor.remove(Constants.KEY_USER_ID);
+        }
+        editor.putString(Constants.KEY_USER_NAME, user.getFullName());
+        editor.putString(Constants.KEY_USER_EMAIL, user.getEmail());
+        editor.putString(Constants.KEY_USER_ROLE, user.getRole());
+        editor.putString(Constants.KEY_USER_AVATAR, user.getAvatarUrl());
+        editor.putString(Constants.KEY_USER_PHONE, user.getPhone());
+    }
+
+    private void removePersistedAuthKeys(SharedPreferences.Editor editor) {
+        editor.remove(Constants.KEY_TOKEN);
+        editor.remove(Constants.KEY_USER_ID);
+        editor.remove(Constants.KEY_USER_NAME);
+        editor.remove(Constants.KEY_USER_EMAIL);
+        editor.remove(Constants.KEY_USER_ROLE);
+        editor.remove(Constants.KEY_USER_AVATAR);
+        editor.remove(Constants.KEY_USER_PHONE);
+    }
+
     public void saveFcmToken(String token) {
-        editor.putString(Constants.KEY_FCM_TOKEN, token);
-        editor.apply();
+        pref.edit().putString(Constants.KEY_FCM_TOKEN, token).apply();
     }
 
     public String getFcmToken() {
@@ -57,6 +91,9 @@ public class SessionManager {
     }
 
     public String getToken() {
+        if (inMemoryToken != null && !inMemoryToken.trim().isEmpty()) {
+            return inMemoryToken;
+        }
         return pref.getString(Constants.KEY_TOKEN, null);
     }
 
@@ -68,6 +105,9 @@ public class SessionManager {
     public UserResponse getUser() {
         if (!isLoggedIn()) {
             return null;
+        }
+        if (inMemoryUser != null) {
+            return inMemoryUser;
         }
         UserResponse user = new UserResponse();
         String id = pref.getString(Constants.KEY_USER_ID, null);
@@ -82,8 +122,11 @@ public class SessionManager {
         return user;
     }
 
-        public void clearSession() {
+    public void clearSession() {
+        this.inMemoryToken = null;
+        this.inMemoryUser = null;
         String fcmToken = getFcmToken();
+        SharedPreferences.Editor editor = pref.edit();
         editor.clear();
         if (fcmToken != null) {
             editor.putString(Constants.KEY_FCM_TOKEN, fcmToken);

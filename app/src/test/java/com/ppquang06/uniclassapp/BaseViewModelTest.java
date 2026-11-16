@@ -208,7 +208,7 @@ public class BaseViewModelTest {
         assertEquals(0, viewModel.getActiveCalls().size());
         assertNotNull(liveData.getValue());
         assertTrue(liveData.getValue().isError());
-        assertEquals("Connection refused", liveData.getValue().getMessage());
+        assertEquals("Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.", liveData.getValue().getMessage());
         assertEquals(networkError, liveData.getValue().getError());
     }
 
@@ -273,7 +273,7 @@ public class BaseViewModelTest {
         fakeCall.getCallback().onFailure(fakeCall, new IOException("Network Down"));
         assertNotNull(liveData.getValue());
         assertTrue(liveData.getValue().isError());
-        assertEquals("Network Down", liveData.getValue().getMessage());
+        assertEquals("Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.", liveData.getValue().getMessage());
         assertEquals("Initial Cached Data", liveData.getValue().getData());
     }
 

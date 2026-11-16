@@ -5,15 +5,10 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
-import android.text.method.HideReturnsTransformationMethod;
-import android.text.method.PasswordTransformationMethod;
 import android.view.View;
-import android.widget.Toast;
+import android.view.inputmethod.EditorInfo;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.ppquang06.uniclassapp.data.model.response.AuthResponse;
@@ -22,13 +17,11 @@ import com.ppquang06.uniclassapp.ui.auth.AuthViewModel;
 import com.ppquang06.uniclassapp.utils.AuthUiHelper;
 import com.ppquang06.uniclassapp.utils.Constants;
 import com.ppquang06.uniclassapp.utils.RoleRouter;
-import com.ppquang06.uniclassapp.utils.SessionManager;
 import com.ppquang06.uniclassapp.utils.ThemeHelper;
 
 public class LoginActivity extends AppCompatActivity {
     private ActivityLoginBinding binding;
     private AuthViewModel authViewModel;
-    private boolean isPasswordVisible = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,29 +30,7 @@ public class LoginActivity extends AppCompatActivity {
         binding = ActivityLoginBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        View root = binding.getRoot();
-
-        int initialLeft = root.getPaddingLeft();
-        int initialTop = root.getPaddingTop();
-        int initialRight = root.getPaddingRight();
-        int initialBottom = root.getPaddingBottom();
-
-        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-
-            int bottom = Math.max(systemBars.bottom, ime.bottom);
-
-            view.setPadding(
-                    initialLeft + systemBars.left,
-                    initialTop + systemBars.top,
-                    initialRight + systemBars.right,
-                    initialBottom + bottom
-            );
-
-            return insets;
-        });
-
+        AuthUiHelper.applySystemAndImeInsets(binding.getRoot());
         authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
 
         handlePreFilledEmail();
@@ -80,81 +51,47 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void setupErrorClearing() {
-        binding.edtEmail.addTextChangedListener(new TextWatcher() {
+        AuthUiHelper.bindClearErrorOnType(binding.edtEmail, binding.containerEmail, binding.tvErrorEmail);
+        AuthUiHelper.bindClearErrorOnType(binding.edtPassword, binding.containerPassword, binding.tvErrorPassword);
+
+        TextWatcher generalErrorClearWatcher = new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                clearEmailError();
+                binding.tvErrorGeneral.setVisibility(View.GONE);
             }
 
             @Override
             public void afterTextChanged(Editable s) {}
-        });
-
-        binding.edtPassword.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                clearPasswordError();
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {}
-        });
+        };
+        binding.edtEmail.addTextChangedListener(generalErrorClearWatcher);
+        binding.edtPassword.addTextChangedListener(generalErrorClearWatcher);
     }
 
-    private void clearEmailError() {
-        binding.tvErrorEmail.setVisibility(View.GONE);
-        binding.containerEmail.setBackgroundResource(R.drawable.bg_nordic_input_selector);
-    }
-
-    private void clearPasswordError() {
-        binding.tvErrorPassword.setVisibility(View.GONE);
-        binding.containerPassword.setBackgroundResource(R.drawable.bg_nordic_input_selector);
-    }
-
-    private void showEmailError(String message) {
-        binding.tvErrorEmail.setText(message);
-        binding.tvErrorEmail.setVisibility(View.VISIBLE);
-        binding.containerEmail.setBackgroundResource(R.drawable.bg_nordic_input_error);
-        AuthUiHelper.shakeView(binding.containerEmail);
-        binding.edtEmail.requestFocus();
-    }
-
-    private void showPasswordError(String message) {
-        binding.tvErrorPassword.setText(message);
-        binding.tvErrorPassword.setVisibility(View.VISIBLE);
-        binding.containerPassword.setBackgroundResource(R.drawable.bg_nordic_input_error);
-        AuthUiHelper.shakeView(binding.containerPassword);
-        binding.edtPassword.requestFocus();
+    private void showGeneralError(String message) {
+        binding.tvErrorGeneral.setText(message);
+        binding.tvErrorGeneral.setVisibility(View.VISIBLE);
+        AuthUiHelper.shakeView(binding.tvErrorGeneral);
     }
 
     private void setupListeners() {
-        binding.ivTogglePassword.setOnClickListener(v -> {
-            isPasswordVisible = !isPasswordVisible;
-            if (isPasswordVisible) {
-                binding.edtPassword.setTransformationMethod(HideReturnsTransformationMethod.getInstance());
-                binding.ivTogglePassword.setImageResource(R.drawable.ic_eye_off);
-            } else {
-                binding.edtPassword.setTransformationMethod(PasswordTransformationMethod.getInstance());
-                binding.ivTogglePassword.setImageResource(R.drawable.ic_eye);
+        AuthUiHelper.bindPasswordToggle(binding.edtPassword, binding.ivTogglePassword);
+
+        binding.edtPassword.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                performLogin();
+                return true;
             }
-            binding.edtPassword.setSelection(binding.edtPassword.getText().length());
+            return false;
         });
 
-        binding.tvRegister.setOnClickListener(v -> {
-            Intent intent = new Intent(LoginActivity.this, RegisterActivity.class);
-            startActivity(intent);
-        });
+        binding.tvRegister.setOnClickListener(v ->
+                startActivity(new Intent(LoginActivity.this, RegisterActivity.class)));
 
-        binding.tvForgotPassword.setOnClickListener(v -> {
-            Intent intent = new Intent(LoginActivity.this, ForgotPasswordActivity.class);
-            startActivity(intent);
-        });
+        binding.tvForgotPassword.setOnClickListener(v ->
+                startActivity(new Intent(LoginActivity.this, ForgotPasswordActivity.class)));
 
         binding.btnLogin.setOnClickListener(v -> performLogin());
     }
@@ -170,27 +107,34 @@ public class LoginActivity extends AppCompatActivity {
                 setLoading(false);
                 AuthResponse auth = state.getData();
                 authViewModel.resetLoginState();
-                if (auth != null
-                        && auth.getToken() != null
-                        && !auth.getToken().trim().isEmpty()
-                        && auth.getUser() != null) {
-                    SessionManager.getInstance(LoginActivity.this).saveAuth(auth.getToken(), auth.getUser());
-                    com.ppquang06.uniclassapp.utils.FcmTokenHelper.syncFcmToken(LoginActivity.this);
-
-                    String welcomeName = auth.getUser() != null ? auth.getUser().getFullName() : "";
-                    Toast.makeText(LoginActivity.this, getString(R.string.nordic_login_success) + " " + welcomeName, Toast.LENGTH_SHORT).show();
-
-                    RoleRouter.navigateToHomeByRole(LoginActivity.this);
+                if (RoleRouter.isValidAuthPayload(auth)) {
+                    RoleRouter.completeLoginAndNavigate(
+                            LoginActivity.this,
+                            auth,
+                            binding.cbRememberMe.isChecked(),
+                            getString(R.string.nordic_login_success)
+                    );
                 } else {
-                    showPasswordError(getString(R.string.nordic_login_error_credentials));
+                    showGeneralError(getString(R.string.nordic_login_error_credentials));
                 }
             } else if (state.isError()) {
                 setLoading(false);
                 String errorMsg = state.getMessage() != null
                         ? state.getMessage()
                         : getString(R.string.nordic_login_error_credentials);
+                int errorCode = state.getErrorCode();
                 authViewModel.resetLoginState();
-                showPasswordError(errorMsg);
+
+                if (errorCode == 40101) {
+                    AuthUiHelper.showInlineError(
+                            binding.containerPassword,
+                            binding.tvErrorPassword,
+                            errorMsg,
+                            binding.edtPassword
+                    );
+                } else {
+                    showGeneralError(errorMsg);
+                }
             }
         });
     }
@@ -199,18 +143,30 @@ public class LoginActivity extends AppCompatActivity {
         String emailOrPhone = binding.edtEmail.getText() != null ? binding.edtEmail.getText().toString().trim() : "";
         String password = binding.edtPassword.getText() != null ? binding.edtPassword.getText().toString() : "";
 
+        binding.tvErrorGeneral.setVisibility(View.GONE);
+
         if (TextUtils.isEmpty(emailOrPhone)) {
-            showEmailError("Vui lòng nhập email hoặc số điện thoại");
+            AuthUiHelper.showInlineError(
+                    binding.containerEmail,
+                    binding.tvErrorEmail,
+                    "Vui lòng nhập email hoặc số điện thoại",
+                    binding.edtEmail
+            );
             return;
         }
 
         if (TextUtils.isEmpty(password)) {
-            showPasswordError("Vui lòng nhập mật khẩu");
+            AuthUiHelper.showInlineError(
+                    binding.containerPassword,
+                    binding.tvErrorPassword,
+                    "Vui lòng nhập mật khẩu",
+                    binding.edtPassword
+            );
             return;
         }
 
-        clearEmailError();
-        clearPasswordError();
+        AuthUiHelper.clearInlineError(binding.containerEmail, binding.tvErrorEmail);
+        AuthUiHelper.clearInlineError(binding.containerPassword, binding.tvErrorPassword);
         authViewModel.login(emailOrPhone, password);
     }
 

@@ -1,7 +1,6 @@
 package com.ppquang06.uniclassapp.ui.lecturer;
 
 import android.Manifest;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,15 +17,12 @@ import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
-import com.ppquang06.uniclassapp.LoginActivity;
 import com.ppquang06.uniclassapp.R;
-import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 import com.ppquang06.uniclassapp.databinding.ActivityLecturerMainBinding;
 import com.ppquang06.uniclassapp.service.UniClassFirebaseMessagingService;
 import com.ppquang06.uniclassapp.utils.FcmTokenHelper;
 import com.ppquang06.uniclassapp.utils.RealtimeNotificationPoller;
 import com.ppquang06.uniclassapp.utils.RoleRouter;
-import com.ppquang06.uniclassapp.utils.SessionManager;
 import com.ppquang06.uniclassapp.utils.ThemeHelper;
 
 public class LecturerMainActivity extends AppCompatActivity {
@@ -47,17 +43,7 @@ public class LecturerMainActivity extends AppCompatActivity {
         ThemeHelper.applySavedTheme(this);
         super.onCreate(savedInstanceState);
 
-        if (!SessionManager.getInstance(this).isLoggedIn()) {
-            Intent intent = new Intent(this, LoginActivity.class);
-            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(intent);
-            finish();
-            return;
-        }
-
-        UserResponse user = SessionManager.getInstance(this).getUser();
-        if (user != null && !RoleRouter.isLecturerRole(user.getRole())) {
-            RoleRouter.navigateToHomeByRole(this);
+        if (!RoleRouter.ensureAuthenticatedAndRole(this, true)) {
             return;
         }
 

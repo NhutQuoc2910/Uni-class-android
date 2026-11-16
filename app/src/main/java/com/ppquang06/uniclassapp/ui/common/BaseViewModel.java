@@ -78,6 +78,7 @@ public abstract class BaseViewModel extends AndroidViewModel {
                     dispatchState(liveData, UiState.success(response.body().getData()));
                 } else {
                     String errorMessage = null;
+                    int errorCode = response.body() != null ? response.body().getCode() : 0;
 
                     // 1. Try body message
                     if (response.body() != null && response.body().getMessage() != null
@@ -87,7 +88,13 @@ public abstract class BaseViewModel extends AndroidViewModel {
 
                     // 2. Try errorBody JSON parsing if body message is not available
                     if (errorMessage == null) {
-                        errorMessage = parseErrorBodyMessage(response.errorBody());
+                        ParsedError parsedError = parseErrorBody(response.errorBody());
+                        if (parsedError != null) {
+                            if (errorCode == 0) {
+                                errorCode = parsedError.code;
+                            }
+                            errorMessage = parsedError.message;
+                        }
                     }
 
                     // 3. Fallback to defaultErrorMessage or generic message
@@ -97,7 +104,7 @@ public abstract class BaseViewModel extends AndroidViewModel {
                                 : "Đã có lỗi xảy ra. Vui lòng thử lại.";
                     }
 
-                    dispatchState(liveData, UiState.error(errorMessage, previousData));
+                    dispatchState(liveData, UiState.error(errorMessage, errorCode, previousData));
                 }
             }
 
@@ -108,11 +115,16 @@ public abstract class BaseViewModel extends AndroidViewModel {
                     return;
                 }
 
-                String errorMessage = (t.getMessage() != null && !t.getMessage().trim().isEmpty())
-                        ? t.getMessage()
-                        : ((defaultErrorMessage != null && !defaultErrorMessage.trim().isEmpty())
-                                ? defaultErrorMessage
-                                : "Lỗi kết nối máy chủ");
+                String errorMessage;
+                if (t instanceof java.io.IOException) {
+                    errorMessage = "Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.";
+                } else if (t.getMessage() != null && !t.getMessage().trim().isEmpty()) {
+                    errorMessage = t.getMessage();
+                } else if (defaultErrorMessage != null && !defaultErrorMessage.trim().isEmpty()) {
+                    errorMessage = defaultErrorMessage;
+                } else {
+                    errorMessage = "Lỗi kết nối máy chủ";
+                }
 
                 dispatchState(liveData, UiState.error(errorMessage, t, previousData));
             }
@@ -139,8 +151,18 @@ public abstract class BaseViewModel extends AndroidViewModel {
         }
     }
 
+    private static final class ParsedError {
+        final int code;
+        final String message;
+
+        ParsedError(int code, String message) {
+            this.code = code;
+            this.message = message;
+        }
+    }
+
     @Nullable
-    private String parseErrorBodyMessage(@Nullable ResponseBody errorBody) {
+    private ParsedError parseErrorBody(@Nullable ResponseBody errorBody) {
         if (errorBody == null) {
             return null;
         }
@@ -149,25 +171,30 @@ public abstract class BaseViewModel extends AndroidViewModel {
             if (errorJson != null && !errorJson.trim().isEmpty()) {
                 ApiResponse<?> errorResponse = gson.fromJson(errorJson, ApiResponse.class);
                 if (errorResponse != null) {
-                    if (errorResponse.getCode() == 40006) {
-                        return "Mật khẩu hiện tại không chính xác";
-                    } else if (errorResponse.getCode() == 40007) {
-                        return "Mật khẩu mới không được trùng mật khẩu cũ";
-                    } else if (errorResponse.getCode() == 40008) {
-                        return "ALREADY_JOINED";
-                    } else if (errorResponse.getCode() == 40402) {
-                        return "CLASS_NOT_FOUND";
-                    } else if (errorResponse.getCode() == 40010 || "QR_EXPIRED".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                        return "QR_EXPIRED";
-                    } else if (errorResponse.getCode() == 40011 || "WIFI_MISMATCH".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                        return "WIFI_MISMATCH";
-                    } else if (errorResponse.getCode() == 40012 || "GPS_OUT_OF_RANGE".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                        return "GPS_OUT_OF_RANGE";
-                    } else if (errorResponse.getCode() == 40013 || "DEVICE_ALREADY_USED".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                        return "DEVICE_ALREADY_USED";
+                    int code = errorResponse.getCode();
+                    String mappedMessage = null;
+                    if (code == 40006) {
+                        mappedMessage = "Mật khẩu hiện tại không chính xác";
+                    } else if (code == 40007) {
+                        mappedMessage = "Mật khẩu mới không được trùng mật khẩu cũ";
+                    } else if (code == 40008) {
+                        mappedMessage = "ALREADY_JOINED";
+                    } else if (code == 40402) {
+                        mappedMessage = "CLASS_NOT_FOUND";
+                    } else if (code == 40010 || "QR_EXPIRED".equalsIgnoreCase(errorResponse.getErrorCode())) {
+                        mappedMessage = "QR_EXPIRED";
+                    } else if (code == 40011 || "WIFI_MISMATCH".equalsIgnoreCase(errorResponse.getErrorCode())) {
+                        mappedMessage = "WIFI_MISMATCH";
+                    } else if (code == 40012 || "GPS_OUT_OF_RANGE".equalsIgnoreCase(errorResponse.getErrorCode())) {
+                        mappedMessage = "GPS_OUT_OF_RANGE";
+                    } else if (code == 40013 || "DEVICE_ALREADY_USED".equalsIgnoreCase(errorResponse.getErrorCode())) {
+                        mappedMessage = "DEVICE_ALREADY_USED";
+                    } else if (errorResponse.getMessage() != null && !errorResponse.getMessage().trim().isEmpty()) {
+                        mappedMessage = errorResponse.getMessage();
                     }
-                    if (errorResponse.getMessage() != null && !errorResponse.getMessage().trim().isEmpty()) {
-                        return errorResponse.getMessage();
+
+                    if (mappedMessage != null || code != 0) {
+                        return new ParsedError(code, mappedMessage);
                     }
                 }
 
@@ -177,13 +204,13 @@ public abstract class BaseViewModel extends AndroidViewModel {
                     if (jsonObject.has("error") && !jsonObject.get("error").isJsonNull()) {
                         String err = jsonObject.get("error").getAsString();
                         if (err != null && !err.trim().isEmpty()) {
-                            return err;
+                            return new ParsedError(0, err);
                         }
                     }
                     if (jsonObject.has("detail") && !jsonObject.get("detail").isJsonNull()) {
                         String detail = jsonObject.get("detail").getAsString();
                         if (detail != null && !detail.trim().isEmpty()) {
-                            return detail;
+                            return new ParsedError(0, detail);
                         }
                     }
                 }

@@ -29,15 +29,12 @@
             android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".ForgotPasswordActivity"
             android:windowSoftInputMode = "adjustResize"/>
-        <activity android:name=".HomeActivity"/>
         <activity android:name=".ui.student.StudentMainActivity"/>
         <activity android:name=".ui.lecturer.LecturerMainActivity"/>
         <activity android:name=".ForgotPassNewActivity"
             android:windowSoftInputMode = "adjustResize"/>
         <activity android:name=".ForgotPassOTPActivity"
             android:windowSoftInputMode = "adjustResize"/>
-        <activity android:name=".PassChangedSuccessActivity"/>
-        <activity android:name=".RegisterSuccessActivity"/>
         <activity android:name=".VerifyOtpActivity"
             android:windowSoftInputMode = "adjustResize"/>
         <activity

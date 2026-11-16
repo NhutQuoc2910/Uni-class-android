@@ -17,6 +17,7 @@ import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.request.ChangePasswordRequest;
 import com.ppquang06.uniclassapp.databinding.DialogChangePasswordBottomSheetBinding;
 import com.ppquang06.uniclassapp.ui.common.BaseBottomSheetDialogFragment;
+import com.ppquang06.uniclassapp.utils.AuthUiHelper;
 
 public class ChangePasswordBottomSheetDialogFragment extends BaseBottomSheetDialogFragment {
 
@@ -85,11 +86,12 @@ public class ChangePasswordBottomSheetDialogFragment extends BaseBottomSheetDial
                 String errorMessage = state.getMessage() != null && !state.getMessage().trim().isEmpty()
                         ? state.getMessage()
                         : getString(R.string.change_pass_error_generic);
+                int errorCode = state.getErrorCode();
                 profileViewModel.resetChangePasswordState();
 
-                if (errorMessage.contains("hiện tại")
-                        || errorMessage.toLowerCase().contains("current")
-                        || errorMessage.contains("40006")) {
+                if (errorCode == 40006
+                        || errorMessage.contains("hiện tại")
+                        || errorMessage.toLowerCase().contains("current")) {
                     binding.tilCurrentPassword.setError(errorMessage);
                 } else {
                     binding.tilNewPassword.setError(errorMessage);
@@ -122,8 +124,9 @@ public class ChangePasswordBottomSheetDialogFragment extends BaseBottomSheetDial
             return;
         }
 
-        if (TextUtils.isEmpty(newPass) || newPass.length() < 6) {
-            binding.tilNewPassword.setError(getString(R.string.change_pass_error_new_short));
+        if (!AuthUiHelper.isPasswordValid(newPass)) {
+            binding.tilNewPassword.setError(
+                    "Mật khẩu phải từ 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt");
             return;
         }
 

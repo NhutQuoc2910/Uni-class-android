@@ -4,6 +4,7 @@ import android.content.Context;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.ppquang06.uniclassapp.BuildConfig;
 import com.ppquang06.uniclassapp.utils.Constants;
 
 import java.util.concurrent.TimeUnit;
@@ -25,7 +26,9 @@ public class ApiClient {
             synchronized (ApiClient.class) {
                 if (retrofit == null) {
                     HttpLoggingInterceptor loggingInterceptor = new HttpLoggingInterceptor();
-                    loggingInterceptor.setLevel(HttpLoggingInterceptor.Level.BODY);
+                    loggingInterceptor.setLevel(BuildConfig.DEBUG
+                            ? HttpLoggingInterceptor.Level.BODY
+                            : HttpLoggingInterceptor.Level.NONE);
 
                     OkHttpClient client = new OkHttpClient.Builder()
                             .connectTimeout(30, TimeUnit.SECONDS)

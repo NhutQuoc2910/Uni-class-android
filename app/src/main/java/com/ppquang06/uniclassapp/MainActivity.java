@@ -16,6 +16,20 @@ import com.ppquang06.uniclassapp.utils.SessionManager;
 
 public class MainActivity extends AppCompatActivity {
 
+    private final Handler splashHandler = new Handler(Looper.getMainLooper());
+    private final Runnable navigateRunnable = () -> {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (SessionManager.getInstance(MainActivity.this).isLoggedIn()) {
+            RoleRouter.navigateToHomeByRole(MainActivity.this);
+        } else {
+            Intent intent = new Intent(MainActivity.this, LoginActivity.class);
+            startActivity(intent);
+            finish();
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -27,14 +41,12 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
 
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            if (SessionManager.getInstance(MainActivity.this).isLoggedIn()) {
-                RoleRouter.navigateToHomeByRole(MainActivity.this);
-            } else {
-                Intent intent = new Intent(MainActivity.this, LoginActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        }, 1000);
+        splashHandler.postDelayed(navigateRunnable, 1000);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        splashHandler.removeCallbacks(navigateRunnable);
     }
 }

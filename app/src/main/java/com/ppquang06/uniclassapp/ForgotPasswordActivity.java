@@ -2,9 +2,7 @@ package com.ppquang06.uniclassapp;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.text.Editable;
 import android.text.TextUtils;
-import android.text.TextWatcher;
 import android.util.Patterns;
 import android.view.View;
 import android.widget.Toast;
@@ -16,6 +14,7 @@ import com.ppquang06.uniclassapp.databinding.ActivityForgotPasswordBinding;
 import com.ppquang06.uniclassapp.ui.auth.AuthViewModel;
 import com.ppquang06.uniclassapp.utils.AuthUiHelper;
 import com.ppquang06.uniclassapp.utils.Constants;
+import com.ppquang06.uniclassapp.utils.ThemeHelper;
 
 public class ForgotPasswordActivity extends AppCompatActivity {
     private ActivityForgotPasswordBinding binding;
@@ -24,31 +23,17 @@ public class ForgotPasswordActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        ThemeHelper.applySavedTheme(this);
         super.onCreate(savedInstanceState);
         binding = ActivityForgotPasswordBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
+        AuthUiHelper.applySystemAndImeInsets(binding.getRoot());
         authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
 
-        setupErrorClearing();
+        AuthUiHelper.bindClearErrorOnType(binding.edtEmail, binding.containerEmail, binding.tvErrorEmail);
         setupListeners();
         observeViewModel();
-    }
-
-    private void setupErrorClearing() {
-        binding.edtEmail.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                binding.tvErrorEmail.setVisibility(View.GONE);
-                binding.containerEmail.setBackgroundResource(R.drawable.bg_nordic_input_selector);
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {}
-        });
     }
 
     private void setupListeners() {
@@ -75,7 +60,7 @@ public class ForgotPasswordActivity extends AppCompatActivity {
                 setLoading(false);
                 String errorMsg = state.getMessage() != null ? state.getMessage() : "Gửi mã OTP thất bại";
                 authViewModel.resetForgotPasswordState();
-                showEmailError(errorMsg);
+                AuthUiHelper.showInlineError(binding.containerEmail, binding.tvErrorEmail, errorMsg, binding.edtEmail);
             }
         });
     }
@@ -84,27 +69,18 @@ public class ForgotPasswordActivity extends AppCompatActivity {
         String email = binding.edtEmail.getText() != null ? binding.edtEmail.getText().toString().trim() : "";
 
         if (TextUtils.isEmpty(email)) {
-            showEmailError("Vui lòng nhập địa chỉ email");
+            AuthUiHelper.showInlineError(binding.containerEmail, binding.tvErrorEmail, "Vui lòng nhập địa chỉ email", binding.edtEmail);
             return;
         }
 
         if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            showEmailError("Địa chỉ email không hợp lệ");
+            AuthUiHelper.showInlineError(binding.containerEmail, binding.tvErrorEmail, "Địa chỉ email không hợp lệ", binding.edtEmail);
             return;
         }
 
-        binding.tvErrorEmail.setVisibility(View.GONE);
-        binding.containerEmail.setBackgroundResource(R.drawable.bg_nordic_input_selector);
+        AuthUiHelper.clearInlineError(binding.containerEmail, binding.tvErrorEmail);
         pendingEmail = email;
         authViewModel.forgotPassword(email);
-    }
-
-    private void showEmailError(String msg) {
-        binding.tvErrorEmail.setText(msg);
-        binding.tvErrorEmail.setVisibility(View.VISIBLE);
-        binding.containerEmail.setBackgroundResource(R.drawable.bg_nordic_input_error);
-        AuthUiHelper.shakeView(binding.containerEmail);
-        binding.edtEmail.requestFocus();
     }
 
     private void setLoading(boolean isLoading) {

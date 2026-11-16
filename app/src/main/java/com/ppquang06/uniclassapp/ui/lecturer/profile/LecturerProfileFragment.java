@@ -1,6 +1,5 @@
 package com.ppquang06.uniclassapp.ui.lecturer.profile;
 
-import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -18,7 +17,6 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.bumptech.glide.Glide;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.ppquang06.uniclassapp.LoginActivity;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
@@ -29,6 +27,7 @@ import com.ppquang06.uniclassapp.ui.common.profile.DigitalIdCardBottomSheetDialo
 import com.ppquang06.uniclassapp.ui.common.profile.EditProfileBottomSheetDialogFragment;
 import com.ppquang06.uniclassapp.ui.common.profile.ProfileViewModel;
 import com.ppquang06.uniclassapp.utils.AcademicProfileHelper;
+import com.ppquang06.uniclassapp.utils.RoleRouter;
 import com.ppquang06.uniclassapp.utils.SessionManager;
 import com.ppquang06.uniclassapp.utils.ThemeHelper;
 import com.ppquang06.uniclassapp.utils.UriFileMultipartHelper;
@@ -288,13 +287,7 @@ public class LecturerProfileFragment extends Fragment {
 
     private void performLogout() {
         if (getContext() == null) return;
-        SessionManager.getInstance(requireContext()).clearSession();
-        Intent intent = new Intent(requireContext(), LoginActivity.class);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
-        if (getActivity() != null) {
-            getActivity().finish();
-        }
+        RoleRouter.logoutAndRedirectToLogin(requireContext(), getActivity());
     }
 
     @Override
