@@ -2,6 +2,7 @@ package com.ppquang06.uniclassapp.data.repository;
 
 import android.content.Context;
 import android.os.Looper;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -190,7 +191,8 @@ public class UserRepository extends BaseRepository {
                                     classDao.insertClasses(classEntities);
                                 }
                             }
-                        } catch (Exception ignored) {
+                        } catch (Exception e) {
+                            Log.e("HomeRepository", "Lỗi khi lưu danh sách lớp học trang chủ vào Room DB", e);
                         }
 
                         try {
@@ -207,7 +209,8 @@ public class UserRepository extends BaseRepository {
                                     assignmentDao.insertAssignments(assignmentEntities);
                                 }
                             }
-                        } catch (Exception ignored) {
+                        } catch (Exception e) {
+                            Log.e("HomeRepository", "Lỗi khi lưu danh sách bài tập sắp đến hạn vào Room DB", e);
                         }
 
                         if (!c.isCanceled()) {
@@ -265,7 +268,8 @@ public class UserRepository extends BaseRepository {
                         }
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                Log.e("HomeRepository", "Lỗi khi đọc cache danh sách lớp học cho trang chủ từ Room DB", e);
             }
         }
 
@@ -280,7 +284,8 @@ public class UserRepository extends BaseRepository {
                         }
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                Log.e("HomeRepository", "Lỗi khi đọc cache danh sách bài tập cho trang chủ từ Room DB", e);
             }
         }
 

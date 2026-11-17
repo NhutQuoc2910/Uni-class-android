@@ -1,6 +1,7 @@
 package com.ppquang06.uniclassapp.data.repository;
 
 import android.content.Context;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -110,7 +111,8 @@ public class AssignmentRepository extends BaseRepository {
                         assignmentDao.insertAssignments(entities);
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                Log.e("ClassRepository", "Lỗi khi cập nhật cache danh sách bài tập vào Room DB (classId=" + classId + ")", e);
             }
         });
     }
@@ -135,7 +137,8 @@ public class AssignmentRepository extends BaseRepository {
                 }
             }
             return result;
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            Log.e("ClassRepository", "Lỗi khi đọc cache danh sách bài tập của lớp từ Room DB (classId=" + classId + ")", e);
             return Collections.emptyList();
         }
     }

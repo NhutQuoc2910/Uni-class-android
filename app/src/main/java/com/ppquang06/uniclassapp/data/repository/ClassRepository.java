@@ -2,6 +2,7 @@ package com.ppquang06.uniclassapp.data.repository;
 
 import android.content.Context;
 import android.os.Looper;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -246,7 +247,8 @@ public class ClassRepository extends BaseRepository {
                                 if (!entities.isEmpty()) {
                                     classDao.insertClasses(entities);
                                 }
-                            } catch (Exception ignored) {
+                            } catch (Exception e) {
+                                Log.e("ClassRepository", "Lỗi khi lưu danh sách lớp học vào Room DB", e);
                             }
                         }
                         if (!c.isCanceled()) {
@@ -363,7 +365,8 @@ public class ClassRepository extends BaseRepository {
                                 classEntity.setEnrolledCount(detail.getEnrolledCount());
                                 classEntity.setUpdatedAt(System.currentTimeMillis());
                                 classDao.insertClass(classEntity);
-                            } catch (Exception ignored) {
+                            } catch (Exception e) {
+                                Log.e("ClassRepository", "Lỗi khi lưu chi tiết lớp học vào Room DB (classId=" + effectiveClassId + ")", e);
                             }
                         }
 
@@ -387,7 +390,8 @@ public class ClassRepository extends BaseRepository {
                                         assignmentDao.insertAssignments(assignmentEntities);
                                     }
                                 }
-                            } catch (Exception ignored) {
+                            } catch (Exception e) {
+                                Log.e("ClassRepository", "Lỗi khi lưu danh sách bài tập vào Room DB (classId=" + effectiveClassId + ")", e);
                             }
                         }
 
@@ -455,7 +459,8 @@ public class ClassRepository extends BaseRepository {
         if (classDao != null) {
             try {
                 cachedClass = classDao.getClassById(classId);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                Log.e("ClassRepository", "Lỗi khi đọc cache chi tiết lớp học từ Room DB (classId=" + classId + ")", e);
             }
         }
 
@@ -463,7 +468,8 @@ public class ClassRepository extends BaseRepository {
         if (assignmentDao != null) {
             try {
                 cachedAssignments = assignmentDao.getAssignmentsByClass(classId);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                Log.e("ClassRepository", "Lỗi khi đọc cache danh sách bài tập từ Room DB (classId=" + classId + ")", e);
             }
         }
 
@@ -512,7 +518,8 @@ public class ClassRepository extends BaseRepository {
                         }
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                Log.e("ClassRepository", "Lỗi khi đọc danh sách lớp học từ cache Room DB", e);
             }
         }
         return result;

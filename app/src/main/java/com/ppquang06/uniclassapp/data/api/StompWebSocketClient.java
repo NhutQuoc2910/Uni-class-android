@@ -259,17 +259,20 @@ public class StompWebSocketClient {
         if (webSocket != null) {
             try {
                 webSocket.send(buildDisconnectFrame());
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                Log.e("WebSocketClient", "Lỗi khi gửi STOMP DISCONNECT frame", e);
             }
             try {
                 boolean closed = webSocket.close(1000, "Client disconnect");
                 if (!closed) {
                     webSocket.cancel();
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                Log.e("WebSocketClient", "Lỗi khi đóng kết nối WebSocket, thử gọi cancel()", e);
                 try {
                     webSocket.cancel();
-                } catch (Exception ignored2) {
+                } catch (Exception cancelException) {
+                    Log.e("WebSocketClient", "Lỗi khi gọi webSocket.cancel()", cancelException);
                 }
             }
             webSocket = null;

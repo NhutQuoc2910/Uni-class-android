@@ -3,6 +3,7 @@ package com.ppquang06.uniclassapp.ui.student.home;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -127,7 +128,9 @@ public class StudentHomeFragment extends Fragment {
                 try {
                     NavHostFragment.findNavController(StudentHomeFragment.this)
                             .navigate(R.id.nav_student_class_detail, bundle);
-                } catch (Exception ignored) {}
+                } catch (Exception navException) {
+                    Log.e("StudentHomeFragment", "Lỗi điều hướng đến màn hình chi tiết lớp học (classId=" + course.getId() + ")", navException);
+                }
             }
         });
         binding.rvMyCourses.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -146,7 +149,9 @@ public class StudentHomeFragment extends Fragment {
                 try {
                     NavHostFragment.findNavController(StudentHomeFragment.this)
                             .navigate(R.id.nav_student_assignment_detail, bundle);
-                } catch (Exception ignored) {}
+                } catch (Exception navException) {
+                    Log.e("StudentHomeFragment", "Lỗi điều hướng đến màn hình chi tiết bài tập (assignmentId=" + item.getId() + ")", navException);
+                }
             }
         });
         binding.rvDueSoonAssignments.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -165,7 +170,9 @@ public class StudentHomeFragment extends Fragment {
                 try {
                     NavHostFragment.findNavController(StudentHomeFragment.this)
                             .navigate(R.id.nav_student_class_detail, bundle);
-                } catch (Exception ignored) {}
+                } catch (Exception navException) {
+                    Log.e("StudentHomeFragment", "Lỗi điều hướng từ lịch học hôm nay đến chi tiết lớp học (classId=" + item.getClassId() + ")", navException);
+                }
             }
         });
         binding.rvTodaySchedule.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -393,7 +400,9 @@ public class StudentHomeFragment extends Fragment {
                 } catch (Exception e) {
                     try {
                         NavHostFragment.findNavController(StudentHomeFragment.this).navigate(R.id.nav_student_class_detail, bundle);
-                    } catch (Exception ignored) {}
+                    } catch (Exception navException) {
+                        Log.e("StudentHomeFragment", "Lỗi điều hướng từ heroCard đến chi tiết lớp học (classId=" + finalHeroItem.getClassId() + ")", navException);
+                    }
                 }
             });
         } else if (!activeSchedules.isEmpty()) {
