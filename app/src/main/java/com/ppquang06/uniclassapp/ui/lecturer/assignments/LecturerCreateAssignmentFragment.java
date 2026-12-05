@@ -190,8 +190,7 @@ public class LecturerCreateAssignmentFragment extends Fragment {
                     binding.btnSubmitCreateAssignment.setEnabled(true);
                     FileUploadResponse data = state.getData();
                     if (data != null) {
-                        String fullUrl = UriFileMultipartHelper.resolveFullFileUrl(data.getFileUrl());
-                        binding.etAttachmentUrl.setText(fullUrl);
+                        binding.etAttachmentUrl.setText(data.getFileUrl());
                         String resolvedName = (data.getFileName() != null && !data.getFileName().trim().isEmpty())
                                 ? data.getFileName() : lastPickedFileName;
                         binding.btnPickAssignmentFile.setText("Đã đính kèm: " + resolvedName);
@@ -257,9 +256,6 @@ public class LecturerCreateAssignmentFragment extends Fragment {
         String title = binding.etAssignmentTitle.getText() != null ? binding.etAssignmentTitle.getText().toString().trim() : "";
         String description = binding.etAssignmentDescription.getText() != null ? binding.etAssignmentDescription.getText().toString().trim() : "";
         String attachmentUrl = binding.etAttachmentUrl.getText() != null ? binding.etAttachmentUrl.getText().toString().trim() : "";
-        if (!TextUtils.isEmpty(attachmentUrl)) {
-            attachmentUrl = UriFileMultipartHelper.resolveFullFileUrl(attachmentUrl);
-        }
         String dueDate = binding.etDueDate.getText() != null ? binding.etDueDate.getText().toString().trim() : "";
         String dueTime = binding.etDueTime.getText() != null ? binding.etDueTime.getText().toString().trim() : "23:59";
         boolean notifyStudents = binding.switchNotifyStudents.isChecked();

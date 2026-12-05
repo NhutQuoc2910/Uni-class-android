@@ -1,6 +1,19 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
 }
+
+val apiBaseUrl = providers.gradleProperty("UNICLASS_API_BASE_URL")
+    .orElse("https://uniclass.indonesiacentral.cloudapp.azure.com/api/v1/")
+    .map { value ->
+        val uri = URI.create(value.trim())
+        require(uri.scheme in listOf("http", "https") && uri.host != null &&
+                uri.userInfo == null && uri.query == null && uri.fragment == null) {
+            "UNICLASS_API_BASE_URL must be an HTTP(S) API base URL"
+        }
+        uri.toASCIIString().let { if (it.endsWith("/")) it else "$it/" }
+    }
 
 android {
     namespace = "com.ppquang06.uniclassapp"
@@ -16,7 +29,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "BASE_URL", "\"http://70.153.85.133:8080/api/v1/\"")
+        buildConfigField("String", "BASE_URL", "\"${apiBaseUrl.get()}\"")
     }
 
     buildTypes {

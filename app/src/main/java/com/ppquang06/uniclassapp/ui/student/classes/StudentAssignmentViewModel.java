@@ -57,7 +57,8 @@ public class StudentAssignmentViewModel extends BaseViewModel {
         executeCall(
                 assignmentRepository.getAssignmentDetail(assignmentId),
                 assignmentDetailState,
-                "Không thể tải chi tiết bài tập"
+                "Không thể tải chi tiết bài tập",
+                true
         );
     }
 
@@ -73,7 +74,8 @@ public class StudentAssignmentViewModel extends BaseViewModel {
         executeCall(
                 assignmentRepository.submitAssignment(assignmentId, request),
                 submitAssignmentState,
-                "Nộp bài tập thất bại"
+                "Nộp bài tập thất bại",
+                true
         );
     }
 

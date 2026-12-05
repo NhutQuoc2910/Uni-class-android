@@ -2,6 +2,7 @@ package com.ppquang06.uniclassapp;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
@@ -336,6 +337,29 @@ public class ViewModelMigrationTest {
         assertNotNull(state);
         assertEquals(UiState.Status.SUCCESS, state.getStatus());
         assertTrue(state.getData().isSubmitted());
+    }
+
+    @Test
+    public void forbiddenAssignmentDetailClearsPreviousData() {
+        AssignmentDetailResponse detail = new AssignmentDetailResponse();
+        detail.setId("assignment");
+        detail.setAttachmentUrl("/api/v1/storage/files/assignments/brief.pdf");
+        java.util.concurrent.atomic.AtomicBoolean accessGranted = new java.util.concurrent.atomic.AtomicBoolean(true);
+        UserClassApiService api = createMockUserClassApi((proxy, method, args) ->
+                accessGranted.get() ? new FakeCall<>(createSuccess(detail))
+                        : new FakeCall<>(403, "{\"code\":40309,\"message\":\"Class access revoked\"}")
+        );
+        StudentAssignmentViewModel viewModel = new StudentAssignmentViewModel(new AssignmentRepository(api));
+        viewModel.loadAssignmentDetail("assignment");
+        assertEquals(detail, viewModel.getAssignmentDetailState().getValue().getData());
+
+        accessGranted.set(false);
+        viewModel.loadAssignmentDetail("assignment");
+
+        UiState<AssignmentDetailResponse> denied = viewModel.getAssignmentDetailState().getValue();
+        assertTrue(denied.isError());
+        assertEquals(403, denied.getErrorCode());
+        assertNull(denied.getData());
     }
 
     @Test

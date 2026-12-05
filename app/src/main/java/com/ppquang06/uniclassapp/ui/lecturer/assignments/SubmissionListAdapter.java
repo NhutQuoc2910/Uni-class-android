@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.utils.StoredFileDownloader;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse.SubmissionItem;
 import com.ppquang06.uniclassapp.databinding.ItemLecturerSubmissionRowBinding;
 
@@ -99,7 +100,7 @@ public class SubmissionListAdapter extends RecyclerView.Adapter<SubmissionListAd
             }
 
             // File URL
-            if (!TextUtils.isEmpty(item.getFileUrl())) {
+            if (StoredFileDownloader.hasFile(item.getFileUrl())) {
                 binding.tvFileInfo.setVisibility(View.VISIBLE);
                 String displayFileName = extractFileName(item.getFileUrl());
                 binding.tvFileInfo.setText(displayFileName);

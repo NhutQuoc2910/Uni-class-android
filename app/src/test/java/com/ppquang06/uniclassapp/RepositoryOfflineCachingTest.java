@@ -2,6 +2,7 @@ package com.ppquang06.uniclassapp;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
@@ -169,6 +170,11 @@ public class RepositoryOfflineCachingTest {
         }
 
         @Override
+        public void deleteClass(String classId) {
+            store.remove(classId);
+        }
+
+        @Override
         public void clearClasses() {
             store.clear();
         }
@@ -207,6 +213,11 @@ public class RepositoryOfflineCachingTest {
         public void clearByClass(String classId) {
             store.entrySet().removeIf(entry ->
                     classId != null && classId.equals(entry.getValue().getClassId()));
+        }
+
+        @Override
+        public void clearMissingClasses(List<String> classIds) {
+            store.entrySet().removeIf(entry -> !classIds.contains(entry.getValue().getClassId()));
         }
 
         @Override
@@ -538,6 +549,97 @@ public class RepositoryOfflineCachingTest {
     }
 
     @Test
+    public void forbiddenClassClearsCachedDetails() {
+        assertUnavailableClassClearsCache(403);
+    }
+
+    @Test
+    public void missingClassClearsCachedDetails() {
+        assertUnavailableClassClearsCache(404);
+    }
+
+    private void assertUnavailableClassClearsCache(int status) {
+        ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<ClassDetailResponse>> state = new MutableLiveData<>();
+        addCachedClassWithAssignment("removed");
+
+        repository.fetchClassDetailOfflineFirst("removed", state, null);
+        assertNotNull(state.getValue().getData());
+        apiService.classDetailCall.respondHttpError(status, "{\"message\":\"Class unavailable\"}");
+
+        assertTrue(state.getValue().isError());
+        assertEquals(status, state.getValue().getErrorCode());
+        assertNull(state.getValue().getData());
+        assertNull(classDao.getClassById("removed"));
+        assertTrue(assignmentDao.getAssignmentsByClass("removed").isEmpty());
+
+        apiService.classDetailCall = new FakeCall<>();
+        repository.fetchClassDetailOfflineFirst("removed", state, null);
+        apiService.classDetailCall.fail(new IOException("Offline"));
+        assertNull(state.getValue().getData());
+    }
+
+    @Test
+    public void missingMembershipDropsClassOnRefresh() {
+        ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<List<CourseClassItem>>> state = new MutableLiveData<>();
+        addCachedClassWithAssignment("removed");
+        addCachedClassWithAssignment("retained");
+        // An assignment from older releases can remain even without its class row.
+        addCachedClassWithAssignment("orphan");
+        classDao.deleteClass("orphan");
+
+        repository.fetchClassesOfflineFirst(state, null);
+        apiService.classesCall.succeed(Collections.singletonList(
+                new CourseClassItem("retained", "KEEP", "Retained", "HK1", 5, 4)
+        ));
+
+        assertTrue(state.getValue().isSuccess());
+        assertEquals(1, state.getValue().getData().size());
+        assertEquals("retained", state.getValue().getData().get(0).getId());
+        assertNull(classDao.getClassById("removed"));
+        assertTrue(assignmentDao.getAssignmentsByClass("removed").isEmpty());
+        assertTrue(assignmentDao.getAssignmentsByClass("orphan").isEmpty());
+        assertEquals(1, assignmentDao.getAssignmentsByClass("retained").size());
+
+        apiService.classesCall = new FakeCall<>();
+        repository.fetchClassesOfflineFirst(state, null);
+        apiService.classesCall.succeed(Collections.emptyList());
+        assertTrue(classDao.getAllClasses().isEmpty());
+        assertTrue(assignmentDao.getAllAssignments().isEmpty());
+    }
+
+    @Test
+    public void offlineRefreshDoesNotRestoreClassAlreadyRemovedFromTheCache() {
+        ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<ClassDetailResponse>> detailState = new MutableLiveData<>();
+        CourseClassItem stale = new CourseClassItem("removed", "OLD", "Removed", "HK1", 5, 4);
+        MutableLiveData<UiState<List<CourseClassItem>>> classesState =
+                new MutableLiveData<>(UiState.success(Collections.singletonList(stale)));
+        addCachedClassWithAssignment("removed");
+
+        repository.fetchClassDetailOfflineFirst("removed", detailState, null);
+        apiService.classDetailCall.respondHttpError(403, "{\"message\":\"Class unavailable\"}");
+        repository.fetchClassesOfflineFirst(classesState, null);
+        apiService.classesCall.fail(new IOException("Offline"));
+
+        assertTrue(classesState.getValue().isError());
+        assertTrue(classesState.getValue().getData().isEmpty());
+    }
+
+    private void addCachedClassWithAssignment(String classId) {
+        classDao.insertClass(ClassEntity.fromCourseClassItem(
+                new CourseClassItem(classId, "NT118", "Mobile App Dev", "HK1", 5, 4)
+        ));
+        assignmentDao.insertAssignments(Collections.singletonList(AssignmentEntity.fromClassAssignmentItem(
+                classId, "Mobile App Dev", new ClassDetailResponse.ClassAssignmentItem(
+                        "assignment-" + classId, "Lab", "Exercise", "2026-12-01T00:00:00Z",
+                        "/api/v1/storage/files/assignments/lab.pdf", false, null, null
+                )
+        )));
+    }
+
+    @Test
     public void fetchHomeSummaryOfflineFirst_networkSuccess_persistsClassesAndAssignments() {
         UserRepository userRepository = new UserRepository(apiService, classDao, assignmentDao, directExecutor);
         MutableLiveData<UiState<HomeSummaryResponse>> liveData = new MutableLiveData<>();
@@ -561,7 +663,7 @@ public class RepositoryOfflineCachingTest {
         AssignmentItem asg = new AssignmentItem();
         asg.setId("asg-home-1");
         asg.setTitle("Homework 3");
-        asg.setClassName("NT118");
+        asg.setClassName("Mobile Dev");
         asg.setDueDate("2026-11-20T23:59:00Z");
         asg.setSubmitted(false);
         dueSoon.add(asg);
@@ -579,7 +681,44 @@ public class RepositoryOfflineCachingTest {
 
         assertEquals(1, assignmentDao.getAllAssignments().size());
         assertEquals("asg-home-1", assignmentDao.getAllAssignments().get(0).getId());
+        assertEquals("cls-home-1", assignmentDao.getAllAssignments().get(0).getClassId());
         assertEquals("Homework 3", assignmentDao.getAllAssignments().get(0).getTitle());
+    }
+
+    @Test
+    public void successfulHomeSyncRemovesRevokedCoursesFromOfflineCache() {
+        UserRepository userRepository = new UserRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<HomeSummaryResponse>> state = new MutableLiveData<>();
+        addCachedClassWithAssignment("removed");
+        HomeSummaryResponse freshSummary = new HomeSummaryResponse();
+        freshSummary.setCourses(Collections.emptyList());
+        freshSummary.setDueSoonAssignments(Collections.emptyList());
+
+        userRepository.fetchHomeSummaryOfflineFirst(state, null);
+        apiService.homeSummaryCall.succeed(freshSummary);
+
+        assertTrue(state.getValue().isSuccess());
+        assertTrue(classDao.getAllClasses().isEmpty());
+        assertTrue(assignmentDao.getAllAssignments().isEmpty());
+    }
+
+    @Test
+    public void lateClassDetailResponseCannotRestoreRevokedClass() {
+        ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<ClassDetailResponse>> state = new MutableLiveData<>();
+        addCachedClassWithAssignment("removed");
+        FakeCall<ClassDetailResponse> earlier = apiService.classDetailCall;
+        repository.fetchClassDetailOfflineFirst("removed", state, null);
+        apiService.classDetailCall = new FakeCall<>();
+        repository.fetchClassDetailOfflineFirst("removed", state, null);
+        apiService.classDetailCall.respondHttpError(403, "{\"message\":\"Class unavailable\"}");
+
+        ClassDetailResponse oldDetail = new ClassDetailResponse();
+        oldDetail.setId("removed");
+        earlier.succeed(oldDetail);
+
+        assertTrue(state.getValue().isError());
+        assertNull(classDao.getClassById("removed"));
     }
 
     @Test

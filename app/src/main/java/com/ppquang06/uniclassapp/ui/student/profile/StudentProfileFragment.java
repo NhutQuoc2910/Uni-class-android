@@ -110,8 +110,7 @@ public class StudentProfileFragment extends Fragment {
                     UserResponse current = SessionManager.getInstance(requireContext()).getUser();
                     String fullName = current != null ? current.getFullName() : "";
                     String phone = current != null ? current.getPhone() : "";
-                    String resolvedAvatarUrl = UriFileMultipartHelper.resolveFullFileUrl(res.getFileUrl());
-                    UpdateProfileRequest req = new UpdateProfileRequest(fullName, phone, resolvedAvatarUrl, null);
+                    UpdateProfileRequest req = new UpdateProfileRequest(fullName, phone, res.getFileUrl(), null);
                     profileViewModel.updateProfile(req);
                 } else {
                     binding.pbAvatarLoading.setVisibility(View.GONE);

@@ -1,7 +1,5 @@
 package com.ppquang06.uniclassapp.ui.lecturer.assignments;
 
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -20,6 +18,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.utils.StoredFileDownloader;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse.SubmissionItem;
@@ -211,7 +210,7 @@ public class LecturerGradingFragment extends Fragment {
         }
 
         // File details
-        if (!TextUtils.isEmpty(item.getFileUrl())) {
+        if (StoredFileDownloader.hasFile(item.getFileUrl())) {
             binding.layoutFileDetails.setVisibility(View.VISIBLE);
             binding.tvNoFileWarning.setVisibility(View.GONE);
             binding.tvFileName.setText(extractFileName(item.getFileUrl()));
@@ -323,19 +322,7 @@ public class LecturerGradingFragment extends Fragment {
     private void openSubmittedFile() {
         if (currentIndex < 0 || currentIndex >= submissions.size()) return;
         SubmissionItem item = submissions.get(currentIndex);
-        if (TextUtils.isEmpty(item.getFileUrl())) {
-            Toast.makeText(requireContext(), R.string.no_file_attached, Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        try {
-            String fullUrl = com.ppquang06.uniclassapp.utils.UriFileMultipartHelper.resolveFullFileUrl(item.getFileUrl());
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setData(Uri.parse(fullUrl));
-            startActivity(intent);
-        } catch (Exception e) {
-            Toast.makeText(requireContext(), "Không tìm thấy ứng dụng mở tệp: " + item.getFileUrl(), Toast.LENGTH_SHORT).show();
-        }
+        StoredFileDownloader.open(this, item.getFileUrl(), null);
     }
 
     private void saveDraftGrade() {

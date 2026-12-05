@@ -633,4 +633,8 @@
     <string name="nordic_login_error_credentials">Email/Số điện thoại hoặc mật khẩu không chính xác</string>
     <string name="nordic_login_success">Đăng nhập thành công!</string>
 
+    <string name="file_open_failed">Không thể tải hoặc mở tệp. Vui lòng thử lại.</string>
+    <string name="file_access_unavailable">Tệp không tồn tại hoặc bạn không có quyền mở tệp.</string>
+    <string name="class_access_unavailable">Lớp học không tồn tại hoặc bạn không còn quyền truy cập.</string>
+    <string name="assignment_access_unavailable">Bài tập không tồn tại hoặc bạn không còn quyền truy cập.</string>
 </resources>

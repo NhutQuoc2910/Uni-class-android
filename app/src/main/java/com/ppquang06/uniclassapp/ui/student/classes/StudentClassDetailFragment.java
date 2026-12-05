@@ -10,6 +10,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavController;
+import androidx.navigation.NavOptions;
 import androidx.navigation.Navigation;
 
 import com.google.android.material.tabs.TabLayoutMediator;
@@ -136,9 +138,20 @@ public class StudentClassDetailFragment extends Fragment {
             }
         });
 
-        viewModel.getErrorMessage().observe(getViewLifecycleOwner(), error -> {
-            if (error != null && !error.isEmpty() && getContext() != null) {
-                Toast.makeText(requireContext(), error, Toast.LENGTH_SHORT).show();
+        viewModel.getClassDetailState().observe(getViewLifecycleOwner(), state -> {
+            if (state == null || !state.isError() || binding == null) return;
+            if (state.isAccessUnavailable()) {
+                binding.viewPager.setVisibility(View.GONE);
+                binding.btnViewGrades.setEnabled(false);
+                Toast.makeText(requireContext(), R.string.class_access_unavailable, Toast.LENGTH_SHORT).show();
+                NavController nav = Navigation.findNavController(binding.getRoot());
+                if (!nav.popBackStack(R.id.nav_student_classes, false)) {
+                    nav.navigate(R.id.nav_student_classes, null, new NavOptions.Builder()
+                            .setPopUpTo(R.id.nav_student_class_detail, true)
+                            .build());
+                }
+            } else if (state.getMessage() != null) {
+                Toast.makeText(requireContext(), state.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
 

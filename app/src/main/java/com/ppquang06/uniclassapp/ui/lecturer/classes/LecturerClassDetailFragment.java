@@ -28,6 +28,7 @@ import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.ScheduleExceptionItem;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerClassDetailBinding;
 import com.ppquang06.uniclassapp.ui.common.UiState;
+import com.ppquang06.uniclassapp.utils.StoredFileDownloader;
 import com.ppquang06.uniclassapp.ui.common.adapter.AssignmentAdapter;
 import com.ppquang06.uniclassapp.ui.common.adapter.MaterialAdapter;
 import com.ppquang06.uniclassapp.ui.common.adapter.NotificationAdapter;
@@ -171,21 +172,7 @@ public class LecturerClassDetailFragment extends Fragment {
 
         // Materials
         materialAdapter = new MaterialAdapter(item -> {
-            if (item == null || item.getFileUrl() == null || item.getFileUrl().trim().isEmpty()) {
-                if (getContext() != null) {
-                    Toast.makeText(requireContext(), "Tệp không có đường dẫn hợp lệ", Toast.LENGTH_SHORT).show();
-                }
-                return;
-            }
-            try {
-                String fullUrl = com.ppquang06.uniclassapp.utils.UriFileMultipartHelper.resolveFullFileUrl(item.getFileUrl());
-                android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(fullUrl));
-                startActivity(intent);
-            } catch (Exception e) {
-                if (getContext() != null) {
-                    Toast.makeText(requireContext(), "Không thể mở tệp: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                }
-            }
+            if (item != null) StoredFileDownloader.open(this, item.getFileUrl(), this::loadClassDetail);
         });
         materialAdapter.setOnDeleteMaterialListener(item -> {
             if (item == null || item.getId() == null) return;

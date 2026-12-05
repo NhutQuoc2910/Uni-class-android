@@ -16,6 +16,7 @@ import retrofit2.converter.gson.GsonConverterFactory;
 
 public class ApiClient {
     private static volatile Retrofit retrofit = null;
+    private static OkHttpClient storageClient;
     private static AuthApiService authApiService = null;
     private static UserClassApiService userClassApiService = null;
 
@@ -27,14 +28,12 @@ public class ApiClient {
                 if (retrofit == null) {
                     HttpLoggingInterceptor loggingInterceptor = new HttpLoggingInterceptor();
                     loggingInterceptor.setLevel(BuildConfig.DEBUG
-                            ? HttpLoggingInterceptor.Level.BODY
+                            ? HttpLoggingInterceptor.Level.BASIC
                             : HttpLoggingInterceptor.Level.NONE);
 
-                    OkHttpClient client = new OkHttpClient.Builder()
-                            .connectTimeout(30, TimeUnit.SECONDS)
-                            .readTimeout(30, TimeUnit.SECONDS)
-                            .writeTimeout(30, TimeUnit.SECONDS)
-                            .addInterceptor(new AuthInterceptor(context))
+                    OkHttpClient client = getStorageClient(context).newBuilder()
+                            .followRedirects(true)
+                            .followSslRedirects(true)
                             .addInterceptor(loggingInterceptor)
                             .build();
 
@@ -51,6 +50,20 @@ public class ApiClient {
             }
         }
         return retrofit;
+    }
+
+    public static synchronized OkHttpClient getStorageClient(Context context) {
+        if (storageClient == null) {
+            storageClient = new OkHttpClient.Builder()
+                    .connectTimeout(30, TimeUnit.SECONDS)
+                    .readTimeout(30, TimeUnit.SECONDS)
+                    .writeTimeout(30, TimeUnit.SECONDS)
+                    .followRedirects(false)
+                    .followSslRedirects(false)
+                    .addInterceptor(new AuthInterceptor(context))
+                    .build();
+        }
+        return storageClient;
     }
 
     public static synchronized AuthApiService getAuthApiService(Context context) {

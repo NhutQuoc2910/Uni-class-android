@@ -53,6 +53,12 @@ public class UriFileMultipartHelperTest {
     }
 
     @Test
+    public void protocolRelativeExternalUrlKeepsItsOrigin() {
+        assertEquals("https://files.example.org/lecture.pdf", UriFileMultipartHelper.resolveFullFileUrl(
+                "//files.example.org/lecture.pdf", "https://api.example.org/api/v1/"));
+    }
+
+    @Test
     public void ensureFileExtension_infersExtensionWhenMissingOrBinFallback() {
         assertEquals(
                 "tep_tin_chon.jpg",

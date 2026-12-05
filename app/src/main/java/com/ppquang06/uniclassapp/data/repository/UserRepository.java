@@ -31,7 +31,9 @@ import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 import com.ppquang06.uniclassapp.ui.common.UiState;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -55,6 +57,8 @@ public class UserRepository extends BaseRepository {
     @Nullable
     private final AssignmentDao assignmentDao;
     private final Executor executor;
+    @Nullable
+    private final UniClassDatabase database;
 
     public UserRepository(@NonNull Context context) {
         UniClassDatabase db = UniClassDatabase.getInstance(context);
@@ -62,6 +66,7 @@ public class UserRepository extends BaseRepository {
         this.classDao = db.classDao();
         this.assignmentDao = db.assignmentDao();
         this.executor = UniClassDatabase.databaseWriteExecutor;
+        this.database = db;
     }
 
     public UserRepository(@NonNull UserClassApiService apiService) {
@@ -76,6 +81,7 @@ public class UserRepository extends BaseRepository {
         this.classDao = classDao;
         this.assignmentDao = assignmentDao;
         this.executor = executor != null ? executor : Runnable::run;
+        this.database = null;
     }
 
     public Call<ApiResponse<UserResponse>> getCurrentUser() {
@@ -179,38 +185,13 @@ public class UserRepository extends BaseRepository {
                             return;
                         }
                         try {
-                            if (classDao != null && data.getCourses() != null && !data.getCourses().isEmpty()) {
-                                List<ClassEntity> classEntities = new ArrayList<>();
-                                for (CourseClassItem item : data.getCourses()) {
-                                    ClassEntity entity = ClassEntity.fromCourseClassItem(item);
-                                    if (entity != null) {
-                                        classEntities.add(entity);
-                                    }
-                                }
-                                if (!classEntities.isEmpty()) {
-                                    classDao.insertClasses(classEntities);
-                                }
+                            if (database != null) {
+                                database.runInTransaction(() -> cacheHomeSummary(data));
+                            } else {
+                                cacheHomeSummary(data);
                             }
                         } catch (Exception e) {
-                            Log.e("HomeRepository", "Lỗi khi lưu danh sách lớp học trang chủ vào Room DB", e);
-                        }
-
-                        try {
-                            if (assignmentDao != null && data.getDueSoonAssignments() != null
-                                    && !data.getDueSoonAssignments().isEmpty()) {
-                                List<AssignmentEntity> assignmentEntities = new ArrayList<>();
-                                for (AssignmentItem item : data.getDueSoonAssignments()) {
-                                    AssignmentEntity entity = AssignmentEntity.fromAssignmentItem(item);
-                                    if (entity != null) {
-                                        assignmentEntities.add(entity);
-                                    }
-                                }
-                                if (!assignmentEntities.isEmpty()) {
-                                    assignmentDao.insertAssignments(assignmentEntities);
-                                }
-                            }
-                        } catch (Exception e) {
-                            Log.e("HomeRepository", "Lỗi khi lưu danh sách bài tập sắp đến hạn vào Room DB", e);
+                            Log.e("HomeRepository", "Lỗi khi lưu dữ liệu trang chủ vào Room DB", e);
                         }
 
                         if (!c.isCanceled()) {
@@ -239,6 +220,54 @@ public class UserRepository extends BaseRepository {
                 emitFallbackHomeSummaryOnError(liveData, errorMessage, t, previousData);
             }
         });
+    }
+
+    private void cacheHomeSummary(HomeSummaryResponse summary) {
+        Map<String, String> classIdsByName = new HashMap<>();
+        if (summary.getCourses() != null) {
+            List<ClassEntity> classes = new ArrayList<>();
+            List<String> classIds = new ArrayList<>();
+            for (CourseClassItem item : summary.getCourses()) {
+                ClassEntity entity = ClassEntity.fromCourseClassItem(item);
+                if (entity != null) {
+                    classes.add(entity);
+                    classIds.add(entity.getId());
+                    if (entity.getName() != null) {
+                        classIdsByName.merge(entity.getName(), entity.getId(),
+                                (first, next) -> first.equals(next) ? first : "");
+                    }
+                }
+            }
+            if (assignmentDao != null) {
+                if (classIds.isEmpty()) {
+                    assignmentDao.clearAll();
+                } else {
+                    assignmentDao.clearMissingClasses(classIds);
+                }
+            }
+            if (classDao != null) {
+                classDao.clearClasses();
+                if (!classes.isEmpty()) {
+                    classDao.insertClasses(classes);
+                }
+            }
+        }
+        if (assignmentDao != null && summary.getDueSoonAssignments() != null) {
+            List<AssignmentEntity> assignments = new ArrayList<>();
+            for (AssignmentItem item : summary.getDueSoonAssignments()) {
+                AssignmentEntity entity = AssignmentEntity.fromAssignmentItem(item);
+                if (entity != null) {
+                    String classId = classIdsByName.get(entity.getClassName());
+                    if (classId != null && !classId.isEmpty()) {
+                        entity.setClassId(classId);
+                    }
+                    assignments.add(entity);
+                }
+            }
+            if (!assignments.isEmpty()) {
+                assignmentDao.insertAssignments(assignments);
+            }
+        }
     }
 
     private void emitFallbackHomeSummaryOnError(@NonNull MutableLiveData<UiState<HomeSummaryResponse>> liveData,

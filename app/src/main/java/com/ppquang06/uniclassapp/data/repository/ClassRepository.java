@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
@@ -58,6 +59,9 @@ public class ClassRepository extends BaseRepository {
     @Nullable
     private final AssignmentDao assignmentDao;
     private final Executor executor;
+    private final AtomicLong latestClassDetailRequest = new AtomicLong();
+    @Nullable
+    private final UniClassDatabase database;
 
     public ClassRepository(@NonNull Context context) {
         UniClassDatabase db = UniClassDatabase.getInstance(context);
@@ -65,6 +69,7 @@ public class ClassRepository extends BaseRepository {
         this.classDao = db.classDao();
         this.assignmentDao = db.assignmentDao();
         this.executor = UniClassDatabase.databaseWriteExecutor;
+        this.database = db;
     }
 
     public ClassRepository(@NonNull UserClassApiService apiService) {
@@ -85,6 +90,7 @@ public class ClassRepository extends BaseRepository {
         this.classDao = classDao;
         this.assignmentDao = assignmentDao;
         this.executor = executor != null ? executor : Runnable::run;
+        this.database = null;
     }
 
     public Call<ApiResponse<List<CourseClassItem>>> getClasses() {
@@ -187,7 +193,7 @@ public class ClassRepository extends BaseRepository {
     public void fetchClassesOfflineFirst(@NonNull MutableLiveData<UiState<List<CourseClassItem>>> liveData,
                                          @Nullable Set<Call<?>> activeCalls) {
         final List<CourseClassItem> previousData = liveData.getValue() != null ? liveData.getValue().getData() : null;
-        dispatchState(liveData, UiState.loading(previousData));
+        dispatchState(liveData, UiState.loading(classDao == null ? previousData : null));
 
         final AtomicBoolean networkCompleted = new AtomicBoolean(false);
         if (classDao != null) {
@@ -234,22 +240,10 @@ public class ClassRepository extends BaseRepository {
                         if (c.isCanceled()) {
                             return;
                         }
-                        if (classDao != null) {
-                            try {
-                                List<ClassEntity> entities = new ArrayList<>();
-                                for (CourseClassItem item : freshClasses) {
-                                    ClassEntity entity = ClassEntity.fromCourseClassItem(item);
-                                    if (entity != null) {
-                                        entities.add(entity);
-                                    }
-                                }
-                                classDao.clearClasses();
-                                if (!entities.isEmpty()) {
-                                    classDao.insertClasses(entities);
-                                }
-                            } catch (Exception e) {
-                                Log.e("ClassRepository", "Lỗi khi lưu danh sách lớp học vào Room DB", e);
-                            }
+                        try {
+                            runCacheTransaction(() -> replaceCachedClasses(freshClasses));
+                        } catch (Exception e) {
+                            Log.e("ClassRepository", "Lỗi khi lưu danh sách lớp học vào Room DB", e);
                         }
                         if (!c.isCanceled()) {
                             dispatchState(liveData, UiState.success(freshClasses));
@@ -289,17 +283,18 @@ public class ClassRepository extends BaseRepository {
     public void fetchClassDetailOfflineFirst(@NonNull String classId,
                                              @NonNull MutableLiveData<UiState<ClassDetailResponse>> liveData,
                                              @Nullable Set<Call<?>> activeCalls) {
+        final long request = latestClassDetailRequest.incrementAndGet();
         final ClassDetailResponse previousData = liveData.getValue() != null ? liveData.getValue().getData() : null;
         dispatchState(liveData, UiState.loading(previousData));
 
         final AtomicBoolean networkCompleted = new AtomicBoolean(false);
         if (previousData == null && (classDao != null || assignmentDao != null)) {
             executor.execute(() -> {
-                if (networkCompleted.get()) {
+                if (networkCompleted.get() || request != latestClassDetailRequest.get()) {
                     return;
                 }
                 ClassDetailResponse cachedDetail = buildCachedClassDetail(classId);
-                if (cachedDetail != null && !networkCompleted.get()) {
+                if (cachedDetail != null && !networkCompleted.get() && request == latestClassDetailRequest.get()) {
                     UiState<ClassDetailResponse> current = liveData.getValue();
                     if (current == null || current.isLoading()) {
                         dispatchState(liveData, UiState.loading(cachedDetail));
@@ -311,7 +306,7 @@ public class ClassRepository extends BaseRepository {
         Call<ApiResponse<ClassDetailResponse>> call = apiService.getClassDetail(classId);
         if (call == null) {
             networkCompleted.set(true);
-            emitCachedClassDetailOnError(classId, liveData, "Không thể tải thông tin lớp học", null, previousData);
+            emitCachedClassDetailOnError(classId, liveData, "Không thể tải thông tin lớp học", null, previousData, request);
             return;
         }
         if (activeCalls != null) {
@@ -325,7 +320,7 @@ public class ClassRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled()) {
+                if (c.isCanceled() || request != latestClassDetailRequest.get()) {
                     return;
                 }
                 networkCompleted.set(true);
@@ -334,7 +329,7 @@ public class ClassRepository extends BaseRepository {
                         && response.body().getData() != null) {
                     final ClassDetailResponse detail = response.body().getData();
                     executor.execute(() -> {
-                        if (c.isCanceled()) {
+                        if (c.isCanceled() || request != latestClassDetailRequest.get()) {
                             return;
                         }
                         String effectiveClassId = (detail.getId() != null && !detail.getId().isEmpty())
@@ -395,13 +390,31 @@ public class ClassRepository extends BaseRepository {
                             }
                         }
 
-                        if (!c.isCanceled()) {
+                        if (!c.isCanceled() && request == latestClassDetailRequest.get()) {
                             dispatchState(liveData, UiState.success(detail));
                         }
                     });
                 } else {
                     String errorMessage = extractErrorMessage(response, "Không thể tải thông tin lớp học");
-                    emitCachedClassDetailOnError(classId, liveData, errorMessage, null, previousData);
+                    int status = response.code();
+                    if (status == 403 || status == 404) {
+                        executor.execute(() -> {
+                            if (request != latestClassDetailRequest.get()) {
+                                return;
+                            }
+                            try {
+                                runCacheTransaction(() -> {
+                                    if (classDao != null) classDao.deleteClass(classId);
+                                    if (assignmentDao != null) assignmentDao.clearByClass(classId);
+                                });
+                            } catch (Exception e) {
+                                Log.e("ClassRepository", "Lỗi khi xóa cache lớp học", e);
+                            }
+                            dispatchState(liveData, UiState.error(errorMessage, status, null));
+                        });
+                    } else {
+                        emitCachedClassDetailOnError(classId, liveData, errorMessage, null, previousData, request);
+                    }
                 }
             }
 
@@ -410,7 +423,7 @@ public class ClassRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled()) {
+                if (c.isCanceled() || request != latestClassDetailRequest.get()) {
                     return;
                 }
                 networkCompleted.set(true);
@@ -418,9 +431,42 @@ public class ClassRepository extends BaseRepository {
                 String errorMessage = (t.getMessage() != null && !t.getMessage().trim().isEmpty())
                         ? t.getMessage()
                         : "Lỗi kết nối máy chủ";
-                emitCachedClassDetailOnError(classId, liveData, errorMessage, t, previousData);
+                emitCachedClassDetailOnError(classId, liveData, errorMessage, t, previousData, request);
             }
         });
+    }
+
+    private void runCacheTransaction(@NonNull Runnable operation) {
+        if (database != null) {
+            database.runInTransaction(operation);
+        } else {
+            operation.run();
+        }
+    }
+
+    private void replaceCachedClasses(@NonNull List<CourseClassItem> classes) {
+        List<ClassEntity> entities = new ArrayList<>();
+        List<String> classIds = new ArrayList<>();
+        for (CourseClassItem item : classes) {
+            ClassEntity entity = ClassEntity.fromCourseClassItem(item);
+            if (entity != null) {
+                entities.add(entity);
+                classIds.add(entity.getId());
+            }
+        }
+        if (assignmentDao != null) {
+            if (classIds.isEmpty()) {
+                assignmentDao.clearAll();
+            } else {
+                assignmentDao.clearMissingClasses(classIds);
+            }
+        }
+        if (classDao != null) {
+            classDao.clearClasses();
+            if (!entities.isEmpty()) {
+                classDao.insertClasses(entities);
+            }
+        }
     }
 
     private void emitCachedClassesOnError(@NonNull MutableLiveData<UiState<List<CourseClassItem>>> liveData,
@@ -428,12 +474,7 @@ public class ClassRepository extends BaseRepository {
                                           @Nullable Throwable t,
                                           @Nullable List<CourseClassItem> previousData) {
         executor.execute(() -> {
-            List<CourseClassItem> cached = getCachedCourseClasses();
-            List<CourseClassItem> fallback = !cached.isEmpty() ? cached : previousData;
-            if (fallback == null) {
-                UiState<List<CourseClassItem>> current = liveData.getValue();
-                fallback = current != null ? current.getData() : null;
-            }
+            List<CourseClassItem> fallback = classDao != null ? getCachedCourseClasses() : previousData;
             dispatchState(liveData, UiState.error(errorMessage, t, fallback));
         });
     }
@@ -442,12 +483,15 @@ public class ClassRepository extends BaseRepository {
                                               @NonNull MutableLiveData<UiState<ClassDetailResponse>> liveData,
                                               @NonNull String errorMessage,
                                               @Nullable Throwable t,
-                                              @Nullable ClassDetailResponse previousData) {
+                                              @Nullable ClassDetailResponse previousData,
+                                              long request) {
         executor.execute(() -> {
+            if (request != latestClassDetailRequest.get()) {
+                return;
+            }
             ClassDetailResponse fallbackDetail = buildCachedClassDetail(classId);
-            if (fallbackDetail == null) {
-                UiState<ClassDetailResponse> current = liveData.getValue();
-                fallbackDetail = (current != null && current.getData() != null) ? current.getData() : previousData;
+            if (fallbackDetail == null && classDao == null && assignmentDao == null) {
+                fallbackDetail = previousData;
             }
             dispatchState(liveData, UiState.error(errorMessage, t, fallbackDetail));
         });

@@ -24,6 +24,9 @@ public interface ClassDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     void insertClass(ClassEntity classEntity);
 
+    @Query("DELETE FROM classes WHERE id = :classId")
+    void deleteClass(String classId);
+
     @Query("DELETE FROM classes")
     void clearClasses();
 }

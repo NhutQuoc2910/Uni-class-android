@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
 
+import okhttp3.HttpUrl;
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
@@ -54,23 +55,9 @@ public final class UriFileMultipartHelper {
             return cleanUrl;
         }
 
-        String base = (baseUrl != null && !baseUrl.trim().isEmpty())
-                ? baseUrl.trim()
-                : "http://70.153.85.133:8080/api/v1/";
-        while (base.endsWith("/")) {
-            base = base.substring(0, base.length() - 1);
-        }
-
-        String origin = base;
-        int apiIndex = base.indexOf("/api/");
-        if (apiIndex > 0) {
-            origin = base.substring(0, apiIndex);
-        }
-
-        if (cleanUrl.startsWith("/")) {
-            return origin + cleanUrl;
-        }
-        return base + "/" + cleanUrl;
+        HttpUrl base = HttpUrl.parse(baseUrl == null || baseUrl.trim().isEmpty() ? Constants.BASE_URL : baseUrl);
+        HttpUrl resolved = base != null ? base.resolve(cleanUrl) : null;
+        return resolved != null ? resolved.toString() : "";
     }
 
     /**

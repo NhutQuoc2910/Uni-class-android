@@ -39,7 +39,9 @@ public class AuthInterceptor implements Interceptor {
                 requestBuilder.header("Authorization", "Bearer " + token);
             }
         }
-        requestBuilder.header("Accept", "application/json");
+        if (original.header("Accept") == null) {
+            requestBuilder.header("Accept", "application/json");
+        }
 
         Response response = chain.proceed(requestBuilder.build());
 

@@ -57,6 +57,13 @@ public abstract class BaseViewModel extends AndroidViewModel {
     public <T> void executeCall(@NonNull Call<ApiResponse<T>> call,
                                 @NonNull MutableLiveData<UiState<T>> liveData,
                                 @Nullable String defaultErrorMessage) {
+        executeCall(call, liveData, defaultErrorMessage, false);
+    }
+
+    protected <T> void executeCall(@NonNull Call<ApiResponse<T>> call,
+                                   @NonNull MutableLiveData<UiState<T>> liveData,
+                                   @Nullable String defaultErrorMessage,
+                                   boolean discardUnavailableData) {
         if (call == null || liveData == null) {
             return;
         }
@@ -104,7 +111,10 @@ public abstract class BaseViewModel extends AndroidViewModel {
                                 : "Đã có lỗi xảy ra. Vui lòng thử lại.";
                     }
 
-                    dispatchState(liveData, UiState.error(errorMessage, errorCode, previousData));
+                    int status = response.code();
+                    boolean unavailable = discardUnavailableData && (status == 403 || status == 404);
+                    dispatchState(liveData, UiState.error(errorMessage,
+                            unavailable ? status : errorCode, unavailable ? null : previousData));
                 }
             }
 

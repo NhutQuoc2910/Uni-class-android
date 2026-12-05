@@ -1,6 +1,5 @@
 package com.ppquang06.uniclassapp.ui.student.classes;
 
-import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -21,6 +20,7 @@ import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentStudentAssignmentDetailBinding;
 import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
 import com.ppquang06.uniclassapp.ui.common.UiState;
+import com.ppquang06.uniclassapp.utils.StoredFileDownloader;
 import com.ppquang06.uniclassapp.utils.UriFileMultipartHelper;
 
 import java.util.Locale;
@@ -147,6 +147,10 @@ public class StudentAssignmentDetailFragment extends Fragment {
     private void observeViewModel() {
         viewModel.getAssignmentDetailState().observe(getViewLifecycleOwner(), state -> {
             if (state == null || binding == null) return;
+            if (state.isAccessUnavailable()) {
+                leaveUnavailableAssignment();
+                return;
+            }
             switch (state.getStatus()) {
                 case LOADING:
                     binding.swipeRefresh.setRefreshing(true);
@@ -181,7 +185,7 @@ public class StudentAssignmentDetailFragment extends Fragment {
                     isUploadingFile = false;
                     FileUploadResponse data = state.getData();
                     if (data != null) {
-                        selectedFileUrl = UriFileMultipartHelper.resolveFullFileUrl(data.getFileUrl());
+                        selectedFileUrl = data.getFileUrl();
                         if (data.getFileName() != null && !data.getFileName().trim().isEmpty()) {
                             selectedFileName = data.getFileName();
                         }
@@ -208,6 +212,10 @@ public class StudentAssignmentDetailFragment extends Fragment {
 
         viewModel.getSubmitAssignmentState().observe(getViewLifecycleOwner(), state -> {
             if (state == null || binding == null) return;
+            if (state.isAccessUnavailable()) {
+                leaveUnavailableAssignment();
+                return;
+            }
             switch (state.getStatus()) {
                 case LOADING:
                     binding.pbUploadProgress.setVisibility(View.VISIBLE);
@@ -258,7 +266,7 @@ public class StudentAssignmentDetailFragment extends Fragment {
         if (getContext() == null) return;
         try {
             MultipartBody.Part filePart = UriFileMultipartHelper.createMultipartPart(requireContext(), uri, "file");
-            RequestBody folderPart = UriFileMultipartHelper.createFolderRequestBody("assignments");
+            RequestBody folderPart = UriFileMultipartHelper.createFolderRequestBody("submissions");
             viewModel.uploadFile(filePart, folderPart);
         } catch (Exception e) {
             isUploadingFile = false;
@@ -269,6 +277,15 @@ public class StudentAssignmentDetailFragment extends Fragment {
                 Toast.makeText(requireContext(), "Không thể đọc tệp đã chọn: " + e.getMessage(), Toast.LENGTH_SHORT).show();
             }
         }
+    }
+
+    private void leaveUnavailableAssignment() {
+        currentDetail = null;
+        selectedFileName = null;
+        selectedFileUrl = null;
+        binding.swipeRefresh.setVisibility(View.GONE);
+        Toast.makeText(requireContext(), R.string.assignment_access_unavailable, Toast.LENGTH_SHORT).show();
+        Navigation.findNavController(binding.getRoot()).navigateUp();
     }
 
     private void loadAssignmentDetail() {
@@ -345,27 +362,23 @@ public class StudentAssignmentDetailFragment extends Fragment {
         // 3. Submission Section
         boolean hasChosenFile = selectedFileName != null && !selectedFileName.trim().isEmpty();
 
-        if (isSubmitted && currentDetail.getSubmittedFileUrl() != null && !currentDetail.getSubmittedFileUrl().trim().isEmpty()) {
-            final String fullSubmittedUrl = UriFileMultipartHelper.resolveFullFileUrl(currentDetail.getSubmittedFileUrl());
-            binding.layoutSubmittedFile.setOnClickListener(v -> {
-                try {
-                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(fullSubmittedUrl));
-                    startActivity(intent);
-                } catch (Exception e) {
-                    Toast.makeText(requireContext(), "Không thể mở tệp bài nộp", Toast.LENGTH_SHORT).show();
-                }
-            });
+        String submittedUrl = currentDetail.getSubmittedFileUrl();
+        boolean hasSubmittedFile = isSubmitted && StoredFileDownloader.hasFile(submittedUrl);
+        binding.layoutSubmittedFile.setVisibility(hasSubmittedFile ? View.VISIBLE : View.GONE);
+        if (hasSubmittedFile) {
+            String submittedName = extractFileNameFromUrl(submittedUrl);
+            binding.tvSubmittedFileName.setText(submittedName);
+            binding.ivSubmittedFileIcon.setImageResource(getFileIconRes(submittedName));
+            binding.layoutSubmittedFile.setOnClickListener(v ->
+                    StoredFileDownloader.open(this, submittedUrl, this::loadAssignmentDetail));
+        } else {
+            binding.layoutSubmittedFile.setOnClickListener(null);
         }
 
         if (isSubmitted && !hasChosenFile) {
             // State 5: Submitted
             binding.layoutDropzone.setVisibility(View.GONE);
             binding.layoutSelectedFile.setVisibility(View.GONE);
-            binding.layoutSubmittedFile.setVisibility(View.VISIBLE);
-
-            String submittedName = extractFileNameFromUrl(currentDetail.getSubmittedFileUrl());
-            binding.tvSubmittedFileName.setText(submittedName);
-            binding.ivSubmittedFileIcon.setImageResource(getFileIconRes(submittedName));
 
             String formattedSubmittedAt = UiBadgeHelper.formatIsoDateShort(currentDetail.getSubmittedAt());
             if (!formattedSubmittedAt.isEmpty()) {
@@ -402,10 +415,8 @@ public class StudentAssignmentDetailFragment extends Fragment {
             binding.ivSelectedFileIcon.setImageResource(getFileIconRes(selectedFileName));
 
             if (isSubmitted) {
-                binding.layoutSubmittedFile.setVisibility(View.VISIBLE);
                 binding.btnSubmit.setText(R.string.btn_resubmit_assignment);
             } else {
-                binding.layoutSubmittedFile.setVisibility(View.GONE);
                 binding.btnSubmit.setText(R.string.btn_submit_assignment);
             }
 
@@ -425,7 +436,6 @@ public class StudentAssignmentDetailFragment extends Fragment {
             // State 1, 2, or 3: Not submitted & No file chosen
             binding.layoutDropzone.setVisibility(View.VISIBLE);
             binding.layoutSelectedFile.setVisibility(View.GONE);
-            binding.layoutSubmittedFile.setVisibility(View.GONE);
             binding.pbUploadProgress.setVisibility(View.GONE);
 
             binding.btnSubmit.setVisibility(View.VISIBLE);
@@ -448,15 +458,8 @@ public class StudentAssignmentDetailFragment extends Fragment {
             binding.layoutAttachment.setVisibility(View.VISIBLE);
             String attName = extractFileNameFromUrl(attachmentUrl);
             binding.tvAttachmentName.setText(attName != null && !attName.isEmpty() ? attName : getString(R.string.assignment_attachment_title));
-            final String fullAttachmentUrl = UriFileMultipartHelper.resolveFullFileUrl(attachmentUrl);
-            binding.layoutAttachment.setOnClickListener(v -> {
-                try {
-                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(fullAttachmentUrl));
-                    startActivity(intent);
-                } catch (Exception e) {
-                    Toast.makeText(requireContext(), "Không thể mở liên kết đính kèm", Toast.LENGTH_SHORT).show();
-                }
-            });
+            binding.layoutAttachment.setOnClickListener(v ->
+                    StoredFileDownloader.open(this, attachmentUrl, this::loadAssignmentDetail));
         } else {
             binding.layoutAttachment.setVisibility(View.GONE);
         }

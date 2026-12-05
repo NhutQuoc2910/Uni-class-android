@@ -93,6 +93,10 @@ public class UiState<T> {
         return status == Status.ERROR;
     }
 
+    public boolean isAccessUnavailable() {
+        return isError() && (errorCode == 403 || errorCode == 404);
+    }
+
     // Getters
     public Status getStatus() {
         return status;

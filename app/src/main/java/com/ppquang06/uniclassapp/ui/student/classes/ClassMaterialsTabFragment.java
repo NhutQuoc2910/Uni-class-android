@@ -1,12 +1,9 @@
 package com.ppquang06.uniclassapp.ui.student.classes;
 
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -18,7 +15,7 @@ import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentClassMaterialsTabBinding;
 import com.ppquang06.uniclassapp.ui.common.adapter.MaterialAdapter;
-import com.ppquang06.uniclassapp.utils.UriFileMultipartHelper;
+import com.ppquang06.uniclassapp.utils.StoredFileDownloader;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,21 +54,7 @@ public class ClassMaterialsTabFragment extends Fragment {
 
     private void setupRecyclerView() {
         adapter = new MaterialAdapter(item -> {
-            if (item == null || item.getFileUrl() == null || item.getFileUrl().trim().isEmpty()) {
-                if (getContext() != null) {
-                    Toast.makeText(requireContext(), "Tệp không có đường dẫn hợp lệ", Toast.LENGTH_SHORT).show();
-                }
-                return;
-            }
-            try {
-                String fullUrl = UriFileMultipartHelper.resolveFullFileUrl(item.getFileUrl());
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(fullUrl));
-                startActivity(intent);
-            } catch (Exception e) {
-                if (getContext() != null) {
-                    Toast.makeText(requireContext(), "Không thể mở tệp: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                }
-            }
+            if (item != null) StoredFileDownloader.open(this, item.getFileUrl(), () -> viewModel.refresh());
         });
         binding.rvTabItems.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvTabItems.setAdapter(adapter);

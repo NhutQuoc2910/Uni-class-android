@@ -90,8 +90,7 @@ public class UploadMaterialBottomSheetDialogFragment extends BaseBottomSheetDial
                     binding.btnPickMaterialFile.setEnabled(true);
                     FileUploadResponse data = state.getData();
                     if (data != null) {
-                        String fileUrl = UriFileMultipartHelper.resolveFullFileUrl(data.getFileUrl());
-                        binding.etMaterialUrl.setText(fileUrl);
+                        binding.etMaterialUrl.setText(data.getFileUrl());
                         binding.tilMaterialUrl.setError(null);
                         String resolvedName = data.getFileName() != null && !data.getFileName().isEmpty()
                                 ? data.getFileName() : lastPickedFileName;
@@ -207,8 +206,6 @@ public class UploadMaterialBottomSheetDialogFragment extends BaseBottomSheetDial
         }
 
         if (hasError || getContext() == null) return;
-
-        url = UriFileMultipartHelper.resolveFullFileUrl(url);
 
         String fileType = "PDF";
         int checkedId = binding.chipGroupFileType.getCheckedChipId();
