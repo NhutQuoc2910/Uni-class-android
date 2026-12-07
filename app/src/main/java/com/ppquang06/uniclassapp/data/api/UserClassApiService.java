@@ -106,7 +106,6 @@ public interface UserClassApiService {
     @GET("classes/{id}/grades")
     Call<ApiResponse<ClassGradesResponse>> getClassGrades(@Path("id") String classId);
 
-    // ==========================================
     // Lecturer Management Endpoints
 
     @POST("classes")
