@@ -30,7 +30,7 @@ import retrofit2.Response;
 /**
  * Lightweight real-time notification watcher that polls {@code /api/v1/notifications}
  * while the user is active and triggers Android Heads-Up system pop-up notifications
- * whenever a new announcement, assignment, grade, or QR attendance session is detected.
+ * whenever a new announcement, assignment, grade, or attendance session is detected.
  * Works seamlessly alongside FCM push notifications with automatic deduplication.
  */
 public final class RealtimeNotificationPoller {
@@ -257,10 +257,10 @@ public final class RealtimeNotificationPoller {
         String body = !TextUtils.isEmpty(item.getBody()) ? item.getBody() : rawTitle;
 
         String channelId = UniClassFirebaseMessagingService.CHANNEL_CLASSES;
-        if ("URGENT".equalsIgnoreCase(item.getCategory()) || id.startsWith("urgent-")) {
-            channelId = UniClassFirebaseMessagingService.CHANNEL_URGENT;
-        } else if (id.startsWith("att-")) {
+        if (id.startsWith("att-")) {
             channelId = UniClassFirebaseMessagingService.CHANNEL_ATTENDANCE;
+        } else if ("URGENT".equalsIgnoreCase(item.getCategory()) || id.startsWith("urgent-")) {
+            channelId = UniClassFirebaseMessagingService.CHANNEL_URGENT;
         }
 
         Map<String, String> extras = new HashMap<>();

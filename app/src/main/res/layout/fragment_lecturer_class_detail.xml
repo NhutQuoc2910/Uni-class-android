@@ -240,20 +240,20 @@
                             app:strokeColor="@color/uc_border_card"
                             app:strokeWidth="1dp" />
 
-                        <!-- Open QR Session -->
+                        <!-- Open attendance -->
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnOpenQrSession"
+                            android:id="@+id/btnOpenAttendance"
                             style="@style/Widget.EduLens.Button.Filled"
                             android:layout_width="0dp"
                             android:layout_height="@dimen/button_height_md"
                             android:layout_marginHorizontal="@dimen/space_4"
                             android:layout_weight="1.2"
                             android:paddingHorizontal="@dimen/space_4"
-                            android:text="@string/lecturer_action_qr"
+                            android:text="@string/nav_attendance"
                             android:textColor="@color/uc_btn_primary_text"
                             android:textSize="12sp"
                             app:backgroundTint="@color/uc_btn_primary_bg"
-                            app:icon="@drawable/ic_qr_scan"
+                            app:icon="@drawable/ic_calendar_check"
                             app:iconGravity="textStart"
                             app:iconPadding="@dimen/space_4"
                             app:iconSize="16dp"

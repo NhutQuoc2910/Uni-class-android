@@ -6,7 +6,9 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
+import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceStatus;
 import com.ppquang06.uniclassapp.databinding.ItemAttendanceRowBinding;
 import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
 
@@ -62,33 +64,21 @@ public class AttendanceRecordAdapter extends RecyclerView.Adapter<AttendanceReco
         }
 
         void bind(ClassDetailResponse.AttendanceSessionRecordItem item) {
-            binding.tvSessionTitle.setText("Buổi " + item.getSessionNumber());
+            binding.tvSessionTitle.setText(binding.getRoot().getContext().getString(
+                    R.string.attendance_history_session, item.getSessionNumber()));
 
             String dateText = UiBadgeHelper.formatIsoDateShort(item.getDate());
             String scannedAt = item.getScannedAt() != null ? item.getScannedAt().trim() : "";
             if (!scannedAt.isEmpty()) {
                 String formattedScannedAt = UiBadgeHelper.formatIsoDateShort(scannedAt);
-                if (!dateText.isEmpty()) {
-                    dateText = dateText + " · Quét lúc " + formattedScannedAt;
-                } else {
-                    dateText = "Quét lúc " + formattedScannedAt;
-                }
+                String recordedAt = binding.getRoot().getContext().getString(R.string.attendance_record_time, formattedScannedAt);
+                dateText = dateText.isEmpty() ? recordedAt : dateText + " · " + recordedAt;
             }
             binding.tvSessionDate.setText(dateText);
 
-            if ("PRESENT".equalsIgnoreCase(item.getStatus())) {
-                UiBadgeHelper.applyBadge(
-                        binding.tvAttendanceStatusBadge,
-                        UiBadgeHelper.Status.PRESENT,
-                        "Có mặt"
-                );
-            } else {
-                UiBadgeHelper.applyBadge(
-                        binding.tvAttendanceStatusBadge,
-                        UiBadgeHelper.Status.ABSENT,
-                        "Vắng"
-                );
-            }
+            AttendanceStatus status = AttendanceStatus.from(item.getStatus());
+            UiBadgeHelper.applyBadge(binding.tvAttendanceStatusBadge, status.badge,
+                    binding.getRoot().getContext().getString(status.label));
         }
     }
 }

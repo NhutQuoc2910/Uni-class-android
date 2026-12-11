@@ -6,14 +6,13 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
-import com.ppquang06.uniclassapp.data.model.request.OpenQrSessionRequest;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse.ScoreBucket;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse.AttendeeItem;
-import com.ppquang06.uniclassapp.utils.QrCodeGenerator;
+import com.ppquang06.uniclassapp.ui.lecturer.attendance.AttendanceRoster;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -31,126 +30,44 @@ public class LecturerAttendanceAndStatsFlowTest {
         gson = new Gson();
     }
 
-    // =========================================================================
-    // 1. Dynamic QR Token Rotation & Payload Formatting Tests
-    // =========================================================================
-
     @Test
-    public void testDynamicQrPayloadFormatting() {
-        String classCode = "NT118.Q11";
-        String sessionId = "SESSION-1234-ABCD";
-        long timestamp = 1700000000000L;
+    public void rosterKeepsClassCountsAndFiltersAfterTwoUpdates() {
+        List<AttendeeItem> roster = new ArrayList<>();
+        for (int i = 0; i < 100; i++) {
+            roster.add(new AttendeeItem("s" + i, i == 6 ? "Đặng Văn An" : "Nguyễn Văn An",
+                    String.valueOf(21520000 + i), null, "PENDING", null));
+        }
+        assertEquals(99, AttendanceRoster.filter(roster, "nguyen", "PENDING", false).size());
+        assertEquals("s6", AttendanceRoster.filter(roster, "Đăng", "PENDING", false).get(0).getStudentId());
+        assertEquals("s2", AttendanceRoster.filter(roster, "21520002", "PENDING", false).get(0).getStudentId());
+        assertEquals("s6", AttendanceRoster.filter(roster, "", null, false).get(0).getStudentId());
 
-        String payload = formatQrPayload(classCode, sessionId, timestamp);
-        assertEquals("UNICLASS:NT118.Q11:SESSION-1234-ABCD:1700000000000", payload);
-
-        // When classCode is empty fallback
-        String fallbackPayload = formatQrPayload("", sessionId, timestamp);
-        assertEquals("UNICLASS:CLASS:SESSION-1234-ABCD:1700000000000", fallbackPayload);
+        roster.set(5, new AttendeeItem("s5", "Nguyễn Văn An", "21520005", null, "PRESENT", null));
+        roster.set(6, new AttendeeItem("s6", "Đặng Văn An", "21520006", null, "ABSENT", null));
+        assertEquals(100, roster.size());
+        assertEquals(98, AttendanceRoster.filter(roster, "An", "PENDING", false).size());
+        assertEquals("s5", AttendanceRoster.filter(roster, "", null, true).get(0).getStudentId());
     }
 
     @Test
-    public void testDynamicQrTokenRotation() {
-        String classCode = "NT118.Q11";
-        String sessionId = "SES-NT118-01";
-
-        long time1 = 1000000L;
-        String payload1 = formatQrPayload(classCode, sessionId, time1);
-
-        long time2 = time1 + 30000L; // After 30s rotation
-        String payload2 = formatQrPayload(classCode, sessionId, time2);
-
-        assertFalse("Dynamic payload must change when token rotates", payload1.equals(payload2));
+    public void acceptsOnlyNewerSnapshotsForTheCurrentSession() {
+        LiveAttendanceSessionResponse current = snapshot("ses-101", 42, "OPEN");
+        assertEquals(100, current.getTotalStudents());
+        assertEquals(60, current.getPendingCount());
+        assertFalse(AttendanceRoster.shouldApplySnapshot("ses-101", current, snapshot("another-session", 43, "OPEN"), false));
+        assertFalse(AttendanceRoster.shouldApplySnapshot("ses-101", current, snapshot("ses-101", 41, "OPEN"), true));
+        assertTrue(AttendanceRoster.shouldApplySnapshot("ses-101", current, snapshot("ses-101", 43, "CLOSED"), false));
+        assertFalse(AttendanceRoster.shouldApplySnapshot("ses-101", current, snapshot("ses-101", 42, "OPEN"), false));
+        assertTrue(AttendanceRoster.shouldApplySnapshot("ses-101", current, snapshot("ses-101", 42, "OPEN"), true));
+        assertFalse(AttendanceRoster.shouldApplySnapshot("ses-101", snapshot("ses-101", 43, "CLOSED"),
+                snapshot("ses-101", 43, "OPEN"), true));
     }
 
-    @Test
-    public void testQrCodeGeneratorMatrixGeneration() {
-        String testPayload = "UNICLASS:NT118.Q11:SES-01:1700000000";
-        boolean[][] matrix = QrCodeGenerator.generateMatrix(testPayload);
-
-        assertNotNull("Generated matrix should not be null", matrix);
-        assertEquals(29, matrix.length);
-        assertEquals(29, matrix[0].length);
-
-        // Verify standard finder patterns at top-left (0,0)
-        assertTrue("Top-left outer corner (0,0) must be black", matrix[0][0]);
-        assertTrue("Top-left outer corner (0,6) must be black", matrix[0][6]);
-        assertTrue("Top-left outer corner (6,0) must be black", matrix[6][0]);
-        assertTrue("Top-left outer corner (6,6) must be black", matrix[6][6]);
-        assertFalse("Top-left inner border (1,1) must be white", matrix[1][1]);
-        assertTrue("Top-left inner center (3,3) must be black", matrix[3][3]);
-
-        // Verify timing pattern alternating modules
-        assertTrue("Timing pattern row 6 col 8 must be true", matrix[6][8]);
-        assertFalse("Timing pattern row 6 col 9 must be false", matrix[6][9]);
-        assertTrue("Timing pattern row 6 col 10 must be true", matrix[6][10]);
-    }
-
-    @Test
-    public void testSessionSnippetFormat() {
-        String longSessionId = "SESSION-ABCDEF-987654321";
-        String snippet = longSessionId.length() > 8 ? longSessionId.substring(0, 8) : longSessionId;
-        assertEquals("SESSION-", snippet);
-
-        String shortId = "SES-01";
-        String shortSnippet = shortId.length() > 8 ? shortId.substring(0, 8) : shortId;
-        assertEquals("SES-01", shortSnippet);
-    }
-
-    @Test
-    public void testOpenQrSessionRequestDto() {
-        OpenQrSessionRequest req = new OpenQrSessionRequest("00:11:22:33:44:55", 10.8700, 106.8031, 50.0);
-        assertEquals("00:11:22:33:44:55", req.getWifiBssid());
-        assertEquals(Double.valueOf(10.8700), req.getLatitude());
-        assertEquals(Double.valueOf(106.8031), req.getLongitude());
-        assertEquals(Double.valueOf(50.0), req.getRadiusMeters());
-    }
-
-    // =========================================================================
-    // 2. Live Attendance Counts Calculation & DTO Tests
-    // =========================================================================
-
-    @Test
-    public void testLiveAttendanceCalculations() {
-        int present = 38;
-        int absent = 4;
-        int total = 42;
-
-        assertEquals(42, calculateTotal(present, absent));
-
-        int ratePercent = calculateAttendanceRate(present, total);
-        assertEquals(90, ratePercent); // (38 * 100) / 42 = 90.47% -> 90%
-    }
-
-    @Test
-    public void testLiveAttendanceCalculationsEdgeCases() {
-        assertEquals(0, calculateAttendanceRate(0, 40));
-        assertEquals(100, calculateAttendanceRate(40, 40));
-        assertEquals(0, calculateAttendanceRate(0, 0));
-    }
-
-    @Test
-    public void testLiveAttendanceSessionResponseParsing() {
-        List<AttendeeItem> sampleAttendees = new ArrayList<>();
-        sampleAttendees.add(new AttendeeItem("s1", "Nguyễn Văn An", "21520001", "NA", "PRESENT", "08:15:22", "dev-01"));
-        sampleAttendees.add(new AttendeeItem("s2", "Trần Thị Bích", "21520002", "TB", "PRESENT", "08:16:05", "dev-02"));
-
-        LiveAttendanceSessionResponse response = new LiveAttendanceSessionResponse(
-                "ses-101", "c-101", "NT118.Q11", "Thiết kế mạng", "B2.10", "INV-123",
-                "OPEN", "00:11:22:33:44:55", 10.8700, 106.8031, 50.0, "2026-10-28 08:00:00",
-                42, 38, 4, sampleAttendees
-        );
-
-        String json = gson.toJson(response);
-        LiveAttendanceSessionResponse parsed = gson.fromJson(json, LiveAttendanceSessionResponse.class);
-
-        assertEquals("ses-101", parsed.getSessionId());
-        assertEquals("OPEN", parsed.getStatus());
-        assertEquals(38, parsed.getPresentCount());
-        assertEquals(4, parsed.getAbsentCount());
-        assertEquals(42, parsed.getTotalStudents());
-        assertEquals(2, parsed.getAttendees().size());
-        assertEquals("21520001", parsed.getAttendees().get(0).getStudentCode());
+    private LiveAttendanceSessionResponse snapshot(String id, int revision, String status) {
+        return gson.fromJson("{\"sessionId\":\"" + id + "\",\"revision\":" + revision
+                + ",\"status\":\"" + status + "\",\"totalStudents\":100,\"presentCount\":38,"
+                + "\"absentCount\":2,\"pendingCount\":60,\"scheduledEndAt\":\"2026-12-12T03:00:00Z\"}",
+                LiveAttendanceSessionResponse.class);
     }
 
     // =========================================================================
@@ -291,20 +208,6 @@ public class LecturerAttendanceAndStatsFlowTest {
     // =========================================================================
     // Helper Logic Methods Matching Application Code
     // =========================================================================
-
-    private String formatQrPayload(String classCode, String sessionId, long timestamp) {
-        String code = (classCode != null && !classCode.trim().isEmpty()) ? classCode : "CLASS";
-        return "UNICLASS:" + code + ":" + sessionId + ":" + timestamp;
-    }
-
-    private int calculateTotal(int present, int absent) {
-        return present + absent;
-    }
-
-    private int calculateAttendanceRate(int present, int total) {
-        if (total <= 0) return 0;
-        return (int) Math.round((present * 100.0) / total);
-    }
 
     private boolean isAbsenceExceedingThreshold(int absentSessions, int totalSessions, double threshold) {
         if (totalSessions <= 0) return false;

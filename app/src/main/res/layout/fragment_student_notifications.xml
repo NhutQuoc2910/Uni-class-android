@@ -213,11 +213,11 @@
                             android:text="Tất cả danh mục" />
 
                         <com.google.android.material.chip.Chip
-                            android:id="@+id/chipQr"
+                            android:id="@+id/chipAttendance"
                             style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Điểm danh QR" />
+                            android:text="@string/nav_attendance" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chipAssignments"
@@ -319,7 +319,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:gravity="center"
-                            android:text="Khi giảng viên mở phiên điểm danh QR, giao bài tập mới hoặc công bố điểm, hệ thống sẽ cập nhật ngay tại đây."
+                            android:text="Khi giảng viên mở phiên điểm danh, giao bài tập mới hoặc công bố điểm, hệ thống sẽ cập nhật ngay tại đây."
                             android:textColor="@color/uc_text_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>

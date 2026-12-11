@@ -323,7 +323,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Quản lý lớp học, mở phiên QR &amp; chấm điểm"
+                                android:text="Quản lý lớp học, mở phiên điểm danh &amp; chấm điểm"
                                 android:textColor="@color/nordic_muted_steel"
                                 android:textSize="12sp" />
                         </LinearLayout>

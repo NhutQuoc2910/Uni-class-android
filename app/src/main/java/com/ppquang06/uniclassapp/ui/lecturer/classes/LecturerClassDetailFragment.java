@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassScheduleItem;
@@ -289,20 +290,7 @@ public class LecturerClassDetailFragment extends Fragment {
             }
         });
 
-        binding.btnOpenQrSession.setOnClickListener(v -> {
-            Bundle bundle = new Bundle();
-            bundle.putString("classId", classId);
-            bundle.putString("classCode", classCode);
-            bundle.putString("className", className);
-            bundle.putString("room", room);
-            try {
-                Navigation.findNavController(v).navigate(R.id.nav_lecturer_qr_session, bundle);
-            } catch (Exception e) {
-                if (getContext() != null) {
-                    Toast.makeText(requireContext(), "Mở phiên QR", Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
+        binding.btnOpenAttendance.setOnClickListener(v -> AttendanceNavigation.openClass(this, true, classId));
 
         binding.btnClassStatistics.setOnClickListener(v -> {
             Bundle bundle = new Bundle();

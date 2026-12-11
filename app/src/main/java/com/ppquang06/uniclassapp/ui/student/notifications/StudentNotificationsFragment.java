@@ -1,7 +1,5 @@
 package com.ppquang06.uniclassapp.ui.student.notifications;
 
-import android.graphics.Bitmap;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -15,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentStudentNotificationsBinding;
@@ -24,8 +23,6 @@ import com.ppquang06.uniclassapp.ui.common.notifications.NotificationFilterHelpe
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationFilterHelper.CategoryFilter;
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationFilterHelper.StatusFilter;
 import com.ppquang06.uniclassapp.ui.student.StudentMainActivity;
-import com.ppquang06.uniclassapp.utils.QrCodeGenerator;
-import com.ppquang06.uniclassapp.utils.QrImageStorageHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -86,19 +83,12 @@ public class StudentNotificationsFragment extends Fragment {
 
     private void setupRecyclerView() {
         notificationAdapter = new NotificationAdapter(item -> {
-            if (item != null && item.isUnread()) {
+            if (item == null) return;
+            if (item.isUnread()) {
                 item.setUnread(false);
                 applyCurrentFilter();
             }
-        });
-        notificationAdapter.setOnDownloadQrClickListener(this::handleDownloadQr);
-        notificationAdapter.setOnScanQrNowClickListener(item -> {
-            if (item != null) {
-                item.setUnread(false);
-            }
-            if (getActivity() instanceof StudentMainActivity) {
-                ((StudentMainActivity) getActivity()).switchToTab(R.id.nav_student_scan_qr);
-            }
+            AttendanceNavigation.openNotification(this, false, item);
         });
         notificationAdapter.setOnToggleReadClickListener(item -> {
             if (item != null) {
@@ -108,28 +98,6 @@ public class StudentNotificationsFragment extends Fragment {
         });
         binding.rvNotifications.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvNotifications.setAdapter(notificationAdapter);
-    }
-
-    private void handleDownloadQr(NotificationItemResponse item) {
-        if (item == null || item.getId() == null || getContext() == null) {
-            return;
-        }
-        String sessionId = item.getId().startsWith("att-") ? item.getId().substring(4) : item.getId();
-        String courseCode = (item.getCourseCode() != null && !item.getCourseCode().trim().isEmpty())
-                ? item.getCourseCode().trim()
-                : "CLASS";
-        String payload = "UNICLASS:" + courseCode + ":" + sessionId + ":" + System.currentTimeMillis();
-        Bitmap qrBitmap = QrCodeGenerator.generateQrBitmap(payload, 512);
-        Uri savedUri = QrImageStorageHelper.saveQrBitmapToGallery(
-                requireContext(),
-                qrBitmap,
-                "QR_" + (item.getCourseCode() != null ? item.getCourseCode() : "Attendance")
-        );
-        if (savedUri != null) {
-            Toast.makeText(requireContext(), "Đã lưu ảnh mã QR vào Thư viện ảnh!", Toast.LENGTH_SHORT).show();
-        } else {
-            Toast.makeText(requireContext(), "Không thể lưu ảnh QR", Toast.LENGTH_SHORT).show();
-        }
     }
 
     private void setupListeners() {
@@ -244,8 +212,8 @@ public class StudentNotificationsFragment extends Fragment {
 
         int checkedId = binding.chipGroupFilter.getCheckedChipId();
         CategoryFilter categoryFilter = CategoryFilter.ALL;
-        if (checkedId == R.id.chipQr) {
-            categoryFilter = CategoryFilter.QR;
+        if (checkedId == R.id.chipAttendance) {
+            categoryFilter = CategoryFilter.ATTENDANCE;
         } else if (checkedId == R.id.chipAssignments) {
             categoryFilter = CategoryFilter.ASSIGNMENTS;
         } else if (checkedId == R.id.chipGrades) {

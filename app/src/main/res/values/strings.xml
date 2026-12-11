@@ -2,7 +2,7 @@
     <!-- App & General -->
     <string name="app_name">UniClassApp</string>
     <string name="edu_lens_title">UniClass</string>
-    <string name="edu_lens_subtitle">Quản lý lớp học, điểm danh QR, tài liệu và bài tập</string>
+    <string name="edu_lens_subtitle">Quản lý lớp học, điểm danh, tài liệu và bài tập</string>
     <string name="app_version">Phiên bản 1.0.0</string>
     <string name="action_retry">Thử lại</string>
     <string name="network_error">Lỗi kết nối mạng</string>
@@ -114,13 +114,11 @@
     <string name="attendance_title">Điểm danh hôm nay</string>
     <string name="attendance_desc">Theo dõi buổi học và lịch sử chuyên cần</string>
     <string name="nav_classes">Lớp học</string>
-    <string name="nav_qr">Quét QR</string>
     <string name="nav_notifications">Thông báo</string>
     <string name="nav_profile">Cá nhân</string>
     <string name="enter_class">Vào lớp</string>
     <string name="classes_count_format">%d lớp đang học</string>
     <string name="search">Tìm</string>
-    <string name="qr_session_title">Tạo phiên điểm danh QR</string>
 
     <!-- Roles & Headers -->
     <string name="role_badge_student">Sinh viên</string>
@@ -202,7 +200,6 @@
     <!-- Attendance Tab & History -->
     <string name="attendance_diligence">Tỷ lệ chuyên cần</string>
     <string name="attendance_note">Ghi chú chuyên cần</string>
-    <string name="btn_scan_attendance">Quét mã điểm danh</string>
     <string name="section_attendance_history">Lịch sử điểm danh</string>
     <string name="empty_attendance">Chưa có dữ liệu điểm danh</string>
 
@@ -218,7 +215,6 @@
     <string name="tab_pending_grading">Chờ chấm điểm</string>
 
     <!-- Lecturer Live Attendance & Metrics -->
-    <string name="session_status_open">Đang diễn ra</string>
     <string name="metric_present">Có mặt</string>
     <string name="metric_absent">Vắng mặt</string>
     <string name="metric_total">Tổng số</string>
@@ -226,7 +222,6 @@
     <string name="metric_assignments">Bài tập</string>
     <string name="metric_attendance">Điểm danh</string>
     <string name="lecturer_action_members">Thành viên</string>
-    <string name="lecturer_action_qr">Mã QR</string>
     <string name="lecturer_action_stats">Thống kê</string>
     <string name="section_announcements">Thông báo</string>
     <string name="btn_create_announcement">+ Tạo thông báo</string>
@@ -281,7 +276,6 @@
     <string name="btn_save_draft">Lưu nháp</string>
     <string name="btn_publish_grade">Công bố điểm</string>
     <string name="hero_lecturer_tag">Giảng viên</string>
-    <string name="hero_btn_open_qr">Mở điểm danh QR</string>
     <string name="metric_submitted">Đã nộp</string>
     <string name="metric_gpa">Điểm TB</string>
     <string name="absence_warning_limit">Cảnh báo vắng quá giới hạn</string>
@@ -301,50 +295,19 @@
     <string name="action_change_password">Đổi mật khẩu</string>
     <string name="action_logout">Đăng xuất</string>
     <string name="security_layer_title">Lớp bảo mật điểm danh</string>
-    <string name="security_layer_wifi">Wi-Fi phòng học</string>
     <string name="security_layer_gps">Định vị GPS</string>
     <string name="security_layer_device">Xác thực thiết bị</string>
     <string name="security_layer_device_desc">1 thiết bị chỉ điểm danh cho 1 tài khoản</string>
     <string name="btn_track_live">Theo dõi trực tiếp</string>
-    <string name="btn_close_session">Đóng phiên điểm danh</string>
     <string name="assignment_submission_section">Bài nộp của bạn</string>
 
-    <!-- Student Assignment & Scan -->
+    <!-- Bài tập sinh viên -->
     <string name="assignment_dropzone_title">Tải tệp bài làm lên</string>
     <string name="assignment_dropzone_caption">Nhấp hoặc kéo tệp vào đây (PDF, Word, ZIP, Hình ảnh)</string>
     <string name="assignment_grading_pending">Đang chờ chấm điểm</string>
     <string name="assignment_requirements_title">Yêu cầu bài tập</string>
     <string name="hero_today_class_tag">Lớp học hôm nay</string>
-    <string name="btn_scan_now">Quét ngay</string>
     <string name="empty_assignments_message">Chưa có bài tập nào cần nộp</string>
-    <string name="scan_qr_screen_title">Quét mã QR điểm danh</string>
-    <string name="scan_qr_viewfinder_instruction">Căn chỉnh mã QR vào khung vuông bên dưới</string>
-    <string name="scan_qr_viewfinder_subinstruction">Mã QR sẽ tự động quét khi lọt vào khung</string>
-    <string name="scan_qr_before_title">Yêu cầu trước khi quét</string>
-    <string name="scan_qr_req_wifi">Wi-Fi lớp học</string>
-    <string name="scan_qr_req_gps">Vị trí GPS</string>
-    <string name="scan_qr_req_device">Chính chủ thiết bị</string>
-    <string name="scan_qr_btn_quick">Quét nhanh</string>
-    <string name="scan_qr_btn_simulate">Mô phỏng thử</string>
-    <string name="scan_success_headline">Điểm danh thành công!</string>
-    <string name="scan_success_subtitle">Bạn đã hoàn tất điểm danh cho buổi học này.</string>
-    <string name="scan_pill_qr">Mã QR hợp lệ</string>
-    <string name="scan_pill_wifi">Wi-Fi khớp</string>
-    <string name="scan_pill_gps">GPS khớp</string>
-    <string name="scan_detail_course">Môn học</string>
-    <string name="scan_detail_room">Phòng học</string>
-    <string name="scan_detail_lecturer">Giảng viên</string>
-    <string name="scan_detail_time">Thời gian</string>
-    <string name="scan_detail_device">Thiết bị</string>
-    <string name="scan_detail_status">Trạng thái</string>
-    <string name="scan_btn_home">Trở về trang chủ</string>
-    <string name="verifying_step_1_title">Xác thực vị trí GPS</string>
-    <string name="verifying_step_2_title">Kiểm tra kết nối Wi-Fi</string>
-    <string name="verifying_step_3_title">Xác minh thiết bị sinh viên</string>
-    <string name="scan_btn_rescan">Quét lại</string>
-    <string name="verifying_title">Xác thực điểm danh</string>
-    <string name="verifying_headline">Đang tiến hành kiểm tra bảo mật</string>
-    <string name="verifying_subtitle">Vui lòng chờ trong giây lát</string>
     <string name="tag_urgent">Khẩn cấp</string>
 
     <!-- Logout Confirm -->
@@ -379,15 +342,6 @@
     <string name="tab_assignments">Bài tập</string>
     <string name="tab_attendance">Điểm danh</string>
 
-    <!-- QR Scan Simulation / Errors -->
-    <string name="scan_qr_sim_qr_expired">Mô phỏng: Mã QR đã hết hạn</string>
-    <string name="scan_qr_sim_wifi_mismatch">Mô phỏng: Sai mạng Wi-Fi</string>
-    <string name="scan_qr_sim_gps_out">Mô phỏng: Ngoài phạm vi GPS</string>
-    <string name="scan_qr_sim_device_used">Mô phỏng: Thiết bị đã được dùng</string>
-    <string name="scan_device_default">Thiết bị hiện tại</string>
-    <string name="error_wifi_mismatch_title">Sai mạng Wi-Fi</string>
-    <string name="error_wifi_mismatch_desc">Bạn chưa kết nối đúng mạng Wi-Fi của lớp học</string>
-    <string name="error_wifi_mismatch_advice">Hãy kết nối đúng Wi-Fi lớp học và thử lại</string>
     <string name="error_gps_out_title">Ngoài vị trí quy định</string>
     <string name="error_gps_out_desc">Vị trí của bạn nằm ngoài phạm vi phòng học</string>
     <string name="error_gps_out_advice">Hãy di chuyển vào trong phòng học và thử lại</string>
@@ -397,13 +351,6 @@
     <string name="error_network_title">Lỗi kết nối</string>
     <string name="error_network_desc">Không thể kết nối tới máy chủ điểm danh</string>
     <string name="error_network_advice">Vui lòng kiểm tra kết nối mạng và thử lại</string>
-    <string name="error_qr_expired_title">Mã QR hết hạn</string>
-    <string name="error_qr_expired_desc">Mã QR điểm danh này đã hết thời gian hiệu lực</string>
-    <string name="error_qr_expired_advice">Vui lòng đợi giảng viên đổi mã QR mới và quét lại</string>
-    <string name="verifying_state_passed">Thành công</string>
-    <string name="verifying_state_failed">Thất bại</string>
-    <string name="verifying_state_waiting">Đang chờ</string>
-    <string name="verifying_state_checking">Đang kiểm tra</string>
 
     <!-- Announcements -->
     <string name="announcement_new_title">Tạo thông báo mới</string>
@@ -438,10 +385,9 @@
     <string name="toast_grade_published">Công bố điểm thành công!</string>
     <string name="attendance_live_title">Điểm danh trực tiếp</string>
     <string name="btn_close_session_confirm">Đóng phiên điểm danh</string>
-    <string name="dialog_close_session_msg">Bạn có chắc chắn muốn kết thúc phiên điểm danh này?</string>
+    <string name="dialog_close_session_msg">Sau khi đóng, sinh viên chưa điểm danh sẽ được ghi vắng. Kết quả được khóa ngay.</string>
     <string name="dialog_close_session_title">Xác nhận đóng phiên</string>
     <string name="session_status_closed">Đã đóng phiên điểm danh</string>
-    <string name="qr_refresh_countdown_format">Mã QR tự đổi sau: %d giây</string>
     <string name="lecturer_class_detail_title">Chi tiết lớp học</string>
     <string name="copied_invite_code">Đã sao chép mã mời</string>
     <string name="create_class_success_title">Tạo lớp học thành công!</string>
@@ -470,7 +416,6 @@
     <string name="register_otp_title">Xác thực tài khoản</string>
     <string name="register_otp_subtitle">Mã xác minh đã được gửi đến email đăng ký của bạn. Vui lòng nhập mã để hoàn tất đăng ký.</string>
     <string name="step_register_info">Thông tin</string>
-    <string name="step_verify_otp">Xác thực</string>
     <string name="confirm_register_button">Hoàn tất đăng ký</string>
     <string name="back_to_register_step">Quay lại bước nhập thông tin</string>
     <string name="already_have_account_question">Đã có tài khoản? </string>
@@ -571,9 +516,9 @@
 
     <!-- Nordic Slate Auth UI Redesign -->
     <string name="nordic_login_hero_tag">UniClass</string>
-    <string name="nordic_login_hero_qr_live">QR Live</string>
+    <string name="nordic_login_hero_attendance">Điểm danh GPS</string>
     <string name="nordic_login_hero_greeting">Chào mừng bạn trở lại! 👋</string>
-    <string name="nordic_login_hero_subtitle">Điểm danh QR động, theo dõi lịch học &amp; bài tập thời gian thực.</string>
+    <string name="nordic_login_hero_subtitle">Điểm danh GPS, theo dõi lịch học &amp; bài tập thời gian thực.</string>
     <string name="nordic_login_remember_me">Duy trì đăng nhập</string>
     <string name="nordic_login_cta">Đăng nhập ngay</string>
     <string name="nordic_divider_or">HOẶC</string>
@@ -586,10 +531,10 @@
     <string name="nordic_reg_step1_title">Bạn tham gia với vai trò nào?</string>
     <string name="nordic_reg_step1_subtitle">UniClass sẽ thiết lập không gian lớp học và công cụ điểm danh phù hợp với bạn.</string>
     <string name="nordic_role_popular_badge">Phổ biến</string>
-    <string name="nordic_role_student_chip1">Quét QR điểm danh</string>
+    <string name="nordic_role_student_chip1">Điểm danh GPS</string>
     <string name="nordic_role_student_chip2">Nộp bài &amp; Tài liệu</string>
     <string name="nordic_role_student_chip3">Xem bảng điểm</string>
-    <string name="nordic_role_lecturer_chip1">Phát QR Realtime</string>
+    <string name="nordic_role_lecturer_chip1">Mở điểm danh</string>
     <string name="nordic_role_lecturer_chip2">Giao &amp; Chấm bài</string>
     <string name="nordic_role_lecturer_chip3">Thống kê chuyên cần</string>
     <string name="nordic_reg_role_pill_label">Vai trò:</string>
@@ -614,7 +559,6 @@
     <string name="nordic_otp_subtitle">Mã gồm 6 chữ số đã được gửi tới địa chỉ email của bạn:</string>
     <string name="nordic_otp_email_box_title">EMAIL NHẬN MÃ</string>
     <string name="nordic_otp_email_edit">Sửa</string>
-    <string name="nordic_otp_auto_verify_hint">Tự động kiểm tra khi nhập đủ 6 số</string>
     <string name="nordic_otp_verifying_msg">Đang tự động xác thực mã OTP...</string>
     <string name="nordic_otp_verified_success">✓ Xác thực hoàn tất! Đang chuyển trang...</string>
     <string name="nordic_otp_resend_format">Gửi lại (%ds)</string>
@@ -637,4 +581,80 @@
     <string name="file_access_unavailable">Tệp không tồn tại hoặc bạn không có quyền mở tệp.</string>
     <string name="class_access_unavailable">Lớp học không tồn tại hoặc bạn không còn quyền truy cập.</string>
     <string name="assignment_access_unavailable">Bài tập không tồn tại hoặc bạn không còn quyền truy cập.</string>
+    <string name="nav_attendance">Điểm danh</string>
+    <string name="attendance_open">Mở điểm danh</string>
+    <string name="attendance_choose_occurrence">Chọn buổi học</string>
+    <string name="attendance_select_help">Chọn buổi học để tiếp tục.</string>
+    <string name="attendance_reload_schedule">Tải lại lịch hôm nay</string>
+    <string name="attendance_loading">Đang tải lịch hôm nay…</string>
+    <string name="attendance_schedule_error">Chưa tải được lịch hôm nay. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="attendance_no_occurrence">Hôm nay chưa có buổi học đang diễn ra hoặc phiên điểm danh.</string>
+    <string name="attendance_no_open_session">Hiện chưa có phiên điểm danh đang mở.</string>
+    <string name="attendance_session_open">Phiên điểm danh đang mở.</string>
+    <string name="attendance_session_unavailable">Phiên điểm danh đã đóng hoặc không còn khả dụng.</string>
+    <string name="attendance_occurrence_unavailable">Buổi học chưa bắt đầu, đã kết thúc hoặc đã đổi lịch.</string>
+    <string name="attendance_view_roster">Xem danh sách điểm danh</string>
+    <string name="attendance_occurrence_info">%1$s\n%2$s · %3$s</string>
+    <string name="attendance_no_room">Chưa xếp phòng</string>
+    <string name="attendance_location_help_student">Uni-Class sẽ lấy vị trí để kiểm tra bạn có ở gần lớp khi điểm danh.</string>
+    <string name="attendance_location_help_lecturer">Mở phiên tại phòng học để lấy vị trí làm mốc điểm danh.</string>
+    <string name="attendance_permission_student">Uni-Class cần vị trí để kiểm tra bạn có ở gần lớp khi điểm danh.</string>
+    <string name="attendance_permission_lecturer">Uni-Class cần quyền vị trí để lấy mốc điểm danh tại phòng học.</string>
+    <string name="attendance_grant">Cấp quyền vị trí</string>
+    <string name="attendance_precise_help">Hãy cho phép dùng vị trí chính xác để đo khoảng cách đến lớp.</string>
+    <string name="attendance_precise">Cho phép vị trí chính xác</string>
+    <string name="attendance_app_settings_help">Trong cài đặt Uni-Class, chọn Quyền → Vị trí rồi bật vị trí chính xác.</string>
+    <string name="attendance_app_settings">Mở cài đặt ứng dụng</string>
+    <string name="attendance_enable_location_help">Vị trí trên điện thoại đang tắt. Hãy bật để tiếp tục điểm danh.</string>
+    <string name="attendance_enable_location">Bật vị trí</string>
+    <string name="attendance_measuring">Đang lấy vị trí…</string>
+    <string name="attendance_location_timeout">Chưa lấy được vị trí. Hãy thử lại. Nếu đang ở trong phòng kín, bạn có thể thử đứng gần cửa sổ.</string>
+    <string name="attendance_location_inaccurate_student">Đã lấy được vị trí nhưng sai số còn lớn. Hãy đo lại. Nếu vẫn gặp lỗi khi ở trong lớp, hãy báo giảng viên.</string>
+    <string name="attendance_location_inaccurate_lecturer">Đã lấy được vị trí nhưng sai số còn lớn. Hãy đo lại để xác định mốc tại phòng học.</string>
+    <string name="attendance_location_mock">Điện thoại đang gửi vị trí giả lập. Hãy tắt vị trí giả lập và đo lại.</string>
+    <string name="attendance_retry">Thử lại</string>
+    <string name="attendance_measure_again">Đo lại</string>
+    <string name="attendance_sending">Đang gửi kết quả vị trí…</string>
+    <string name="attendance_send_error">Chưa nhận được xác nhận từ máy chủ. Hãy kiểm tra kết nối và thử lại để đối chiếu kết quả.</string>
+    <string name="attendance_out_of_range">Bạn đang ở ngoài phạm vi điểm danh.</string>
+    <string name="attendance_no_device_id">Không đọc được mã thiết bị để điểm danh.</string>
+    <string name="attendance_device_used">Thiết bị này đã được tài khoản khác dùng để điểm danh trong buổi học.</string>
+    <string name="attendance_already_recorded">Tài khoản của bạn đã điểm danh cho buổi này trên thiết bị khác.</string>
+    <string name="attendance_access_denied">Bạn không có quyền điểm danh cho buổi học này.</string>
+    <string name="attendance_recorded">Đã ghi nhận có mặt.</string>
+    <string name="attendance_marked_absent">Giảng viên đã đánh dấu bạn vắng trong buổi này.</string>
+    <string name="attendance_result_details">%1$s\nCách mốc %2$.1f m · Sai số lần đo %3$.1f m</string>
+    <string name="attendance_class_room">%1$s · Phòng %2$s</string>
+    <string name="attendance_anchor_accuracy">Sai số lần đo vị trí mốc %1$.1f m</string>
+    <string name="attendance_scheduled_end">Hết giờ lúc %1$s</string>
+    <string name="attendance_finalizing">Đang cập nhật kết quả chốt phiên</string>
+    <string name="attendance_total_metric">Sĩ số %1$d</string>
+    <string name="attendance_present_metric">Có mặt %1$d</string>
+    <string name="attendance_absent_metric">Vắng %1$d</string>
+    <string name="attendance_pending_metric">Còn thiếu %1$d</string>
+    <string name="attendance_present">Có mặt</string>
+    <string name="attendance_absent">Vắng</string>
+    <string name="attendance_pending">Chưa điểm danh</string>
+    <string name="attendance_all">Tất cả</string>
+    <string name="attendance_search">Tìm theo tên hoặc MSSV</string>
+    <string name="attendance_filter_title">Lọc theo trạng thái</string>
+    <string name="attendance_filter_by">Lọc · %1$s</string>
+    <string name="attendance_sort_name">Sắp theo tên</string>
+    <string name="attendance_sort_status">Sắp theo trạng thái</string>
+    <string name="attendance_result_count">%1$d sinh viên</string>
+    <string name="attendance_empty_roster">Không có sinh viên khớp bộ lọc và từ khóa.</string>
+    <string name="attendance_edit">Sửa</string>
+    <string name="attendance_edit_student">Sửa điểm danh · %1$s (%2$s)</string>
+    <string name="attendance_edit_pending">%1$s (%2$s)\nChưa điểm danh</string>
+    <string name="attendance_save">Lưu</string>
+    <string name="attendance_change_error">Chưa lưu được thay đổi điểm danh. Hãy thử lại.</string>
+    <string name="attendance_live_connecting">Đang kết nối với phiên điểm danh…</string>
+    <string name="attendance_live_load_error">Không tải được phiên. Hãy kiểm tra kết nối hoặc quyền truy cập.</string>
+    <string name="attendance_live_updates_delayed">Kết nối trực tiếp đang gián đoạn. Danh sách có thể chưa cập nhật.</string>
+    <string name="attendance_record_time">Ghi nhận lúc %1$s</string>
+    <string name="attendance_history_session">Buổi %1$d</string>
+    <string name="demo_local_network_title">Kết nối máy chủ thử nghiệm</string>
+    <string name="demo_local_network_message">Cho phép Uni-Class truy cập mạng cục bộ để kết nối máy chủ thử nghiệm qua Wi-Fi.</string>
+    <string name="demo_local_network_settings">Mở Cài đặt Uni-Class → Quyền → Thiết bị ở gần hoặc Mạng cục bộ để cấp quyền kết nối máy chủ thử nghiệm.</string>
+    <string name="demo_local_network_grant">Cho phép mạng cục bộ</string>
 </resources>

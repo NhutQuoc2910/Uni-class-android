@@ -106,15 +106,15 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Button "Điểm danh ngay bằng mã QR" (Adaptive Primary CTA token) -->
+            <!-- Button "Điểm danh" (Adaptive Primary CTA token) -->
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnScanAttendance"
+                android:id="@+id/btnClassAttendance"
                 style="@style/Widget.EduLens.Button.Filled"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
                 android:layout_marginBottom="@dimen/space_16"
-                android:text="@string/btn_scan_attendance"
-                app:icon="@drawable/ic_qr_scan"
+                android:text="@string/nav_attendance"
+                app:icon="@drawable/ic_calendar_check"
                 app:iconGravity="textStart"
                 app:iconPadding="@dimen/space_8"
                 app:iconTint="@color/uc_btn_primary_text" />
