@@ -7,7 +7,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import com.ppquang06.uniclassapp.data.model.request.AttendanceCheckInRequest;
+import com.ppquang06.uniclassapp.data.model.request.AttendanceLocationRequest;
+import com.ppquang06.uniclassapp.data.model.request.OpenAttendanceSessionRequest;
+import com.ppquang06.uniclassapp.data.model.request.UpdateAttendanceStatusRequest;
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.AttendanceCheckInResponse;
@@ -52,28 +56,26 @@ public class AssignmentAndAttendanceDtoTest {
     }
 
     @Test
-    public void attendanceCheckInRequest_serializationAndDeserialization() {
-        AttendanceCheckInRequest request = new AttendanceCheckInRequest(
-                "session-uuid-123",
-                "00:11:22:33:44:55",
-                10.8700,
-                106.8030,
-                "device-fingerprint-xyz"
-        );
-        String json = gson.toJson(request);
+    public void attendanceRequestsMatchSpringContract() {
+        AttendanceLocationRequest location = new AttendanceLocationRequest(10.87, 106.803, 19, false, 125);
+        AttendanceCheckInRequest request = new AttendanceCheckInRequest("session-id", "device-id", location);
+        JsonObject json = gson.toJsonTree(request).getAsJsonObject();
+        assertEquals(3, json.size());
+        assertEquals("session-id", json.get("sessionId").getAsString());
+        assertEquals("device-id", json.get("deviceId").getAsString());
+        JsonObject coordinates = json.getAsJsonObject("location");
+        assertEquals(5, coordinates.size());
+        assertEquals(10.87, coordinates.get("latitude").getAsDouble(), 0.001);
+        assertEquals(106.803, coordinates.get("longitude").getAsDouble(), 0.001);
+        assertEquals(19, coordinates.get("accuracyMeters").getAsDouble(), 0.001);
+        assertEquals(false, coordinates.get("isMock").getAsBoolean());
+        assertEquals(125, coordinates.get("ageMillis").getAsLong());
 
-        assertTrue(json.contains("\"sessionId\":\"session-uuid-123\""));
-        assertTrue(json.contains("\"wifiBssid\":\"00:11:22:33:44:55\""));
-        assertTrue(json.contains("\"latitude\":10.87"));
-        assertTrue(json.contains("\"longitude\":106.803"));
-        assertTrue(json.contains("\"deviceId\":\"device-fingerprint-xyz\""));
-
-        AttendanceCheckInRequest deserialized = gson.fromJson(json, AttendanceCheckInRequest.class);
-        assertEquals("session-uuid-123", deserialized.getSessionId());
-        assertEquals("00:11:22:33:44:55", deserialized.getWifiBssid());
-        assertEquals(Double.valueOf(10.8700), deserialized.getLatitude());
-        assertEquals(Double.valueOf(106.8030), deserialized.getLongitude());
-        assertEquals("device-fingerprint-xyz", deserialized.getDeviceId());
+        JsonObject open = gson.toJsonTree(new OpenAttendanceSessionRequest("schedule/class/2026-12-12", location)).getAsJsonObject();
+        assertEquals(2, open.size());
+        assertEquals("schedule/class/2026-12-12", open.get("occurrenceKey").getAsString());
+        assertEquals(coordinates, open.getAsJsonObject("location"));
+        assertEquals("{\"status\":\"ABSENT\"}", gson.toJson(new UpdateAttendanceStatusRequest("ABSENT")));
     }
 
     @Test
@@ -128,11 +130,7 @@ public class AssignmentAndAttendanceDtoTest {
                 "  \"room\": \"B4.02\",\n" +
                 "  \"lecturerName\": \"ThS. Nguyễn Văn A\",\n" +
                 "  \"scannedAt\": \"2026-10-28T08:15:30Z\",\n" +
-                "  \"deviceId\": \"device-abc\",\n" +
                 "  \"status\": \"PRESENT\",\n" +
-                "  \"qrVerified\": true,\n" +
-                "  \"wifiVerified\": true,\n" +
-                "  \"gpsVerified\": true,\n" +
                 "  \"distanceMeters\": 12.5\n" +
                 "}";
 
@@ -145,11 +143,7 @@ public class AssignmentAndAttendanceDtoTest {
         assertEquals("B4.02", response.getRoom());
         assertEquals("ThS. Nguyễn Văn A", response.getLecturerName());
         assertEquals("2026-10-28T08:15:30Z", response.getScannedAt());
-        assertEquals("device-abc", response.getDeviceId());
         assertEquals("PRESENT", response.getStatus());
-        assertTrue(response.isQrVerified());
-        assertTrue(response.isWifiVerified());
-        assertTrue(response.isGpsVerified());
         assertEquals(12.5, response.getDistanceMeters(), 0.001);
     }
 

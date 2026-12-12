@@ -191,14 +191,6 @@ public abstract class BaseViewModel extends AndroidViewModel {
                         mappedMessage = "ALREADY_JOINED";
                     } else if (code == 40402) {
                         mappedMessage = "CLASS_NOT_FOUND";
-                    } else if (code == 40010 || "QR_EXPIRED".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                        mappedMessage = "QR_EXPIRED";
-                    } else if (code == 40011 || "WIFI_MISMATCH".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                        mappedMessage = "WIFI_MISMATCH";
-                    } else if (code == 40012 || "GPS_OUT_OF_RANGE".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                        mappedMessage = "GPS_OUT_OF_RANGE";
-                    } else if (code == 40013 || "DEVICE_ALREADY_USED".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                        mappedMessage = "DEVICE_ALREADY_USED";
                     } else if (errorResponse.getMessage() != null && !errorResponse.getMessage().trim().isEmpty()) {
                         mappedMessage = errorResponse.getMessage();
                     }

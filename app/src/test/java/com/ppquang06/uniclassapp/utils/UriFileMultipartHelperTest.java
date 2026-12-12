@@ -42,9 +42,9 @@ public class UriFileMultipartHelperTest {
                 UriFileMultipartHelper.resolveFullFileUrl("storage/files/assignments/hw.pdf", baseUrl)
         );
         assertEquals(
-                "https://example.supabase.co/storage/v1/object/public/uniclass-files/materials/slide.pptx",
+                "https://files.example.test/storage/v1/object/public/uniclass-files/materials/slide.pptx",
                 UriFileMultipartHelper.resolveFullFileUrl(
-                        "https://example.supabase.co/storage/v1/object/public/uniclass-files/materials/slide.pptx",
+                        "https://files.example.test/storage/v1/object/public/uniclass-files/materials/slide.pptx",
                         baseUrl
                 )
         );

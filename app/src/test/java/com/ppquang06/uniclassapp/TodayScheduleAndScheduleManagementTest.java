@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.arch.core.executor.ArchTaskExecutor;
 import androidx.arch.core.executor.TaskExecutor;
 
+import com.google.gson.Gson;
 import com.ppquang06.uniclassapp.data.api.UserClassApiService;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
@@ -164,58 +165,76 @@ public class TodayScheduleAndScheduleManagementTest {
 
     @Test
     public void testTodayScheduleItem_timeParsingAndRealTimeStatus() {
-        TodayScheduleItem item = new TodayScheduleItem();
+        TodayScheduleItem item = new Gson().fromJson("{\"occurrenceKey\":\"schedule/s1/2026-12-12\"}", TodayScheduleItem.class);
         item.setStartTime("07:30");
         item.setEndTime("11:30:00");
         assertEquals(450, item.getStartMinutes());
         assertEquals(690, item.getEndMinutes());
         assertEquals("07:30 - 11:30", item.getFormattedTimeRange());
 
-        // Before QR scan window (start - 15 = 435)
+        // Before the occurrence
         int beforeWindow = 430;
         assertTrue(item.isUpcoming(beforeWindow));
         assertFalse(item.isOngoing(beforeWindow));
-        assertFalse(item.canOpenOrScanQr(beforeWindow));
+        assertFalse(item.canOpenAttendance(beforeWindow));
         assertEquals("Sắp tới", item.getRealTimeStatusLabel(beforeWindow));
 
-        // Inside QR window but before class (435 to 449)
+        // Immediately before class
         int inWindow = 440;
         assertTrue(item.isUpcoming(inWindow));
         assertFalse(item.isOngoing(inWindow));
-        assertTrue(item.canOpenOrScanQr(inWindow));
+        assertFalse(item.canOpenAttendance(inWindow));
         assertEquals("Sắp tới", item.getRealTimeStatusLabel(inWindow));
 
         // Exactly start time (450)
         assertTrue(item.isOngoing(450));
         assertFalse(item.isUpcoming(450));
-        assertTrue(item.canOpenOrScanQr(450));
+        assertTrue(item.canOpenAttendance(450));
         assertEquals("Đang diễn ra", item.getRealTimeStatusLabel(450));
 
         // Mid class (500)
         assertTrue(item.isOngoing(500));
         assertFalse(item.isUpcoming(500));
-        assertTrue(item.canOpenOrScanQr(500));
+        assertTrue(item.canOpenAttendance(500));
         assertEquals("Đang diễn ra", item.getRealTimeStatusLabel(500));
 
         // Exactly end time (690)
         assertTrue(item.isOngoing(690));
-        assertTrue(item.canOpenOrScanQr(690));
+        assertFalse(item.canOpenAttendance(690));
         assertEquals("Đang diễn ra", item.getRealTimeStatusLabel(690));
 
         // After end time (691)
         int afterClass = 691;
         assertFalse(item.isOngoing(afterClass));
         assertFalse(item.isUpcoming(afterClass));
-        assertFalse(item.canOpenOrScanQr(afterClass));
+        assertFalse(item.canOpenAttendance(afterClass));
         assertEquals("Đã kết thúc", item.getRealTimeStatusLabel(afterClass));
 
-        // If cancelled, status label should always be "Báo nghỉ" and canOpenOrScanQr is false
+        // If cancelled, status label should always be "Báo nghỉ" and canOpenAttendance is false
         item.setScheduleType("CANCELLED");
         assertTrue(item.isCancelled());
         assertFalse(item.isOngoing(500));
         assertFalse(item.isUpcoming(430));
-        assertFalse(item.canOpenOrScanQr(500));
+        assertFalse(item.canOpenAttendance(500));
         assertEquals("Báo nghỉ", item.getRealTimeStatusLabel(500));
+    }
+
+    @Test
+    public void studentCanOnlyCheckInForAnOpenSession() {
+        Gson gson = new Gson();
+        String active = "{\"occurrenceKey\":\"makeup/s1\",\"attendanceSessionId\":\"session1\","
+                + "\"attendanceSessionStatus\":\"OPEN\"}";
+        TodayScheduleItem item = gson.fromJson(active, TodayScheduleItem.class);
+        assertTrue(item.canCheckIn());
+        assertFalse(gson.fromJson(active.replace("session1", "  "), TodayScheduleItem.class).canCheckIn());
+        assertTrue(gson.fromJson(active.replace("\"occurrenceKey\":\"makeup/s1\",", ""),
+                TodayScheduleItem.class).canCheckIn());
+        assertEquals("makeup/s1", item.getOccurrenceKey());
+        assertEquals("session1", item.getAttendanceSessionId());
+        assertFalse(gson.fromJson(active.replace("OPEN", "CLOSED"), TodayScheduleItem.class).canCheckIn());
+        assertFalse(new TodayScheduleItem().canCheckIn());
+        item.setScheduleType("CANCELLED");
+        assertFalse(item.canCheckIn());
     }
 
     @Test
@@ -228,7 +247,7 @@ public class TodayScheduleAndScheduleManagementTest {
         assertEquals(-1, item.getEndMinutes());
         assertFalse(item.isOngoing(500));
         assertFalse(item.isUpcoming(500));
-        assertFalse(item.canOpenOrScanQr(500));
+        assertFalse(item.canOpenAttendance(500));
         assertEquals("", item.getRealTimeStatusLabel(500));
     }
 
@@ -554,7 +573,7 @@ public class TodayScheduleAndScheduleManagementTest {
         }
         assertNotNull(hero);
         assertEquals("c2", hero.getClassId());
-        assertTrue(hero.canOpenOrScanQr(nowMinutes));
+        assertFalse(hero.canOpenAttendance(nowMinutes)); // This fixture has no server occurrence key.
 
         // When ongoing is finished (e.g. 10:00 -> 600 mins)
         int laterMinutes = 10 * 60;
@@ -575,11 +594,11 @@ public class TodayScheduleAndScheduleManagementTest {
         }
         assertNotNull(hero);
         assertEquals("c3", hero.getClassId());
-        assertFalse(hero.canOpenOrScanQr(laterMinutes)); // 10:00 is not within 15 mins of 13:00
+        assertFalse(hero.canOpenAttendance(laterMinutes)); // 10:00 is before 13:00
 
         // At 12:50 (within 15 mins of 13:00)
         int preClassMinutes = 12 * 60 + 50;
-        assertTrue(hero.canOpenOrScanQr(preClassMinutes));
+        assertFalse(hero.canOpenAttendance(preClassMinutes));
 
         // When all are finished (e.g. 18:00)
         int eveningMinutes = 18 * 60;

@@ -10,6 +10,7 @@ import com.ppquang06.uniclassapp.data.model.response.AuthResponse;
 import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 import com.ppquang06.uniclassapp.ui.lecturer.LecturerMainActivity;
 import com.ppquang06.uniclassapp.ui.student.StudentMainActivity;
+import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 
 public final class RoleRouter {
 
@@ -96,6 +97,7 @@ public final class RoleRouter {
         Class<? extends Activity> target = resolveTargetActivity(role);
 
         Intent intent = new Intent(activity, target);
+        if (!isLecturerRole(role)) AttendanceNavigation.copyNotificationTarget(activity.getIntent(), intent);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         activity.startActivity(intent);
         activity.finish();

@@ -13,7 +13,6 @@ import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.UserResponse;
-import com.ppquang06.uniclassapp.ui.common.adapter.NotificationAdapter;
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationFilterHelper;
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationFilterHelper.CategoryFilter;
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationFilterHelper.NotificationFilter;
@@ -231,9 +230,9 @@ public class ProfileAndNotificationFlowTest {
                 true
         ));
 
-        // 1. Status = UNREAD, Category = QR -> only att-session-01
+        // 1. Status = UNREAD, Category = ATTENDANCE -> only att-session-01
         List<NotificationItemResponse> unreadQr = NotificationFilterHelper.filterByStatusAndCategory(
-                list, StatusFilter.UNREAD, CategoryFilter.QR);
+                list, StatusFilter.UNREAD, CategoryFilter.ATTENDANCE);
         assertEquals(1, unreadQr.size());
         assertEquals("att-session-01", unreadQr.get(0).getId());
 
@@ -264,23 +263,14 @@ public class ProfileAndNotificationFlowTest {
     }
 
     @Test
-    public void resolveCategoryBadgeLabel_andFindActiveQrNotification_workCorrectly() {
-        NotificationItemResponse qrItem = new NotificationItemResponse(
+    public void resolveCategoryBadgeLabel_identifiesAttendanceBySessionId() {
+        NotificationItemResponse attendanceItem = new NotificationItemResponse(
                 "att-99", "Điểm danh đang mở", "Body", "NT118", "2026-11-09T07:00:00Z", "URGENT", true
         );
-        assertEquals("Điểm danh QR", NotificationFilterHelper.resolveCategoryBadgeLabel(qrItem));
+        assertEquals("Điểm danh", NotificationFilterHelper.resolveCategoryBadgeLabel(attendanceItem));
         assertEquals("Bài tập & Hạn nộp", NotificationFilterHelper.resolveCategoryBadgeLabel(sampleList.get(1)));
         assertEquals("Bảng điểm", NotificationFilterHelper.resolveCategoryBadgeLabel(sampleList.get(3)));
         assertEquals("Thông báo lớp", NotificationFilterHelper.resolveCategoryBadgeLabel(sampleList.get(4)));
 
-        assertNull(NotificationFilterHelper.findActiveQrNotification(sampleList));
-        List<NotificationItemResponse> withQr = new ArrayList<>(sampleList);
-        withQr.add(0, qrItem);
-        assertEquals(qrItem, NotificationFilterHelper.findActiveQrNotification(withQr));
-
-        NotificationAdapter.OnScanQrNowClickListener scanListener = item -> {};
-        assertTrue(NotificationAdapter.shouldShowScanQrNow(qrItem, scanListener));
-        assertFalse(NotificationAdapter.shouldShowScanQrNow(sampleList.get(0), scanListener));
-        assertFalse(NotificationAdapter.shouldShowScanQrNow(qrItem, null));
     }
 }

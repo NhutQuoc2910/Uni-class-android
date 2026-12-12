@@ -14,6 +14,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentClassAttendanceTabBinding;
 import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
@@ -60,16 +61,9 @@ public class ClassAttendanceTabFragment extends Fragment {
             }
         });
 
-        binding.btnScanAttendance.setOnClickListener(v -> {
-            try {
-                Navigation.findNavController(requireActivity(), R.id.nav_host_student)
-                        .navigate(R.id.nav_student_scan_qr);
-            } catch (Exception e) {
-                try {
-                    NavHostFragment.findNavController(ClassAttendanceTabFragment.this)
-                            .navigate(R.id.nav_student_scan_qr);
-                } catch (Exception ignored) {}
-            }
+        binding.btnClassAttendance.setOnClickListener(v -> {
+            String classId = viewModel.getLastClassId();
+            if (classId != null && !classId.isEmpty()) AttendanceNavigation.openClass(this, false, classId);
         });
 
         View.OnClickListener historyClickListener = v -> {

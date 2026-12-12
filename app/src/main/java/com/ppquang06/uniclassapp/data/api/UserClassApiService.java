@@ -10,9 +10,10 @@ import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
 import com.ppquang06.uniclassapp.data.model.request.JoinClassRequest;
-import com.ppquang06.uniclassapp.data.model.request.OpenQrSessionRequest;
+import com.ppquang06.uniclassapp.data.model.request.OpenAttendanceSessionRequest;
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
+import com.ppquang06.uniclassapp.data.model.request.UpdateAttendanceStatusRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
@@ -145,13 +146,18 @@ public interface UserClassApiService {
     Call<ApiResponse<AssignmentSubmissionListResponse>> gradeSubmission(@Path("assignmentId") String assignmentId, @Path("studentId") String studentId, @Body GradeSubmissionRequest request);
 
     @POST("classes/{classId}/attendance-sessions")
-    Call<ApiResponse<LiveAttendanceSessionResponse>> openQrSession(@Path("classId") String classId, @Body OpenQrSessionRequest request);
+    Call<ApiResponse<LiveAttendanceSessionResponse>> openAttendanceSession(@Path("classId") String classId, @Body OpenAttendanceSessionRequest request);
 
     @GET("attendance-sessions/{sessionId}/live")
     Call<ApiResponse<LiveAttendanceSessionResponse>> getLiveAttendanceSession(@Path("sessionId") String sessionId);
 
     @PUT("attendance-sessions/{sessionId}/close")
     Call<ApiResponse<LiveAttendanceSessionResponse>> closeAttendanceSession(@Path("sessionId") String sessionId);
+
+    @PUT("attendance-sessions/{sessionId}/students/{studentId}")
+    Call<ApiResponse<LiveAttendanceSessionResponse>> updateAttendanceStatus(
+            @Path("sessionId") String sessionId, @Path("studentId") String studentId,
+            @Body UpdateAttendanceStatusRequest request);
 
     // ==========================================
     // Class Schedule & Exceptions

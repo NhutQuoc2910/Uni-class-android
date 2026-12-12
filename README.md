@@ -1,105 +1,40 @@
-# Uni-Class - Android Mobile Application 🎓📱
+# Uni-Class Android
 
-> Ứng dụng di động quản lý lớp học đại học & điểm danh chống gian lận đa tầng dành cho **Sinh viên** và **Giảng viên**.
+Ứng dụng EduLens cho sinh viên và giảng viên. Sinh viên tham gia lớp bằng mã mời, xem lịch và thông báo, tải tài liệu, nộp tệp, xem điểm và điểm danh bằng vị trí do điện thoại báo. Giảng viên quản lý lớp, lịch học, tài liệu, thông báo, bài tập, điểm số và phiên điểm danh. Màn chi tiết điểm danh hiển thị trạng thái Có mặt/Vắng của sinh viên.
 
----
+## Công nghệ
 
-## 1. Giới thiệu tổng quan
+- Java và XML, ViewBinding, ViewModel, Jetpack Navigation. Hai Activity chính phục vụ hai vai trò. Tên gói là `com.ppquang06.uniclassapp`.
+- Retrofit/OkHttp gọi Spring REST. WebSocket/STOMP nhận cập nhật phiên điểm danh. Room lưu cache cục bộ.
+- Giảng viên mở phiên cho buổi học trong lịch. Sinh viên lấy mã phiên đang mở từ lịch của mình. Backend kiểm tra tư cách thành viên, thời hạn, mẫu GPS, khoảng cách và thiết bị khi nhận lượt điểm danh.
+- Tệp bài giảng và bài nộp đi qua API backend. Thông báo bản demo được đọc qua API khi app hoạt động. Bản demo không cần cấu hình FCM.
 
-**Uni-Class Android** là phân hệ mobile client thuộc hệ sinh thái Uni-Class, phục vụ hai đối tượng người dùng chính: **Giảng viên** và **Sinh viên**. Ứng dụng cung cấp các công cụ quản lý lớp học thực tế như upload/download tài liệu, giao và nộp bài tập file, xem điểm số, và đặc biệt là hệ thống **Điểm danh QR động chống gian lận 3 lớp** kết hợp định vị WiFi BSSID, toạ độ GPS và ràng buộc thiết bị phần cứng.
+## Build và chạy
 
----
+1. Cài Android Studio, JDK 21 cho Gradle, Android SDK API 37 và Platform Tools. Gradle Wrapper dùng 9.5.0. Mã Java Android được biên dịch với mức tương thích Java 11. Thiết bị chạy từ API 24.
+2. Mở thư mục repo trong Android Studio để đồng bộ Gradle và thiết lập SDK. Nếu build từ terminal, để Android Studio tạo `local.properties` hoặc khai báo đường dẫn SDK cho Gradle.
+3. Dựng backend từ README của repo `Uni-class-backend`. Build APK với URL backend vừa dựng. Ví dụ dưới đây dùng Android Emulator của Android Studio và backend Docker cổng 8080.
 
-## 2. Tính năng nổi bật
+   ```bash
+   ./gradlew -PUNICLASS_API_BASE_URL=http://10.0.2.2:8080/api/v1/ testDebugUnitTest assembleDebug
+   ```
 
-### Dành cho Sinh viên
+4. Cài `app/build/outputs/apk/debug/app-debug.apk`. Với điện thoại thật, dùng URL HTTPS hoặc IP LAN có thể truy cập từ thiết bị. Khi bỏ qua `UNICLASS_API_BASE_URL`, Gradle dùng URL HTTPS demo đã khai báo trong [app/build.gradle.kts](app/build.gradle.kts).
 
-- **Ghi danh lớp học:** Tham gia lớp nhanh chóng qua mã mời (invite code) do giảng viên cung cấp.
-- **Điểm danh QR 3 lớp bảo mật:**
-  - Quét mã QR xoay vòng trực tiếp từ màn hình giảng viên.
-  - Tự động thu thập WiFi BSSID (đang kết nối) và tọa độ vị trí GPS hiện tại gửi lên server đối soát.
-  - Xác thực khóa định danh thiết bị (`Android ID`) đảm bảo **1 thiết bị chỉ điểm danh cho 1 tài khoản**.
-- **Học tập & Tài liệu:** Xem danh sách môn học, đọc thông báo lớp, tải slide/tài liệu bài giảng (PDF, Word, PPT).
-- **Nộp bài tập:** Nộp bài làm dạng file (PDF, Word, ZIP, Ảnh) trực tiếp lên Supabase Storage trước deadline.
-- **Theo dõi học tập:** Tra cứu điểm thi, xem nhận xét từ giảng viên, xem lịch sử điểm danh với thanh cảnh báo đỏ khi tỷ lệ vắng vượt ngưỡng $20\%$.
-- **Thông báo tức thời:** Nhận Push Notification qua Firebase Cloud Messaging (FCM) khi có bài tập mới, thông báo dời lịch, nhắc deadline.
+Dùng `gradlew.bat` tương ứng trên Windows. Chỉ thêm `--offline` sau khi đã tải đủ các dependency. Khi nghiệm thu trên điện thoại thật, kiểm tra quyền vị trí chính xác và độ chính xác của GPS trong phòng học.
 
-### Dành cho Giảng viên
+## Kiểm tra luồng điểm danh trước khi phát hành
 
-- **Tạo & Cấu hình lớp học:** Thiết lập thông tin môn học, mã lớp, học kỳ, cấp mã mời cho sinh viên.
-- **Phiên điểm danh chống gian lận Live:**
-  - Khởi tạo phiên điểm danh, nhận payload JWT qua WebSocket.
-  - Trình chiếu mã QR động tự làm mới mỗi 30 giây (xoay vòng token, vô hiệu hóa mã cũ chụp ảnh gửi ra ngoài).
-  - **Live Dashboard:** Giám sát danh sách sinh viên quét mã thành công nhảy số theo thời gian thực (Supabase Realtime).
-  - Chốt phiên và tự động tính toán tỷ lệ chuyên cần lưu trữ vào PostgreSQL.
-- **Quản trị học tập:**
-  - Upload bài giảng, slide lên Supabase Storage.
-  - Đăng thông báo khẩn (đổi phòng, dời lịch) tự động kích hoạt FCM Push đến toàn bộ sinh viên.
-  - Tạo đề bài tập kèm hạn chót (deadline).
-  - Tải hàng loạt file nộp bài của sinh viên về máy để chấm.
-  - Nhập điểm thủ công và phản hồi trực tiếp cho từng bài nộp.
-  - Thống kê phổ điểm và danh sách sinh viên có nguy cơ cấm thi (vắng $> 20\%$).
+Dùng cùng bản backend 1st Gen cho cả APK giảng viên và sinh viên. Với backend demo chạy trên máy phát triển, đặt `UNICLASS_ATTENDANCE_TEST_URL` thành URL API của demo (gồm `/api/v1/`) và xuất `DEMO_ACCOUNT_PASSWORD` từ cấu hình demo. Chạy lệnh sau.
 
----
-
-## 🛠 3. Kiến trúc & Công nghệ sử dụng
-
-- **Ngôn ngữ:** Java (tương thích JDK 17).
-- **Kiến trúc phần mềm:** Clean Architecture kết hợp **MVVM (Model - View - ViewModel)**.
-- **Giao diện (UI):**
-  - XML Layout chuẩn Material Design 3 (Material Components).
-  - Single Activity Architecture phối hợp **Jetpack Navigation Component**.
-  - **ViewBinding** loại bỏ `findViewById`.
-- **Phần cứng & Camera:** CameraX kết hợp ZXing Barcode Scanner để nhận diện QR Code tốc độ cao.
-- **Xử lý nền & Dữ liệu cục bộ:**
-  - Room DB (lưu trữ cache ngoại tuyến lớp học và lịch sử).
-  - WorkManager (đồng bộ ngầm các tác vụ tải tệp, retry nộp bài).
-  - LiveData & ViewModel (quản lý trạng thái và vòng đời Fragment).
-- **Giao tiếp mạng:**
-  - Retrofit 2 + OkHttp 3 (REST API Client).
-  - OkHttp WebSocket Client (nhận token QR động và trạng thái realtime).
-- **Đám mây & Thông báo:**
-  - Supabase Client (Auth Session & Realtime).
-  - Firebase Cloud Messaging (FCM SDK).
-
----
-
-## 📂 4. Quy ước đặt tên & Cấu trúc thư mục
-
-Giao diện áp dụng kiến trúc mỗi màn hình là 1 Fragment, tiền tố layout và fragment tuân thủ nghiêm ngặt theo vai trò:
-
+```bash
+./gradlew :app:testDebugUnitTest --tests '*AttendanceLocalBackendTest' --rerun
 ```
-app/src/main/
-├── java/vn/edu/uit/Uni-Class/
-│   ├── data/                 # Repositories, Local DB (Room), Remote API
-│   │   ├── local/
-│   │   ├── remote/           # Retrofit Services, Supabase API
-│   │   └── repository/
-│   ├── model/                # Data Classes, DTOs, Enums
-│   ├── security/             # Device Binding (Android ID), Crypto helper
-│   ├── ui/                   # Giao diện người dùng
-│   │   ├── auth/             # Login, Register, ForgotPassword Fragment
-│   │   ├── student/          # Màn hình sinh viên
-│   │   │   ├── classlist/    # student/class_list
-│   │   │   ├── classdetail/  # student/class_detail
-│   │   │   ├── qrscan/       # student/qr_scan (CameraX + GPS + WiFi)
-│   │   │   ├── assignment/   # student/assignment_submit
-│   │   │   └── profile/      # student/profile
-│   │   ├── lecturer/         # Màn hình giảng viên
-│   │   │   ├── classlist/    # lecturer/class_list
-│   │   │   ├── qrsession/    # lecturer/qr_session (Live 30s Dynamic QR)
-│   │   │   ├── grading/      # lecturer/assignment_grading
-│   │   │   └── statistics/   # lecturer/class_statistics
-│   │   └── common/           # Custom Views, Adapters, Dialogs
-│   └── util/                 # WifiManager, LocationHelper, Constants
-└── res/
-    ├── layout/
-    │   ├── fragment_student_class_list.xml
-    │   ├── fragment_student_qr_scan.xml
-    │   ├── fragment_student_assignment_submit.xml
-    │   ├── fragment_lecturer_qr_session.xml
-    │   ├── fragment_lecturer_assignment_grading.xml
-    │   └── ...
-    └── navigation/
-        └── nav_graph.xml     # Navigation Component Graph
-```
+
+Bài test tạo một lớp thử, cho sinh viên tham gia, mở phiên bằng tài khoản giảng viên rồi dùng tài khoản sinh viên để lấy phiên từ lịch và gửi mẫu vị trí thử. Test kiểm tra giảng viên thấy đúng sinh viên có mặt, đóng phiên và lưu trữ lớp thử. Khi quay về phiên bản QR, khôi phục đồng bộ các APK và backend theo [hướng dẫn chuyển đổi và quay lui của backend](https://github.com/NhutQuoc2910/Uni-class-backend/blob/378a3e7d72481e5ff90b41bd93f4ddd2ae8221ac/README.md#chuyển-từ-qr-sang-điểm-danh-theo-lịch).
+
+## Điểm vào mã nguồn
+
+- [data](app/src/main/java/com/ppquang06/uniclassapp/data) chứa Retrofit API, DTO, Room và repository.
+- [ui](app/src/main/java/com/ppquang06/uniclassapp/ui) chứa các màn xác thực, sinh viên, giảng viên và thành phần dùng chung.
+- [res/navigation](app/src/main/res/navigation) chứa các đồ thị điều hướng. Chuỗi giao diện tiếng Việt đặt trong [strings.xml](app/src/main/res/values/strings.xml).

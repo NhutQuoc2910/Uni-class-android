@@ -32,7 +32,7 @@ public class NotificationFilterHelper {
      */
     public enum CategoryFilter {
         ALL,
-        QR,
+        ATTENDANCE,
         ASSIGNMENTS,
         GRADES,
         GENERAL
@@ -85,7 +85,7 @@ public class NotificationFilterHelper {
     }
 
     /**
-     * 2D filter combining Bento Status (ALL/UNREAD/URGENT) and Chip Category (ALL/QR/ASSIGNMENTS/GRADES/GENERAL).
+     * 2D filter combining Bento Status (ALL/UNREAD/URGENT) and Chip Category (ALL/ATTENDANCE/ASSIGNMENTS/GRADES/GENERAL).
      */
     public static List<NotificationItemResponse> filterByStatusAndCategory(
             @Nullable List<NotificationItemResponse> source,
@@ -139,8 +139,8 @@ public class NotificationFilterHelper {
         String cat = item.getCategory() != null ? item.getCategory() : "";
 
         switch (categoryFilter) {
-            case QR:
-                return id.startsWith("att-") || "QR".equalsIgnoreCase(cat);
+            case ATTENDANCE:
+                return id.startsWith("att-") || "ATTENDANCE".equalsIgnoreCase(cat);
             case ASSIGNMENTS:
                 return "ASSIGNMENT".equalsIgnoreCase(cat)
                         || id.startsWith("assign-")
@@ -174,8 +174,8 @@ public class NotificationFilterHelper {
         String id = item.getId() != null ? item.getId() : "";
         String cat = item.getCategory() != null ? item.getCategory() : "";
 
-        if (id.startsWith("att-") || "QR".equalsIgnoreCase(cat)) {
-            return "Điểm danh QR";
+        if (id.startsWith("att-") || "ATTENDANCE".equalsIgnoreCase(cat)) {
+            return "Điểm danh";
         }
         if ("GRADE".equalsIgnoreCase(cat) || id.startsWith("grade-")) {
             return "Bảng điểm";
@@ -190,19 +190,6 @@ public class NotificationFilterHelper {
             return "Khẩn cấp";
         }
         return "Thông báo lớp";
-    }
-
-    @Nullable
-    public static NotificationItemResponse findActiveQrNotification(@Nullable List<NotificationItemResponse> source) {
-        if (source == null) {
-            return null;
-        }
-        for (NotificationItemResponse item : source) {
-            if (item != null && item.getId() != null && item.getId().startsWith("att-")) {
-                return item;
-            }
-        }
-        return null;
     }
 
     public static List<NotificationItemResponse> synthesizeFromAssignments(List<AssignmentItem> assignments) {

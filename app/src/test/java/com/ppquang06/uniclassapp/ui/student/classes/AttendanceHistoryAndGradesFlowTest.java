@@ -12,10 +12,20 @@ import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
 
 import org.junit.Test;
 
+import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceStatus;
+
 import java.util.ArrayList;
 import java.util.List;
 
 public class AttendanceHistoryAndGradesFlowTest {
+
+    @Test
+    public void bothHistoryViewsCanLabelPendingWithoutMarkingAbsence() {
+        assertEquals(R.string.attendance_pending, AttendanceStatus.from("PENDING").label);
+        assertEquals(R.string.attendance_absent, AttendanceStatus.from("ABSENT").label);
+        assertEquals(R.string.attendance_present, AttendanceStatus.from("PRESENT").label);
+    }
 
     private final Gson gson = new Gson();
 

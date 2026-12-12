@@ -31,6 +31,14 @@ public class TodayScheduleItem {
     @SerializedName("scheduleType")
     private String scheduleType;
 
+    @SerializedName("occurrenceKey") private String occurrenceKey;
+    @SerializedName("attendanceSessionId") private String attendanceSessionId;
+    @SerializedName("attendanceSessionStatus") private String attendanceSessionStatus;
+
+    public String getOccurrenceKey() { return occurrenceKey; }
+    public String getAttendanceSessionId() { return attendanceSessionId; }
+    public String getAttendanceSessionStatus() { return attendanceSessionStatus; }
+
     public TodayScheduleItem() {
     }
 
@@ -148,10 +156,13 @@ public class TodayScheduleItem {
         return !isCancelled() && start >= 0 && nowMinutes < start;
     }
 
-    public boolean canOpenOrScanQr(int nowMinutes) {
-        int start = getStartMinutes();
-        int end = getEndMinutes();
-        return !isCancelled() && start >= 0 && end >= 0 && (nowMinutes >= (start - 15) && nowMinutes <= end);
+    public boolean canOpenAttendance(int nowMinutes) {
+        return !isCancelled() && occurrenceKey != null
+                && getStartMinutes() >= 0 && nowMinutes >= getStartMinutes() && nowMinutes < getEndMinutes();
+    }
+
+    public boolean canCheckIn() {
+        return !isCancelled() && attendanceSessionId != null && !attendanceSessionId.trim().isEmpty() && "OPEN".equals(attendanceSessionStatus);
     }
 
     public String getRealTimeStatusLabel(int nowMinutes) {

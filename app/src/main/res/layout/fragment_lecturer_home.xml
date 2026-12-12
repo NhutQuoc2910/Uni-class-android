@@ -164,7 +164,7 @@
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnHeroOpenQr"
+                                android:id="@+id/btnHeroOpenAttendance"
                                 style="@style/Widget.EduLens.Button.Filled"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
@@ -175,12 +175,12 @@
                                 android:minHeight="44dp"
                                 android:paddingHorizontal="10dp"
                                 android:paddingVertical="8dp"
-                                android:text="@string/hero_btn_open_qr"
+                                android:text="@string/attendance_open"
                                 android:textColor="#191D23"
                                 android:textSize="12sp"
                                 app:backgroundTint="#C5BAC4"
                                 app:cornerRadius="12dp"
-                                app:icon="@drawable/ic_qr_code"
+                                app:icon="@drawable/ic_calendar_check"
                                 app:iconGravity="textStart"
                                 app:iconPadding="6dp"
                                 app:iconSize="16dp"

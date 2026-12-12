@@ -1,108 +1,91 @@
 package com.ppquang06.uniclassapp.ui.lecturer.attendance;
 
-import android.content.Context;
-import android.text.TextUtils;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse.AttendeeItem;
 import com.ppquang06.uniclassapp.databinding.ItemLiveAttendeeRowBinding;
+import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
+import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceStatus;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Objects;
 
-public class LiveAttendeeAdapter extends RecyclerView.Adapter<LiveAttendeeAdapter.AttendeeViewHolder> {
+public final class LiveAttendeeAdapter extends ListAdapter<LiveAttendeeAdapter.Row, LiveAttendeeAdapter.ViewHolder> {
+    interface OnEditListener { void onEdit(AttendeeItem attendee); }
 
-    private final List<AttendeeItem> items = new ArrayList<>();
+    static final class Row {
+        final AttendeeItem attendee;
+        final boolean editable;
 
-    public void setItems(List<AttendeeItem> newItems) {
-        items.clear();
-        if (newItems != null) {
-            items.addAll(newItems);
+        Row(AttendeeItem attendee, boolean editable) {
+            this.attendee = attendee;
+            this.editable = editable;
         }
-        notifyDataSetChanged();
     }
 
-    public List<AttendeeItem> getItems() {
-        return new ArrayList<>(items);
+    private final OnEditListener listener;
+
+    LiveAttendeeAdapter(OnEditListener listener) {
+        super(new DiffUtil.ItemCallback<Row>() {
+            @Override
+            public boolean areItemsTheSame(@NonNull Row oldRow, @NonNull Row newRow) {
+                return oldRow.attendee.getStudentId().equals(newRow.attendee.getStudentId());
+            }
+
+            @Override
+            public boolean areContentsTheSame(@NonNull Row oldRow, @NonNull Row newRow) {
+                AttendeeItem old = oldRow.attendee;
+                AttendeeItem next = newRow.attendee;
+                return oldRow.editable == newRow.editable
+                        && Objects.equals(old.getStatus(), next.getStatus())
+                        && Objects.equals(old.getSource(), next.getSource())
+                        && Objects.equals(old.getStudentName(), next.getStudentName())
+                        && Objects.equals(old.getStudentCode(), next.getStudentCode())
+                        && Objects.equals(old.getAvatarInitial(), next.getAvatarInitial());
+            }
+        });
+        this.listener = listener;
+        setStateRestorationPolicy(StateRestorationPolicy.PREVENT_WHEN_EMPTY);
     }
 
     @NonNull
     @Override
-    public AttendeeViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        ItemLiveAttendeeRowBinding binding = ItemLiveAttendeeRowBinding.inflate(
-                LayoutInflater.from(parent.getContext()), parent, false);
-        return new AttendeeViewHolder(binding);
+    public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        return new ViewHolder(ItemLiveAttendeeRowBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
     }
 
     @Override
-    public void onBindViewHolder(@NonNull AttendeeViewHolder holder, int position) {
-        holder.bind(items.get(position));
+    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+        Row row = getItem(position);
+        AttendeeItem item = row.attendee;
+        ItemLiveAttendeeRowBinding binding = holder.binding;
+        binding.tvStudentName.setText(item.getStudentName());
+        binding.tvStudentCode.setText(item.getStudentCode());
+        int sourceLabel = AttendanceStatus.sourceLabel(item.getSource());
+        binding.tvSource.setVisibility(sourceLabel == 0 ? View.GONE : View.VISIBLE);
+        if (sourceLabel != 0) binding.tvSource.setText(sourceLabel);
+        binding.tvAvatarInitial.setText(item.getAvatarInitial());
+        AttendanceStatus status = AttendanceStatus.from(item.getStatus());
+        UiBadgeHelper.applyBadge(binding.tvStatusPill, status.badge, holder.itemView.getContext().getString(status.label));
+        binding.btnEditAttendee.setVisibility(row.editable ? View.VISIBLE : View.GONE);
+        binding.btnEditAttendee.setContentDescription(holder.itemView.getContext().getString(
+                R.string.attendance_edit_student, item.getStudentName(), item.getStudentCode()));
+        binding.btnEditAttendee.setOnClickListener(row.editable ? view -> listener.onEdit(item) : null);
     }
 
-    @Override
-    public int getItemCount() {
-        return items.size();
-    }
+    static final class ViewHolder extends RecyclerView.ViewHolder {
+        final ItemLiveAttendeeRowBinding binding;
 
-    static class AttendeeViewHolder extends RecyclerView.ViewHolder {
-        private final ItemLiveAttendeeRowBinding binding;
-
-        AttendeeViewHolder(ItemLiveAttendeeRowBinding binding) {
+        ViewHolder(ItemLiveAttendeeRowBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
-        }
-
-        void bind(AttendeeItem item) {
-            if (item == null) return;
-            Context context = itemView.getContext();
-
-            // Avatar initial
-            String initial = item.getAvatarInitial();
-            if (TextUtils.isEmpty(initial) && !TextUtils.isEmpty(item.getStudentName())) {
-                initial = getInitialFromName(item.getStudentName());
-            }
-            binding.tvAvatarInitial.setText(!TextUtils.isEmpty(initial) ? initial : "SV");
-
-            // Student Name & Code
-            binding.tvStudentName.setText(item.getStudentName() != null ? item.getStudentName() : "Sinh viên");
-            binding.tvStudentCode.setText(item.getStudentCode() != null ? item.getStudentCode() : "");
-
-            // Timestamp
-            String scannedAt = item.getScannedAt();
-            if (!TextUtils.isEmpty(scannedAt)) {
-                // If timestamp contains full date-time, format or show HH:mm:ss
-                if (scannedAt.contains("T") || scannedAt.contains(" ")) {
-                    String timePart = scannedAt.contains("T") ? scannedAt.substring(scannedAt.indexOf("T") + 1) : scannedAt.substring(scannedAt.indexOf(" ") + 1);
-                    if (timePart.length() >= 8) {
-                        timePart = timePart.substring(0, 8);
-                    }
-                    binding.tvScannedAt.setText("Quét lúc: " + timePart);
-                } else {
-                    binding.tvScannedAt.setText("Quét lúc: " + scannedAt);
-                }
-            } else {
-                binding.tvScannedAt.setText("Vừa quét mã");
-            }
-
-            // Status Pill
-            binding.tvStatusPill.setText("Có mặt");
-            binding.tvStatusPill.setBackgroundResource(R.drawable.bg_pill_green);
-            binding.tvStatusPill.setTextColor(context.getColor(R.color.color_success));
-        }
-
-        private String getInitialFromName(String name) {
-            String[] parts = name.trim().split("\\s+");
-            if (parts.length >= 2) {
-                return ("" + parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-            } else if (parts.length == 1 && !parts[0].isEmpty()) {
-                return parts[0].substring(0, Math.min(2, parts[0].length())).toUpperCase();
-            }
-            return "SV";
         }
     }
 }

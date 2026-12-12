@@ -171,7 +171,7 @@ public class StudentAttendanceHistoryFragment extends Fragment {
             }
             presentCount = p;
             absentCount = a;
-            totalSessions = records.size();
+            totalSessions = p + a;
         }
 
         int remainingCount = calculateRemainingSessions(totalSessions);

@@ -1,42 +1,52 @@
 package com.ppquang06.uniclassapp.utils;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static com.ppquang06.uniclassapp.utils.HardwareSensorAttendanceHelper.SampleProblem.INACCURATE;
+import static com.ppquang06.uniclassapp.utils.HardwareSensorAttendanceHelper.SampleProblem.MOCK;
+import static com.ppquang06.uniclassapp.utils.HardwareSensorAttendanceHelper.SampleProblem.UNAVAILABLE;
+import static org.junit.Assert.*;
 
 import org.junit.Test;
 
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.ArrayList;
+import java.util.List;
 
 public class HardwareSensorAttendanceHelperTest {
+    private static final long START = 10_000_000_000L;
 
     @Test
-    public void testFallbackConstants() {
-        assertEquals("00:11:22:33:44:55", HardwareSensorAttendanceHelper.DEFAULT_FALLBACK_BSSID);
-        assertEquals(10.8700, HardwareSensorAttendanceHelper.DEFAULT_FALLBACK_LAT, 0.0001);
-        assertEquals(106.8031, HardwareSensorAttendanceHelper.DEFAULT_FALLBACK_LNG, 0.0001);
+    public void rejectsSamplesBeforeTapAndStaleSamplesAtSend() {
+        assertEquals(UNAVAILABLE, HardwareSensorAttendanceHelper.validateSample(START, START, START - 1, 20, false, 10, 106));
+        assertEquals(UNAVAILABLE, HardwareSensorAttendanceHelper.validateSample(START, START + 30_000_000_001L, START, 20, false, 10, 106));
+        assertEquals(UNAVAILABLE, HardwareSensorAttendanceHelper.validateSample(START, START, START + 1, 20, false, 10, 106));
     }
 
     @Test
-    public void testNullContextBssidFallback() {
-        String bssid = HardwareSensorAttendanceHelper.getBssid(null);
-        assertEquals(HardwareSensorAttendanceHelper.DEFAULT_FALLBACK_BSSID, bssid);
+    public void rejectsMockAndInaccurateFixes() {
+        assertEquals(MOCK, HardwareSensorAttendanceHelper.validateSample(START, START, START, 5, true, 10, 106));
+        assertEquals(INACCURATE, HardwareSensorAttendanceHelper.validateSample(START, START, START, 51, false, 10, 106));
+        assertEquals(INACCURATE, HardwareSensorAttendanceHelper.validateSample(START, START, START, Double.NaN, false, 10, 106));
+        assertEquals(UNAVAILABLE, HardwareSensorAttendanceHelper.validateSample(START, START, START, 50, false, 100, 106));
+        assertNull(HardwareSensorAttendanceHelper.validateSample(START, START + 30_000_000_000L, START, 50, false, 10, 106));
     }
 
     @Test
-    public void testNullContextDeviceIdFallback() {
-        String deviceId = HardwareSensorAttendanceHelper.getDeviceId(null);
-        assertNotNull(deviceId);
-        assertEquals("android-student-device-01", deviceId);
+    public void lateCallbackFromCancelledAttemptCannotAffectRetry() {
+        List<HardwareSensorAttendanceHelper.SampleProblem> problems = new ArrayList<>();
+        HardwareSensorAttendanceHelper.SampleDelivery abandoned =
+                new HardwareSensorAttendanceHelper.SampleDelivery((sample, problem) -> problems.add(problem));
+        abandoned.cancel();
+        abandoned.finish(null, MOCK);
+        assertTrue(problems.isEmpty());
+
+        HardwareSensorAttendanceHelper.SampleDelivery retry =
+                new HardwareSensorAttendanceHelper.SampleDelivery((sample, problem) -> problems.add(problem));
+        retry.finish(null, UNAVAILABLE);
+        retry.finish(null, MOCK);
+        assertEquals(java.util.Collections.singletonList(UNAVAILABLE), problems);
     }
 
     @Test
-    public void testNullContextLocationFallback() {
-        AtomicBoolean called = new AtomicBoolean(false);
-        HardwareSensorAttendanceHelper.getCurrentLocation(null, (lat, lng) -> {
-            called.set(true);
-            assertEquals(HardwareSensorAttendanceHelper.DEFAULT_FALLBACK_LAT, lat, 0.0001);
-            assertEquals(HardwareSensorAttendanceHelper.DEFAULT_FALLBACK_LNG, lng, 0.0001);
-        });
-        assertEquals(true, called.get());
+    public void missingDeviceIdHasNoFallback() {
+        assertNull(HardwareSensorAttendanceHelper.getDeviceId(null));
     }
 }
