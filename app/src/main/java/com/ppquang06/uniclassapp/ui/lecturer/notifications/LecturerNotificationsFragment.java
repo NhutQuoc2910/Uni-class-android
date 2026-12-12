@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerNotificationsBinding;
@@ -82,10 +83,12 @@ public class LecturerNotificationsFragment extends Fragment {
 
     private void setupRecyclerView() {
         notificationAdapter = new NotificationAdapter(item -> {
-            if (item != null && item.isUnread()) {
+            if (item == null) return;
+            if (item.isUnread()) {
                 item.setUnread(false);
                 applyCurrentFilter();
             }
+            AttendanceNavigation.openNotification(this, true, item);
         });
         notificationAdapter.setOnToggleReadClickListener(item -> {
             if (item != null) {
@@ -209,8 +212,8 @@ public class LecturerNotificationsFragment extends Fragment {
 
         int checkedId = binding.chipGroupFilter.getCheckedChipId();
         CategoryFilter categoryFilter = CategoryFilter.ALL;
-        if (checkedId == R.id.chipQr) {
-            categoryFilter = CategoryFilter.QR;
+        if (checkedId == R.id.chipAttendance) {
+            categoryFilter = CategoryFilter.ATTENDANCE;
         } else if (checkedId == R.id.chipAssignments) {
             categoryFilter = CategoryFilter.ASSIGNMENTS;
         } else if (checkedId == R.id.chipGrades) {

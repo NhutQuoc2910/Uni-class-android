@@ -18,6 +18,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
@@ -76,7 +77,7 @@ public class StudentHomeFragment extends Fragment {
         binding.tvHeroTag.setText(R.string.hero_today_class_tag);
         binding.tvHeroCourseName.setText(R.string.hero_empty_today_title);
         binding.tvHeroRoomSchedule.setText(R.string.hero_empty_today_sub);
-        binding.btnScanHero.setVisibility(View.GONE);
+        binding.btnAttendanceHero.setVisibility(View.GONE);
     }
 
     private void updateTodayDate(){
@@ -159,6 +160,10 @@ public class StudentHomeFragment extends Fragment {
 
         todayScheduleAdapter = new TodayScheduleAdapter(item -> {
             if (item == null || TextUtils.isEmpty(item.getClassId())) return;
+            if (item.canCheckIn()) {
+                AttendanceNavigation.openSchedule(this, false, item);
+                return;
+            }
             Bundle bundle = new Bundle();
             bundle.putString("classId", item.getClassId());
             bundle.putString("classCode", item.getClassCode());
@@ -222,7 +227,7 @@ public class StudentHomeFragment extends Fragment {
 
         binding.metricAttendance.cardMetric.setOnClickListener(v -> {
             if (getActivity() instanceof StudentMainActivity) {
-                ((StudentMainActivity) getActivity()).switchToTab(R.id.nav_student_scan_qr);
+                ((StudentMainActivity) getActivity()).switchToTab(R.id.nav_student_attendance);
             }
         });
 
@@ -237,15 +242,6 @@ public class StudentHomeFragment extends Fragment {
                     com.ppquang06.uniclassapp.ui.student.classes.JoinClassBottomSheetDialogFragment.newInstance();
             sheet.setOnClassJoinedListener(course -> loadHomeSummary());
             sheet.show(getChildFragmentManager(), "JoinClassBottomSheet");
-        });
-
-        binding.btnScanHero.setOnClickListener(v -> {
-            if (getActivity() instanceof StudentMainActivity) {
-                ((StudentMainActivity) getActivity()).switchToTab(R.id.nav_student_scan_qr);
-            } else {
-                NavHostFragment.findNavController(StudentHomeFragment.this)
-                        .navigate(R.id.nav_student_scan_qr);
-            }
         });
 
         binding.tvViewSemesterSchedule.setOnClickListener(v -> {
@@ -387,9 +383,10 @@ public class StudentHomeFragment extends Fragment {
             binding.tvHeroCourseName.setText(courseName);
             String roomPart = !TextUtils.isEmpty(heroItem.getRoom()) ? ("Phòng " + heroItem.getRoom()) : "Chưa xếp phòng";
             binding.tvHeroRoomSchedule.setText(roomPart + " · " + heroItem.getFormattedTimeRange());
-            binding.btnScanHero.setVisibility(heroItem.canOpenOrScanQr(nowMinutes) ? View.VISIBLE : View.GONE);
+            binding.btnAttendanceHero.setVisibility(heroItem.canCheckIn() ? View.VISIBLE : View.GONE);
 
             TodayScheduleItem finalHeroItem = heroItem;
+            binding.btnAttendanceHero.setOnClickListener(v -> AttendanceNavigation.openSchedule(this, false, finalHeroItem));
             binding.heroCard.setOnClickListener(v -> {
                 Bundle bundle = new Bundle();
                 bundle.putString("classId", finalHeroItem.getClassId());
@@ -410,14 +407,14 @@ public class StudentHomeFragment extends Fragment {
             binding.tvHeroTag.setText(R.string.hero_today_class_tag);
             binding.tvHeroCourseName.setText(R.string.hero_completed_today_title);
             binding.tvHeroRoomSchedule.setText(R.string.hero_completed_today_sub);
-            binding.btnScanHero.setVisibility(View.GONE);
+            binding.btnAttendanceHero.setVisibility(View.GONE);
             binding.heroCard.setOnClickListener(null);
         } else {
             binding.heroCard.setVisibility(View.VISIBLE);
             binding.tvHeroTag.setText(R.string.hero_today_class_tag);
             binding.tvHeroCourseName.setText(R.string.hero_empty_today_title);
             binding.tvHeroRoomSchedule.setText(R.string.hero_empty_today_sub);
-            binding.btnScanHero.setVisibility(View.GONE);
+            binding.btnAttendanceHero.setVisibility(View.GONE);
             binding.heroCard.setOnClickListener(null);
         }
     }

@@ -8,11 +8,13 @@ import static org.junit.Assert.assertTrue;
 import androidx.annotation.NonNull;
 import androidx.arch.core.executor.ArchTaskExecutor;
 import androidx.arch.core.executor.TaskExecutor;
+import androidx.lifecycle.MutableLiveData;
 
 import com.ppquang06.uniclassapp.data.api.AuthApiService;
 import com.ppquang06.uniclassapp.data.api.UserClassApiService;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.AttendanceCheckInRequest;
+import com.ppquang06.uniclassapp.data.model.request.AttendanceLocationRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
@@ -408,21 +410,37 @@ public class ViewModelMigrationTest {
     }
 
     @Test
-    public void testAttendanceViewModel_CheckInQrExpired() {
+    public void resettingAnOperationClearsOnlyCompletedMeasurementErrors() {
+        AttendanceViewModel model = new AttendanceViewModel(
+                new AttendanceRepository(createMockUserClassApi((proxy, method, args) -> null)));
+        MutableLiveData<UiState<AttendanceLocationRequest>> measurement =
+                (MutableLiveData<UiState<AttendanceLocationRequest>>) model.getMeasurementState();
+        measurement.setValue(UiState.error("", 40023, null));
+        model.clearOperation();
+        assertTrue(model.getMeasurementState().getValue().isIdle());
+        measurement.setValue(UiState.loading());
+        model.clearOperation();
+        assertTrue(model.getMeasurementState().getValue().isLoading());
+    }
+
+    @Test
+    public void testAttendanceViewModel_CheckInSessionClosed() {
         UserClassApiService mockApi = createMockUserClassApi((proxy, method, args) -> {
             if ("checkInAttendance".equals(method.getName())) {
-                return new FakeCall<>(400, "{\"code\":40010,\"errorCode\":\"QR_EXPIRED\",\"message\":\"QR đã hết hạn\"}");
+                return new FakeCall<>(400, "{\"code\":40010,\"errorCode\":\"SESSION_CLOSED\",\"message\":\"Phiên đã đóng\"}");
             }
             return null;
         });
 
         AttendanceRepository repo = new AttendanceRepository(mockApi);
         AttendanceViewModel viewModel = new AttendanceViewModel(repo);
-        viewModel.checkIn(new AttendanceCheckInRequest("sess_1", "00:11:22:33:44:55", 10.5, 106.5, "dev_123"));
+        viewModel.checkIn(new AttendanceCheckInRequest("sess_1", "dev_123",
+                new AttendanceLocationRequest(10.5, 106.5, 8.0, false, 3)));
 
         UiState<AttendanceCheckInResponse> state = viewModel.getCheckInState().getValue();
         assertNotNull(state);
         assertEquals(UiState.Status.ERROR, state.getStatus());
-        assertEquals("QR_EXPIRED", state.getMessage());
+        assertEquals(AttendanceViewModel.SESSION_CLOSED, state.getErrorCode());
+        assertEquals("Phiên đã đóng", state.getMessage());
     }
 }

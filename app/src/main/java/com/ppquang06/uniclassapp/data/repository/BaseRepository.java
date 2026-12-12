@@ -51,14 +51,6 @@ public abstract class BaseRepository {
                             return "ALREADY_JOINED";
                         } else if (errorResponse.getCode() == 40402) {
                             return "CLASS_NOT_FOUND";
-                        } else if (errorResponse.getCode() == 40010 || "QR_EXPIRED".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                            return "QR_EXPIRED";
-                        } else if (errorResponse.getCode() == 40011 || "WIFI_MISMATCH".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                            return "WIFI_MISMATCH";
-                        } else if (errorResponse.getCode() == 40012 || "GPS_OUT_OF_RANGE".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                            return "GPS_OUT_OF_RANGE";
-                        } else if (errorResponse.getCode() == 40013 || "DEVICE_ALREADY_USED".equalsIgnoreCase(errorResponse.getErrorCode())) {
-                            return "DEVICE_ALREADY_USED";
                         }
                         if (errorResponse.getMessage() != null && !errorResponse.getMessage().trim().isEmpty()) {
                             return errorResponse.getMessage();

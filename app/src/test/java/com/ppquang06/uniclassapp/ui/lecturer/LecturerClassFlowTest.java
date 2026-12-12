@@ -10,7 +10,6 @@ import com.ppquang06.uniclassapp.data.model.request.CreateAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
-import com.ppquang06.uniclassapp.data.model.request.OpenQrSessionRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
@@ -98,11 +97,6 @@ public class LecturerClassFlowTest {
         assertEquals(Double.valueOf(9.5), gradeDeserialized.getScore());
         assertTrue(gradeDeserialized.getPublishAll());
 
-        OpenQrSessionRequest qrReq = new OpenQrSessionRequest("00:11:22:33:44:55", 10.8700, 106.8030, 50.0);
-        String qrJson = gson.toJson(qrReq);
-        OpenQrSessionRequest qrDeserialized = gson.fromJson(qrJson, OpenQrSessionRequest.class);
-        assertEquals("00:11:22:33:44:55", qrDeserialized.getWifiBssid());
-        assertEquals(Double.valueOf(50.0), qrDeserialized.getRadiusMeters());
     }
 
     @Test
@@ -162,17 +156,8 @@ public class LecturerClassFlowTest {
 
     @Test
     public void liveAttendanceSessionResponse_serializationAndDeserialization() {
-        LiveAttendanceSessionResponse.AttendeeItem attendee = new LiveAttendanceSessionResponse.AttendeeItem(
-                "student-1", "Lê Văn D", "21520003", "D", "PRESENT", "2026-10-28 08:05:00", "device-xyz"
-        );
-
-        LiveAttendanceSessionResponse session = new LiveAttendanceSessionResponse(
-                "sess-1", "class-1", "NT118.O21", "Thiết kế UI", "B5.12", "K7M-2QX",
-                "OPEN", "00:11:22:33:44:55", 10.87, 106.80, 50.0, "2026-10-28 08:00:00",
-                45, 38, 7, Collections.singletonList(attendee)
-        );
-
-        String json = gson.toJson(session);
+        String json = "{\"sessionId\":\"sess-1\",\"status\":\"OPEN\",\"presentCount\":38,"
+                + "\"attendees\":[{\"studentId\":\"student-1\",\"status\":\"PRESENT\"}]}";
         LiveAttendanceSessionResponse deserialized = gson.fromJson(json, LiveAttendanceSessionResponse.class);
 
         assertEquals("sess-1", deserialized.getSessionId());

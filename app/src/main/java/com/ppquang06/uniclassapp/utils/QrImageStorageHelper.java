@@ -12,7 +12,7 @@ import android.util.Log;
 import java.io.OutputStream;
 
 /**
- * Helper to save generated attendance QR code bitmaps into the device gallery (MediaStore).
+ * Helper to save generated digital ID QR code bitmaps into the device gallery (MediaStore).
  */
 public final class QrImageStorageHelper {
 
@@ -35,7 +35,7 @@ public final class QrImageStorageHelper {
 
         String safeTitle = (title != null && !title.trim().isEmpty())
                 ? title.trim().replaceAll("[^a-zA-Z0-9._-]", "_")
-                : "QR_Attendance";
+                : "QR_Digital_ID";
         String fileName = safeTitle + "_" + System.currentTimeMillis() + ".png";
 
         ContentValues values = new ContentValues();

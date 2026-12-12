@@ -25,9 +25,10 @@ import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
 import com.ppquang06.uniclassapp.data.model.request.JoinClassRequest;
-import com.ppquang06.uniclassapp.data.model.request.OpenQrSessionRequest;
+import com.ppquang06.uniclassapp.data.model.request.OpenAttendanceSessionRequest;
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
+import com.ppquang06.uniclassapp.data.model.request.UpdateAttendanceStatusRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
@@ -313,7 +314,11 @@ public class RepositoryOfflineCachingTest {
         public Call<ApiResponse<AssignmentSubmissionListResponse>> gradeSubmission(String assignmentId, String studentId, GradeSubmissionRequest request) { return null; }
 
         @Override
-        public Call<ApiResponse<LiveAttendanceSessionResponse>> openQrSession(String classId, OpenQrSessionRequest request) { return null; }
+        public Call<ApiResponse<LiveAttendanceSessionResponse>> openAttendanceSession(String classId, OpenAttendanceSessionRequest request) { return null; }
+
+        @Override
+        public Call<ApiResponse<LiveAttendanceSessionResponse>> updateAttendanceStatus(
+                String sessionId, String studentId, UpdateAttendanceStatusRequest request) { return null; }
 
         @Override
         public Call<ApiResponse<LiveAttendanceSessionResponse>> getLiveAttendanceSession(String sessionId) { return null; }

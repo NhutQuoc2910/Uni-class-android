@@ -1,6 +1,7 @@
 package com.ppquang06.uniclassapp.ui.student;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,6 +19,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.databinding.ActivityStudentMainBinding;
 import com.ppquang06.uniclassapp.service.UniClassFirebaseMessagingService;
 import com.ppquang06.uniclassapp.utils.FcmTokenHelper;
@@ -63,6 +65,14 @@ public class StudentMainActivity extends AppCompatActivity {
         notificationPoller = new RealtimeNotificationPoller(this);
         requestNotificationPermissionAndSyncToken();
         notificationPoller.start();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        NavHostFragment navHost = (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host_student);
+        if (navHost != null) AttendanceNavigation.openNotificationIntent(navHost.getNavController(), intent);
     }
 
     @Override
@@ -113,11 +123,13 @@ public class StudentMainActivity extends AppCompatActivity {
                 int id = destination.getId();
                 boolean showBottomBar = (id == R.id.nav_student_home
                         || id == R.id.nav_student_classes
-                        || id == R.id.nav_student_scan_qr
+                        || (id == R.id.nav_student_attendance
+                            && (arguments == null || !arguments.getBoolean("showBack")))
                         || id == R.id.nav_student_notifications
                         || id == R.id.nav_student_profile);
                 binding.bottomNavStudent.setVisibility(showBottomBar ? View.VISIBLE : View.GONE);
             });
+            AttendanceNavigation.openNotificationIntent(navController, getIntent());
         }
     }
 }

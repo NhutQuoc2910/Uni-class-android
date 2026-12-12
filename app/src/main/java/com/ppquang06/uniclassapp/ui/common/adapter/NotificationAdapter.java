@@ -29,14 +29,6 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
         void onDeleteNotification(NotificationItemResponse item);
     }
 
-    public interface OnDownloadQrClickListener {
-        void onDownloadQrClick(NotificationItemResponse item);
-    }
-
-    public interface OnScanQrNowClickListener {
-        void onScanQrNowClick(NotificationItemResponse item);
-    }
-
     public interface OnToggleReadClickListener {
         void onToggleReadClick(NotificationItemResponse item);
     }
@@ -44,8 +36,6 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
     private final List<NotificationItemResponse> items = new ArrayList<>();
     private OnNotificationClickListener listener;
     private OnDeleteNotificationListener deleteListener;
-    private OnDownloadQrClickListener downloadQrClickListener;
-    private OnScanQrNowClickListener scanQrNowClickListener;
     private OnToggleReadClickListener toggleReadClickListener;
 
     public NotificationAdapter() {}
@@ -59,30 +49,12 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
         this.deleteListener = deleteListener;
     }
 
-    public NotificationAdapter(
-            OnNotificationClickListener listener,
-            OnDeleteNotificationListener deleteListener,
-            OnDownloadQrClickListener downloadQrClickListener
-    ) {
-        this.listener = listener;
-        this.deleteListener = deleteListener;
-        this.downloadQrClickListener = downloadQrClickListener;
-    }
-
     public void setOnNotificationClickListener(OnNotificationClickListener listener) {
         this.listener = listener;
     }
 
     public void setOnDeleteNotificationListener(OnDeleteNotificationListener listener) {
         this.deleteListener = listener;
-    }
-
-    public void setOnDownloadQrClickListener(OnDownloadQrClickListener listener) {
-        this.downloadQrClickListener = listener;
-    }
-
-    public void setOnScanQrNowClickListener(OnScanQrNowClickListener listener) {
-        this.scanQrNowClickListener = listener;
     }
 
     public void setOnToggleReadClickListener(OnToggleReadClickListener listener) {
@@ -97,24 +69,8 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
         return deleteListener;
     }
 
-    public OnDownloadQrClickListener getOnDownloadQrClickListener() {
-        return downloadQrClickListener;
-    }
-
-    public OnScanQrNowClickListener getOnScanQrNowClickListener() {
-        return scanQrNowClickListener;
-    }
-
     public OnToggleReadClickListener getOnToggleReadClickListener() {
         return toggleReadClickListener;
-    }
-
-    public static boolean shouldShowDownloadQr(NotificationItemResponse item, OnDownloadQrClickListener listener) {
-        return item != null && item.getId() != null && item.getId().startsWith("att-") && listener != null;
-    }
-
-    public static boolean shouldShowScanQrNow(NotificationItemResponse item, OnScanQrNowClickListener listener) {
-        return item != null && item.getId() != null && item.getId().startsWith("att-") && listener != null;
     }
 
     public static boolean shouldShowDelete(OnDeleteNotificationListener deleteListener) {
@@ -178,7 +134,7 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
     @Override
     public void onBindViewHolder(@NonNull NotificationViewHolder holder, int position) {
         NotificationItemResponse item = items.get(position);
-        holder.bind(item, listener, deleteListener, downloadQrClickListener, scanQrNowClickListener, toggleReadClickListener);
+        holder.bind(item, listener, deleteListener, toggleReadClickListener);
     }
 
     @Override
@@ -198,8 +154,6 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
                 NotificationItemResponse item,
                 OnNotificationClickListener listener,
                 OnDeleteNotificationListener deleteListener,
-                OnDownloadQrClickListener downloadQrClickListener,
-                OnScanQrNowClickListener scanQrNowClickListener,
                 OnToggleReadClickListener toggleReadClickListener
         ) {
             String title = item != null && item.getTitle() != null ? item.getTitle() : "";
@@ -267,38 +221,9 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
                 binding.btnDeleteNotif.setOnClickListener(null);
             }
 
-            boolean showDownload = shouldShowDownloadQr(item, downloadQrClickListener);
-            boolean showScanNow = shouldShowScanQrNow(item, scanQrNowClickListener);
-
-            if (binding.layoutNotifActions != null) {
-                binding.layoutNotifActions.setVisibility((showDownload || showScanNow) ? View.VISIBLE : View.GONE);
-            }
-
-            if (showDownload) {
-                binding.btnDownloadQr.setVisibility(View.VISIBLE);
-                binding.btnDownloadQr.setOnClickListener(v -> {
-                    if (downloadQrClickListener != null) {
-                        downloadQrClickListener.onDownloadQrClick(item);
-                    }
-                });
-            } else {
-                binding.btnDownloadQr.setVisibility(View.GONE);
-                binding.btnDownloadQr.setOnClickListener(null);
-            }
-
-            if (binding.btnScanQrNow != null) {
-                if (showScanNow) {
-                    binding.btnScanQrNow.setVisibility(View.VISIBLE);
-                    binding.btnScanQrNow.setOnClickListener(v -> {
-                        if (scanQrNowClickListener != null) {
-                            scanQrNowClickListener.onScanQrNowClick(item);
-                        }
-                    });
-                } else {
-                    binding.btnScanQrNow.setVisibility(View.GONE);
-                    binding.btnScanQrNow.setOnClickListener(null);
-                }
-            }
+            boolean attendance = item != null && item.getId() != null && item.getId().startsWith("att-");
+            binding.btnOpenAttendanceNotification.setVisibility(attendance && listener != null ? View.VISIBLE : View.GONE);
+            binding.btnOpenAttendanceNotification.setOnClickListener(listener == null ? null : v -> listener.onNotificationClick(item));
 
             binding.getRoot().setOnClickListener(v -> {
                 if (listener != null) {

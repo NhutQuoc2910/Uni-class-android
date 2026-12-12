@@ -32,7 +32,7 @@
                 android:orientation="vertical"
                 android:padding="20dp">
 
-                <!-- Top row: App emblem + Brand + QR Live badge -->
+                <!-- Top row: App emblem + Brand + attendance badge -->
                 <RelativeLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content">
@@ -88,7 +88,7 @@
                         </LinearLayout>
                     </LinearLayout>
 
-                    <!-- QR Live Badge -->
+                    <!-- Attendance badge -->
                     <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -109,7 +109,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
-                            android:text="@string/nordic_login_hero_qr_live"
+                            android:text="@string/nordic_login_hero_attendance"
                             android:textColor="@color/nordic_frosted_silver"
                             android:textSize="11sp"
                             android:textStyle="bold" />

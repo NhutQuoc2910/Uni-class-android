@@ -90,25 +90,13 @@
     </fragment>
 
     <fragment
-        android:id="@+id/nav_lecturer_qr_session"
-        android:name="com.ppquang06.uniclassapp.ui.lecturer.attendance.LecturerQrSessionFragment"
-        android:label="@string/qr_session_title">
+        android:id="@+id/nav_lecturer_attendance_open"
+        android:name="com.ppquang06.uniclassapp.ui.common.attendance.AttendanceEntryFragment"
+        android:label="@string/attendance_open">
         <argument
-            android:name="classId"
-            app:argType="string"
-            android:defaultValue="" />
-        <argument
-            android:name="classCode"
-            app:argType="string"
-            android:defaultValue="" />
-        <argument
-            android:name="className"
-            app:argType="string"
-            android:defaultValue="" />
-        <argument
-            android:name="room"
-            app:argType="string"
-            android:defaultValue="" />
+            android:name="lecturer"
+            app:argType="boolean"
+            android:defaultValue="true" />
     </fragment>
 
     <fragment

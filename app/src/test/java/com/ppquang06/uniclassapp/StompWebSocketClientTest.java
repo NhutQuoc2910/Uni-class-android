@@ -114,7 +114,7 @@ public class StompWebSocketClientTest {
 
     @Test
     public void testParseMessageFrameWithLiveAttendanceJson() {
-        String liveJson = "{\"sessionId\":\"sess-abc\",\"presentCount\":18,\"totalStudents\":45,\"status\":\"OPEN\"}";
+        String liveJson = "{\"sessionId\":\"sess-abc\",\"presentCount\":18,\"pendingCount\":27,\"totalStudents\":45,\"revision\":19,\"status\":\"OPEN\"}";
         String raw = "MESSAGE\ndestination:/topic/attendance-sessions/sess-abc/live\nsubscription:sub-1\ncontent-type:application/json\n\n"
                 + liveJson + "\0";
 
@@ -133,6 +133,8 @@ public class StompWebSocketClientTest {
         assertEquals("sess-abc", response.getSessionId());
         assertEquals(18, response.getPresentCount());
         assertEquals(45, response.getTotalStudents());
+        assertEquals(27, response.getPendingCount());
+        assertEquals(19, response.getRevision());
         assertEquals("OPEN", response.getStatus());
     }
 

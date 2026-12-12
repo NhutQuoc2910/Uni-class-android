@@ -148,56 +148,13 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Inline Action Buttons Row (Scan QR Now + Download QR for Emulator) -->
-    <LinearLayout
-        android:id="@+id/layoutNotifActions"
-        android:layout_width="match_parent"
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnOpenAttendanceNotification"
+        style="@style/Widget.EduLens.Button.Outlined"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:gravity="end|center_vertical"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnDownloadQr"
-            style="@style/Widget.EduLens.Button.Outlined"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:layout_marginEnd="8dp"
-            android:minHeight="34dp"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="0dp"
-            android:strokeColor="@color/uc_border_card"
-            android:text="Tải ảnh QR"
-            android:textColor="@color/uc_text_primary"
-            android:textSize="11sp"
-            android:visibility="gone"
-            app:cornerRadius="10dp"
-            app:icon="@drawable/ic_download"
-            app:iconGravity="textStart"
-            app:iconPadding="4dp"
-            app:iconSize="14dp"
-            app:iconTint="@color/p2_teal" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnScanQrNow"
-            style="@style/Widget.EduLens.Button.Filled"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:minHeight="34dp"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="0dp"
-            android:text="Quét QR ngay →"
-            android:textColor="@color/uc_btn_primary_text"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone"
-            app:backgroundTint="@color/uc_btn_primary_bg"
-            app:cornerRadius="10dp"
-            app:icon="@drawable/ic_qr_scan"
-            app:iconGravity="textStart"
-            app:iconPadding="4dp"
-            app:iconSize="14dp"
-            app:iconTint="@color/uc_btn_primary_text" />
-    </LinearLayout>
+        android:layout_gravity="end"
+        android:minHeight="48dp"
+        android:text="@string/nav_attendance"
+        android:visibility="gone" />
 </LinearLayout>
