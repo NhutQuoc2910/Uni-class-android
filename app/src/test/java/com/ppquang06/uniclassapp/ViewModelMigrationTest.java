@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import androidx.annotation.NonNull;
 import androidx.arch.core.executor.ArchTaskExecutor;
 import androidx.arch.core.executor.TaskExecutor;
+import androidx.lifecycle.MutableLiveData;
 
 import com.ppquang06.uniclassapp.data.api.AuthApiService;
 import com.ppquang06.uniclassapp.data.api.UserClassApiService;
@@ -406,6 +407,20 @@ public class ViewModelMigrationTest {
         assertNotNull(state);
         assertEquals(UiState.Status.SUCCESS, state.getStatus());
         assertEquals("Bài tập lớn", state.getData().getAssignmentTitle());
+    }
+
+    @Test
+    public void resettingAnOperationClearsOnlyCompletedMeasurementErrors() {
+        AttendanceViewModel model = new AttendanceViewModel(
+                new AttendanceRepository(createMockUserClassApi((proxy, method, args) -> null)));
+        MutableLiveData<UiState<AttendanceLocationRequest>> measurement =
+                (MutableLiveData<UiState<AttendanceLocationRequest>>) model.getMeasurementState();
+        measurement.setValue(UiState.error("", 40023, null));
+        model.clearOperation();
+        assertTrue(model.getMeasurementState().getValue().isIdle());
+        measurement.setValue(UiState.loading());
+        model.clearOperation();
+        assertTrue(model.getMeasurementState().getValue().isLoading());
     }
 
     @Test

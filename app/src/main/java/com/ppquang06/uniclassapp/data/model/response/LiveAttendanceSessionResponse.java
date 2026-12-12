@@ -40,6 +40,7 @@ public class LiveAttendanceSessionResponse {
         @SerializedName("studentCode") private String studentCode;
         @SerializedName("avatarInitial") private String avatarInitial;
         @SerializedName("status") private String status;
+        @SerializedName("source") private String source;
         @SerializedName("scannedAt") private String scannedAt;
 
         public AttendeeItem(String studentId, String studentName, String studentCode,
@@ -57,6 +58,7 @@ public class LiveAttendanceSessionResponse {
         public String getStudentCode() { return studentCode; }
         public String getAvatarInitial() { return avatarInitial; }
         public String getStatus() { return status; }
+        public String getSource() { return source; }
         public String getScannedAt() { return scannedAt; }
     }
 }

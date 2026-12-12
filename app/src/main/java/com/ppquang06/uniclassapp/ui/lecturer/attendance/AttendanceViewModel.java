@@ -24,6 +24,11 @@ import java.util.List;
 
 public class AttendanceViewModel extends BaseViewModel {
     public static final int SESSION_CLOSED = 40010;
+    private static final int LOCATION_UNAVAILABLE = 40028;
+    public static final int LOCATION_INACCURATE = 40029;
+    private static final int LOCATION_MOCK = 40030;
+    public static final int OCCURRENCE_NOT_ACTIVE = 40031;
+    private static final int ATTENDANCE_MARKED_ABSENT = 40032;
     private final AttendanceRepository repository;
     private final MutableLiveData<UiState<List<TodayScheduleItem>>> schedule = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<LiveAttendanceSessionResponse>> open = new MutableLiveData<>(UiState.idle());
@@ -75,8 +80,8 @@ public class AttendanceViewModel extends BaseViewModel {
         cancelMeasurement = HardwareSensorAttendanceHelper.getCurrentLocation(getApplication(), (sample, problem) -> {
             cancelMeasurement = null;
             if (sample == null) {
-                int code = problem == HardwareSensorAttendanceHelper.SampleProblem.INACCURATE ? 40024
-                        : problem == HardwareSensorAttendanceHelper.SampleProblem.MOCK ? 40025 : 40023;
+                int code = problem == HardwareSensorAttendanceHelper.SampleProblem.INACCURATE ? LOCATION_INACCURATE
+                        : problem == HardwareSensorAttendanceHelper.SampleProblem.MOCK ? LOCATION_MOCK : LOCATION_UNAVAILABLE;
                 dispatchState(measurement, UiState.error("", code, null));
                 return;
             }
@@ -130,6 +135,7 @@ public class AttendanceViewModel extends BaseViewModel {
     }
 
     public void clearOperation() {
+        if (measurement.getValue().isError()) dispatchState(measurement, UiState.idle());
         dispatchState(open, UiState.idle());
         dispatchState(checkIn, UiState.idle());
     }
@@ -143,11 +149,11 @@ public class AttendanceViewModel extends BaseViewModel {
             case 40012: return R.string.attendance_out_of_range;
             case 40013: return R.string.attendance_device_used;
             case 40014: return R.string.attendance_already_recorded;
-            case 40023: return R.string.attendance_location_timeout;
-            case 40024: return R.string.attendance_location_inaccurate_student;
-            case 40025: return R.string.attendance_location_mock;
-            case 40026: return R.string.attendance_occurrence_unavailable;
-            case 40027: return R.string.attendance_marked_absent;
+            case LOCATION_UNAVAILABLE: return R.string.attendance_location_timeout;
+            case LOCATION_INACCURATE: return R.string.attendance_location_inaccurate_student;
+            case LOCATION_MOCK: return R.string.attendance_location_mock;
+            case OCCURRENCE_NOT_ACTIVE: return R.string.attendance_occurrence_unavailable;
+            case ATTENDANCE_MARKED_ABSENT: return R.string.attendance_marked_absent;
             case 40300: return R.string.attendance_access_denied;
             default: return R.string.attendance_send_error;
         }

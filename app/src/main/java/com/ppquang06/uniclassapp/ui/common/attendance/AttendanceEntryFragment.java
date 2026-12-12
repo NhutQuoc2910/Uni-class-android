@@ -186,7 +186,7 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
         if (!canResumeLocation()) return;
         TodayScheduleItem occurrence = selected;
         if (lecturer && !occurrence.canOpenAttendance(campusMinutes())) {
-            showSendError(40026);
+            showSendError(AttendanceViewModel.OCCURRENCE_NOT_ACTIVE);
             return;
         }
         String deviceId = lecturer ? null : HardwareSensorAttendanceHelper.getDeviceId(requireContext());
@@ -198,11 +198,11 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
     }
 
     private void showSendError(int code) {
-        int message = code == 40024 && lecturer ? R.string.attendance_location_inaccurate_lecturer
+        int message = code == AttendanceViewModel.LOCATION_INACCURATE && lecturer ? R.string.attendance_location_inaccurate_lecturer
                 : AttendanceViewModel.errorMessage(code);
-        boolean reload = code == AttendanceViewModel.SESSION_CLOSED || code == 40404 || code == 40026;
+        boolean reload = code == AttendanceViewModel.SESSION_CLOSED || code == 40404 || code == AttendanceViewModel.OCCURRENCE_NOT_ACTIVE;
         int action = reload ? R.string.attendance_reload_schedule
-                : code == 40024 ? R.string.attendance_measure_again : R.string.attendance_retry;
+                : code == AttendanceViewModel.LOCATION_INACCURATE ? R.string.attendance_measure_again : R.string.attendance_retry;
         showLocationState(message, action, reload ? () -> {
             viewModel.clearOperation();
             viewModel.loadSchedule();
@@ -210,8 +210,10 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
     }
 
     private void showResult(AttendanceCheckInResponse result) {
-        showLocationState("ABSENT".equals(result.getStatus()) ? R.string.attendance_marked_absent
-                : R.string.attendance_recorded, 0, null);
+        int message = "ABSENT".equals(result.getStatus()) ? R.string.attendance_marked_absent
+                : "DEVICE_REPORTED_GPS".equals(result.getSource()) ? R.string.attendance_recorded_device
+                : R.string.attendance_recorded;
+        showLocationState(message, 0, null);
         if (result.getDistanceMeters() != null) {
             binding.tvOccurrence.setText(getString(R.string.attendance_result_details,
                     result.getClassName(), result.getDistanceMeters(), viewModel.getLastAccuracyMeters()));

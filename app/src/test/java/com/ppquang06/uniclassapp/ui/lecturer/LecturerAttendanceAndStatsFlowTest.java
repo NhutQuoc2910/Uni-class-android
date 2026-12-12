@@ -6,6 +6,9 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
+import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceStatus;
+import com.ppquang06.uniclassapp.ui.lecturer.attendance.AttendanceViewModel;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse.ScoreBucket;
@@ -28,6 +31,28 @@ public class LecturerAttendanceAndStatsFlowTest {
     @Before
     public void setUp() {
         gson = new Gson();
+    }
+
+    @Test
+    public void attendanceMessagesUseTheSameCodesAsTheBackend() {
+        assertEquals(R.string.attendance_location_timeout, AttendanceViewModel.errorMessage(40028));
+        assertEquals(R.string.attendance_location_inaccurate_student, AttendanceViewModel.errorMessage(40029));
+        assertEquals(R.string.attendance_location_mock, AttendanceViewModel.errorMessage(40030));
+        assertEquals(R.string.attendance_occurrence_unavailable, AttendanceViewModel.errorMessage(40031));
+        assertEquals(R.string.attendance_marked_absent, AttendanceViewModel.errorMessage(40032));
+        for (int scheduleCode = 40023; scheduleCode <= 40027; scheduleCode++) {
+            assertEquals(R.string.attendance_send_error, AttendanceViewModel.errorMessage(scheduleCode));
+        }
+    }
+
+    @Test
+    public void rosterDistinguishesGpsReportsFromLecturerMarksAndOlderRecords() {
+        for (String source : new String[]{"DEVICE_REPORTED_GPS", "LECTURER"}) {
+            AttendeeItem row = gson.fromJson("{\"source\":\"" + source + "\"}", AttendeeItem.class);
+            assertEquals("LECTURER".equals(source) ? R.string.attendance_source_lecturer
+                    : R.string.attendance_source_device, AttendanceStatus.sourceLabel(row.getSource()));
+        }
+        assertEquals(0, AttendanceStatus.sourceLabel(gson.fromJson("{}", AttendeeItem.class).getSource()));
     }
 
     @Test

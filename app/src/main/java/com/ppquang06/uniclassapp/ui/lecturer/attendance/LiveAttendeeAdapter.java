@@ -45,6 +45,7 @@ public final class LiveAttendeeAdapter extends ListAdapter<LiveAttendeeAdapter.R
                 AttendeeItem next = newRow.attendee;
                 return oldRow.editable == newRow.editable
                         && Objects.equals(old.getStatus(), next.getStatus())
+                        && Objects.equals(old.getSource(), next.getSource())
                         && Objects.equals(old.getStudentName(), next.getStudentName())
                         && Objects.equals(old.getStudentCode(), next.getStudentCode())
                         && Objects.equals(old.getAvatarInitial(), next.getAvatarInitial());
@@ -67,6 +68,9 @@ public final class LiveAttendeeAdapter extends ListAdapter<LiveAttendeeAdapter.R
         ItemLiveAttendeeRowBinding binding = holder.binding;
         binding.tvStudentName.setText(item.getStudentName());
         binding.tvStudentCode.setText(item.getStudentCode());
+        int sourceLabel = AttendanceStatus.sourceLabel(item.getSource());
+        binding.tvSource.setVisibility(sourceLabel == 0 ? View.GONE : View.VISIBLE);
+        if (sourceLabel != 0) binding.tvSource.setText(sourceLabel);
         binding.tvAvatarInitial.setText(item.getAvatarInitial());
         AttendanceStatus status = AttendanceStatus.from(item.getStatus());
         UiBadgeHelper.applyBadge(binding.tvStatusPill, status.badge, holder.itemView.getContext().getString(status.label));

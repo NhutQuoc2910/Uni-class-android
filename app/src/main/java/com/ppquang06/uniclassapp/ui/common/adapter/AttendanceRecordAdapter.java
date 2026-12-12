@@ -74,6 +74,11 @@ public class AttendanceRecordAdapter extends RecyclerView.Adapter<AttendanceReco
                 String recordedAt = binding.getRoot().getContext().getString(R.string.attendance_record_time, formattedScannedAt);
                 dateText = dateText.isEmpty() ? recordedAt : dateText + " · " + recordedAt;
             }
+            int sourceLabel = AttendanceStatus.sourceLabel(item.getSource());
+            if (sourceLabel != 0) {
+                String source = binding.getRoot().getContext().getString(sourceLabel);
+                dateText = dateText.isEmpty() ? source : dateText + " · " + source;
+            }
             binding.tvSessionDate.setText(dateText);
 
             AttendanceStatus status = AttendanceStatus.from(item.getStatus());

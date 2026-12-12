@@ -458,6 +458,7 @@ public class ClassDetailResponse {
         @SerializedName("status")
         private String status;
 
+        @SerializedName("source") private String source;
         @SerializedName("scannedAt")
         private String scannedAt;
 
@@ -503,6 +504,7 @@ public class ClassDetailResponse {
             this.status = status;
         }
 
+        public String getSource() { return source; }
         public String getScannedAt() {
             return scannedAt;
         }

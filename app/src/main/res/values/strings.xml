@@ -621,6 +621,9 @@
     <string name="attendance_device_used">Thiết bị này đã được tài khoản khác dùng để điểm danh trong buổi học.</string>
     <string name="attendance_already_recorded">Tài khoản của bạn đã điểm danh cho buổi này trên thiết bị khác.</string>
     <string name="attendance_access_denied">Bạn không có quyền điểm danh cho buổi học này.</string>
+    <string name="attendance_source_device">GPS do thiết bị báo</string>
+    <string name="attendance_source_lecturer">Giảng viên ghi nhận</string>
+    <string name="attendance_recorded_device">Đã ghi nhận có mặt theo vị trí do thiết bị báo.</string>
     <string name="attendance_recorded">Đã ghi nhận có mặt.</string>
     <string name="attendance_marked_absent">Giảng viên đã đánh dấu bạn vắng trong buổi này.</string>
     <string name="attendance_result_details">%1$s\nCách mốc %2$.1f m · Sai số lần đo %3$.1f m</string>

@@ -9,6 +9,7 @@ public class AttendanceCheckInResponse {
     @SerializedName("className") private String className;
     @SerializedName("room") private String room;
     @SerializedName("lecturerName") private String lecturerName;
+    @SerializedName("source") private String source;
     @SerializedName("scannedAt") private String scannedAt;
     @SerializedName("status") private String status;
     @SerializedName("distanceMeters") private Double distanceMeters;
@@ -19,6 +20,7 @@ public class AttendanceCheckInResponse {
     public String getClassName() { return className; }
     public String getRoom() { return room; }
     public String getLecturerName() { return lecturerName; }
+    public String getSource() { return source; }
     public String getScannedAt() { return scannedAt; }
     public String getStatus() { return status; }
     public Double getDistanceMeters() { return distanceMeters; }

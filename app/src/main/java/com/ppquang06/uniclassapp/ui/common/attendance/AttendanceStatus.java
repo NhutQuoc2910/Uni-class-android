@@ -16,6 +16,12 @@ public enum AttendanceStatus {
         this.badge = badge;
     }
 
+    public static int sourceLabel(String source) {
+        if ("DEVICE_REPORTED_GPS".equals(source)) return R.string.attendance_source_device;
+        if ("LECTURER".equals(source)) return R.string.attendance_source_lecturer;
+        return 0;
+    }
+
     public static AttendanceStatus from(String value) {
         if ("PRESENT".equalsIgnoreCase(value)) return PRESENT;
         if ("ABSENT".equalsIgnoreCase(value)) return ABSENT;

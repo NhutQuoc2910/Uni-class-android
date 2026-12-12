@@ -40,6 +40,7 @@ import static com.ppquang06.uniclassapp.ui.common.attendance.AttendanceEntryFrag
 
 public class LecturerAttendanceLiveFragment extends Fragment {
     private static final long RECONNECT_DELAY_MS = 5_000;
+    private static final long HANDSHAKE_TIMEOUT_MS = 10_000;
     private static final long RECONCILE_DELAY_MS = 15_000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -65,6 +66,9 @@ public class LecturerAttendanceLiveFragment extends Fragment {
     private boolean subscribed;
     private boolean refreshFailed;
     private boolean refreshAfterInFlight;
+    private final Runnable handshakeTimeout = () -> {
+        if (stompClient != null && !subscribed) retryConnection(stompClient);
+    };
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
@@ -156,8 +160,11 @@ public class LecturerAttendanceLiveFragment extends Fragment {
     public void onStart() {
         super.onStart();
         started = true;
+        renderRoster(true);
+        renderConnection();
         refresh();
         connect();
+        scheduleReconcile();
         scheduleDeadlineCheck();
     }
 
@@ -332,16 +339,22 @@ public class LecturerAttendanceLiveFragment extends Fragment {
         viewModel.loadLiveSession(sessionId);
     }
 
+    StompWebSocketClient createStompClient() {
+        return new StompWebSocketClient();
+    }
+
     private void connect() {
         handler.removeCallbacks(reconnect);
         if (!started || sessionId.isEmpty() || isClosed(viewModel.getSnapshot().getValue())) return;
         disconnect();
-        StompWebSocketClient client = new StompWebSocketClient();
+        StompWebSocketClient client = createStompClient();
         stompClient = client;
         String token = SessionManager.getInstance(requireContext()).getToken();
+        handler.postDelayed(handshakeTimeout, HANDSHAKE_TIMEOUT_MS);
         client.connect(StompWebSocketClient.getDefaultWebSocketUrl(), token, new StompWebSocketClient.StompListener() {
             @Override public void onConnected() {
                 if (client != stompClient) return;
+                handler.removeCallbacks(handshakeTimeout);
                 client.subscribe("/topic/attendance-sessions/" + sessionId + "/live", payload -> {
                     if (client != stompClient) return;
                     try {
@@ -354,13 +367,11 @@ public class LecturerAttendanceLiveFragment extends Fragment {
                 renderConnection();
                 if (viewModel.getLiveSessionState().getValue().isLoading()) refreshAfterInFlight = true;
                 else refresh();
-                scheduleReconcile(RECONCILE_DELAY_MS);
             }
 
             @Override public void onDisconnected() { retryConnection(client); }
             @Override public void onError(Throwable error) { retryConnection(client); }
         });
-        scheduleReconcile(RECONNECT_DELAY_MS);
     }
 
     private void retryConnection(StompWebSocketClient client) {
@@ -368,10 +379,10 @@ public class LecturerAttendanceLiveFragment extends Fragment {
         disconnect();
         renderConnection();
         handler.postDelayed(reconnect, RECONNECT_DELAY_MS);
-        scheduleReconcile(RECONNECT_DELAY_MS);
     }
 
     private void disconnect() {
+        handler.removeCallbacks(handshakeTimeout);
         handler.removeCallbacks(reconnect);
         StompWebSocketClient previous = stompClient;
         stompClient = null;
@@ -393,13 +404,14 @@ public class LecturerAttendanceLiveFragment extends Fragment {
     private void reconcile() {
         if (started && !isClosed(viewModel.getSnapshot().getValue())) {
             refresh();
-            scheduleReconcile(subscribed ? RECONCILE_DELAY_MS : RECONNECT_DELAY_MS);
+            scheduleReconcile();
         }
     }
 
-    private void scheduleReconcile(long delayMillis) {
-        handler.removeCallbacks(reconcile);
-        if (started && !isClosed(viewModel.getSnapshot().getValue())) handler.postDelayed(reconcile, delayMillis);
+    private void scheduleReconcile() {
+        if (started && !sessionId.isEmpty() && !isClosed(viewModel.getSnapshot().getValue())) {
+            handler.postDelayed(reconcile, subscribed ? RECONCILE_DELAY_MS : RECONNECT_DELAY_MS);
+        }
     }
 
     private void scheduleDeadlineCheck() {
