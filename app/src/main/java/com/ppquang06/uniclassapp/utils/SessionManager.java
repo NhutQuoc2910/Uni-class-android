@@ -82,14 +82,6 @@ public class SessionManager {
         editor.remove(Constants.KEY_USER_PHONE);
     }
 
-    public void saveFcmToken(String token) {
-        pref.edit().putString(Constants.KEY_FCM_TOKEN, token).apply();
-    }
-
-    public String getFcmToken() {
-        return pref.getString(Constants.KEY_FCM_TOKEN, null);
-    }
-
     public String getToken() {
         if (inMemoryToken != null && !inMemoryToken.trim().isEmpty()) {
             return inMemoryToken;
@@ -125,12 +117,6 @@ public class SessionManager {
     public void clearSession() {
         this.inMemoryToken = null;
         this.inMemoryUser = null;
-        String fcmToken = getFcmToken();
-        SharedPreferences.Editor editor = pref.edit();
-        editor.clear();
-        if (fcmToken != null) {
-            editor.putString(Constants.KEY_FCM_TOKEN, fcmToken);
-        }
-        editor.apply();
+        pref.edit().clear().apply();
     }
 }

@@ -7,7 +7,7 @@
 - Java và XML, ViewBinding, ViewModel, Jetpack Navigation. Hai Activity chính phục vụ hai vai trò. Tên gói là `com.ppquang06.uniclassapp`.
 - Retrofit/OkHttp gọi Spring REST. WebSocket/STOMP nhận cập nhật phiên điểm danh. Room lưu cache cục bộ.
 - Giảng viên mở phiên cho buổi học trong lịch. Sinh viên lấy mã phiên đang mở từ lịch của mình. Backend kiểm tra tư cách thành viên, thời hạn, mẫu GPS, khoảng cách và thiết bị khi nhận lượt điểm danh.
-- Tệp bài giảng và bài nộp đi qua API backend. Thông báo bản demo được đọc qua API khi app hoạt động. Bản demo không cần cấu hình FCM.
+- Tệp bài giảng và bài nộp đi qua API backend. Khi màn hình chính hoạt động, Android tải thông báo qua REST. Sự kiện STOMP riêng của sinh viên kích hoạt tải ngay, bên cạnh lượt tải định kỳ cho cả hai vai trò. Quyền thông báo Android cho phép hiển thị cảnh báo hệ thống.
 
 ## Build và chạy
 

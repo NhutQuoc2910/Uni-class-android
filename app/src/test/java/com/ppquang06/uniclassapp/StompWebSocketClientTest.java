@@ -34,7 +34,7 @@ public class StompWebSocketClientTest {
 
         assertTrue(frame.startsWith("CONNECT\n"));
         assertTrue(frame.contains("accept-version:1.1,1.2\n"));
-        assertTrue(frame.contains("heart-beat:10000,10000\n"));
+        assertTrue(frame.contains("heart-beat:0,0\n"));
         assertTrue(frame.contains("Authorization:Bearer mock-jwt-token-123\n"));
         assertTrue(frame.endsWith("\n\0"));
     }

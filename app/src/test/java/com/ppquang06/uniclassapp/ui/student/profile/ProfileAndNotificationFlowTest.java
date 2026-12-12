@@ -151,12 +151,11 @@ public class ProfileAndNotificationFlowTest {
         assertEquals("0987654321", req.getPhone());
 
         req.setAvatarUrl("https://example.com/avatar.png");
-        req.setFcmToken("fcm-token-123");
 
         String json = new Gson().toJson(req);
         assertTrue(json.contains("Nguyễn Văn B"));
         assertTrue(json.contains("0987654321"));
-        assertTrue(json.contains("fcm-token-123"));
+        assertTrue(json.contains("https://example.com/avatar.png"));
     }
 
     @Test
