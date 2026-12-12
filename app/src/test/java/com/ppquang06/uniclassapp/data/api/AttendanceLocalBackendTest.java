@@ -18,6 +18,7 @@ import com.ppquang06.uniclassapp.data.model.response.AuthResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse;
 import com.ppquang06.uniclassapp.data.model.response.TodayScheduleItem;
+import com.ppquang06.uniclassapp.ui.lecturer.attendance.AttendanceRoster;
 
 import org.junit.Test;
 
@@ -27,6 +28,7 @@ import java.net.NetworkInterface;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Locale;
 import java.util.UUID;
 
 import okhttp3.OkHttpClient;
@@ -103,9 +105,16 @@ public class AttendanceLocalBackendTest {
                 assertEquals(studentLogin.getUser().getId(), attendee.getStudentId());
                 assertEquals(studentCode, attendee.getStudentCode());
                 assertEquals("PRESENT", attendee.getStatus());
+                assertEquals(attendee.getStudentId(),
+                        AttendanceRoster.filter(roster.getAttendees(), studentCode.toLowerCase(Locale.ROOT),
+                                "PRESENT", false).get(0).getStudentId());
             } finally {
                 assertEquals("CLOSED", data(lecturer.closeAttendanceSession(sessionId)).getStatus());
             }
+            var history = data(student.getClassDetail(course.getId())).getAttendanceRecords();
+            assertTrue("Student history contains the closed session and the recorded status",
+                    history.stream().anyMatch(record -> sessionId.equals(record.getSessionId())
+                            && "PRESENT".equals(record.getStatus())));
         } finally {
             data(lecturer.archiveClass(course.getId()));
         }
