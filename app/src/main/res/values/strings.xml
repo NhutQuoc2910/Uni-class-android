@@ -174,6 +174,20 @@
     <string name="edit_profile_success">Cập nhật hồ sơ thành công!</string>
     <string name="edit_profile_error_generic">Không thể cập nhật hồ sơ, vui lòng thử lại</string>
     <string name="edit_profile_error_name_empty">Họ và tên không được để trống</string>
+    <string name="profile_student_card_title">Thẻ sinh viên số</string>
+    <string name="profile_lecturer_card_title">Thẻ giảng viên số</string>
+    <string name="profile_view_card">Xem thẻ chi tiết</string>
+    <string name="profile_major">Ngành / chương trình</string>
+    <string name="profile_faculty">Khoa phụ trách</string>
+    <string name="profile_issuing_unit">Đơn vị khi cấp mã</string>
+    <string name="profile_current_unit">Đơn vị công tác</string>
+    <string name="profile_student_code">MSSV</string>
+    <string name="profile_lecturer_code">MSGV</string>
+    <string name="profile_code_value">%1$s: %2$s</string>
+    <string name="profile_copy_code_description">Sao chép %1$s</string>
+    <string name="profile_code_copied">Đã sao chép %1$s</string>
+    <string name="profile_student_edit_fields">Họ tên, số điện thoại, hệ đào tạo</string>
+    <string name="profile_lecturer_edit_fields">Họ tên, số điện thoại, đơn vị công tác, học vị, học hàm, chức vụ</string>
     <string name="profile_not_set">Chưa cập nhật</string>
 
     <!-- Join Class Dialog -->

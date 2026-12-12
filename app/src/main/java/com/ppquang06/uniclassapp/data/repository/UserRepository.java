@@ -92,10 +92,6 @@ public class UserRepository extends BaseRepository {
         return apiService.updateCurrentUser(request);
     }
 
-    public Call<ApiResponse<UserResponse>> updateCurrentUser(UserResponse request) {
-        return apiService.updateCurrentUser(request);
-    }
-
     public Call<ApiResponse<Void>> changePassword(ChangePasswordRequest request) {
         return apiService.changePassword(request);
     }

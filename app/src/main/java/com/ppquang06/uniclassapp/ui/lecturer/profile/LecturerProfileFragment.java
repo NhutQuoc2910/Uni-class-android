@@ -22,6 +22,7 @@ import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerProfileBinding;
+import com.ppquang06.uniclassapp.ui.common.profile.AcademicCodeBadge;
 import com.ppquang06.uniclassapp.ui.common.profile.ChangePasswordBottomSheetDialogFragment;
 import com.ppquang06.uniclassapp.ui.common.profile.DigitalIdCardBottomSheetDialogFragment;
 import com.ppquang06.uniclassapp.ui.common.profile.EditProfileBottomSheetDialogFragment;
@@ -181,11 +182,8 @@ public class LecturerProfileFragment extends Fragment {
                 binding.tvAvatarInitial.setText(initial);
             }
 
-            String lecturerId = AcademicProfileHelper.resolveLecturerId(user);
-            String idStr = !AcademicProfileHelper.NOT_SET_LABEL.equals(lecturerId)
-                    ? ("MSGV: " + lecturerId)
-                    : (!TextUtils.isEmpty(user.getEmail()) ? user.getEmail() : getString(R.string.role_badge_lecturer));
-            binding.tvUserSubtitle.setText(idStr);
+            AcademicCodeBadge.bind(binding.btnCopyAcademicCode, R.string.profile_lecturer_code,
+                    AcademicProfileHelper.resolveLecturerId(user));
 
             binding.tvRoleBadge.setText(R.string.role_badge_lecturer);
             binding.tvFaculty.setText(AcademicProfileHelper.resolveFaculty(user));
@@ -217,8 +215,7 @@ public class LecturerProfileFragment extends Fragment {
 
     private void setupActions() {
         binding.layoutAvatarContainer.setOnClickListener(v -> pickAvatarLauncher.launch("image/*"));
-        binding.btnViewCardQr.setOnClickListener(v -> openDigitalIdCard());
-        binding.btnTapCardForQrPrompt.setOnClickListener(v -> openDigitalIdCard());
+        binding.btnOpenCard.setOnClickListener(v -> openDigitalIdCard());
         binding.cardDigitalLecturerId.setOnClickListener(v -> openDigitalIdCard());
         binding.rowEditProfile.setOnClickListener(v -> openEditProfile());
         binding.rowChangePassword.setOnClickListener(v -> openChangePassword());

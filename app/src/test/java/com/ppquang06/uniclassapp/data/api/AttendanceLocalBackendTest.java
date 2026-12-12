@@ -56,6 +56,12 @@ public class AttendanceLocalBackendTest {
         AuthApiService auth = retrofit.create(AuthApiService.class);
         AuthResponse lecturerLogin = data(auth.login(new LoginRequest("lecturer@uit.edu.vn", password)));
         AuthResponse studentLogin = data(auth.login(new LoginRequest("student1@uit.edu.vn", password)));
+        String lecturerCode = lecturerLogin.getUser().getLecturerId();
+        String studentCode = studentLogin.getUser().getStudentId();
+        assertNotNull(lecturerCode);
+        assertNotNull(studentCode);
+        assertTrue(lecturerCode.matches("GV[0-9]{7}"));
+        assertTrue(studentCode.matches("SV[0-9]{7}"));
         UserClassApiService lecturer = signedIn(retrofit, lecturerLogin);
         UserClassApiService student = signedIn(retrofit, studentLogin);
 
@@ -95,9 +101,10 @@ public class AttendanceLocalBackendTest {
                 assertEquals(1, roster.getAttendees().size());
                 LiveAttendanceSessionResponse.AttendeeItem attendee = roster.getAttendees().get(0);
                 assertEquals(studentLogin.getUser().getId(), attendee.getStudentId());
+                assertEquals(studentCode, attendee.getStudentCode());
                 assertEquals("PRESENT", attendee.getStatus());
             } finally {
-                data(lecturer.closeAttendanceSession(sessionId));
+                assertEquals("CLOSED", data(lecturer.closeAttendanceSession(sessionId)).getStatus());
             }
         } finally {
             data(lecturer.archiveClass(course.getId()));

@@ -30,8 +30,11 @@ public class UserResponse {
     @SerializedName("faculty")
     private String faculty;
 
-    @SerializedName("cohort")
-    private String cohort;
+    @SerializedName("academicIssueYear")
+    private Integer academicIssueYear;
+
+    @SerializedName("academicUnitName")
+    private String academicUnitName;
 
     @SerializedName("educationProgram")
     private String educationProgram;
@@ -122,12 +125,12 @@ public class UserResponse {
         this.faculty = faculty;
     }
 
-    public String getCohort() {
-        return cohort;
+    public Integer getAcademicIssueYear() {
+        return academicIssueYear;
     }
 
-    public void setCohort(String cohort) {
-        this.cohort = cohort;
+    public String getAcademicUnitName() {
+        return academicUnitName;
     }
 
     public String getEducationProgram() {

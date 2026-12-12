@@ -104,30 +104,6 @@
         android:textSize="11sp"
         android:textStyle="bold" />
 
-    <!-- Input MSSV / MSGV -->
-    <com.google.android.material.textfield.TextInputLayout
-        android:id="@+id/tilAcademicId"
-        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:hint="Mã số sinh viên (MSSV)"
-        app:boxCornerRadiusBottomEnd="16dp"
-        app:boxCornerRadiusBottomStart="16dp"
-        app:boxCornerRadiusTopEnd="16dp"
-        app:boxCornerRadiusTopStart="16dp"
-        app:boxStrokeColor="@color/p2_teal">
-
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/etAcademicId"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:inputType="textNoSuggestions"
-            android:maxLines="1"
-            android:singleLine="true"
-            android:textColor="@color/uc_text_primary" />
-    </com.google.android.material.textfield.TextInputLayout>
-
     <!-- Dropdown Khoa / Bộ môn -->
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/tilFaculty"
@@ -180,29 +156,6 @@
                 android:textColor="@color/uc_text_primary" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- Input Niên khóa -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/tilCohort"
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:hint="Niên khóa (VD: Khóa K22 (2022 - 2026))"
-            app:boxCornerRadiusBottomEnd="16dp"
-            app:boxCornerRadiusBottomStart="16dp"
-            app:boxCornerRadiusTopEnd="16dp"
-            app:boxCornerRadiusTopStart="16dp"
-            app:boxStrokeColor="@color/p2_teal">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/etCohort"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="text"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:textColor="@color/uc_text_primary" />
-        </com.google.android.material.textfield.TextInputLayout>
     </LinearLayout>
 
     <!-- Lecturer Specific Academic Fields -->

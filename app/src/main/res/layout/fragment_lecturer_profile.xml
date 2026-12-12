@@ -158,45 +158,23 @@
                         </LinearLayout>
 
                         <TextView
-                            android:id="@+id/tvUserSubtitle"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:ellipsize="end"
-                            android:fontFamily="monospace"
-                            android:maxLines="1"
-                            android:text="MSGV: GV001"
-                            android:textColor="#CCD0CF"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <!-- Show QR Pill Button -->
-                    <LinearLayout
-                        android:id="@+id/btnViewCardQr"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="top|end"
-                        android:background="@drawable/bg_unified_lavender_pill"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="9dp"
-                        android:paddingVertical="5dp">
-
-                        <ImageView
-                            android:layout_width="14dp"
-                            android:layout_height="14dp"
-                            android:src="@drawable/ic_qr_code"
-                            app:tint="#191D23" />
-
-                        <TextView
+                            android:id="@+id/btnCopyAcademicCode"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="4dp"
-                            android:text="Mã QR"
+                            android:minHeight="48dp"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_unified_lavender_pill"
+                            android:drawableEnd="@drawable/ic_content_copy"
+                            android:drawablePadding="8dp"
+                            android:drawableTint="#191D23"
+                            android:enabled="false"
+                            android:focusable="true"
+                            android:fontFamily="monospace"
+                            android:gravity="center_vertical"
+                            android:paddingHorizontal="10dp"
+                            android:text="@string/profile_not_set"
                             android:textColor="#191D23"
-                            android:textSize="11sp"
+                            android:textSize="13sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
@@ -523,7 +501,7 @@
 
                 <!-- Tap card prompt -->
                 <LinearLayout
-                    android:id="@+id/btnTapCardForQrPrompt"
+                    android:id="@+id/btnOpenCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -533,14 +511,14 @@
                     <ImageView
                         android:layout_width="14dp"
                         android:layout_height="14dp"
-                        android:src="@drawable/ic_qr_scan"
+                        android:src="@drawable/ic_chevron_right"
                         app:tint="#9BA8AB" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
-                        android:text="Chạm vào thẻ để mở Thẻ giảng viên số &amp; Mã QR"
+                        android:text="@string/profile_view_card"
                         android:textColor="#9BA8AB"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -619,7 +597,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="1dp"
-                                android:text="Họ tên, SĐT, MSGV, Khoa/Bộ môn, Học vị/Học hàm, Chức vụ"
+                                android:text="@string/profile_lecturer_edit_fields"
                                 android:textColor="@color/uc_text_secondary"
                                 android:textSize="11sp" />
                         </LinearLayout>

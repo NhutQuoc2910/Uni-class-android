@@ -33,16 +33,6 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
     private ProfileViewModel profileViewModel;
     private OnProfileUpdatedListener listener;
 
-    private String pendingFullName = "";
-    private String pendingPhone = "";
-    private String pendingStudentId = "";
-    private String pendingLecturerId = "";
-    private String pendingFaculty = "";
-    private String pendingCohort = "";
-    private String pendingEducationProgram = "";
-    private String pendingAcademicDegree = "";
-    private String pendingAcademicRank = "";
-    private String pendingPosition = "";
     private boolean isLecturer = false;
 
     public static EditProfileBottomSheetDialogFragment newInstance() {
@@ -76,14 +66,6 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
         UserResponse user = SessionManager.getInstance(requireContext()).getUser();
         isLecturer = RoleRouter.isLecturerRole(user != null ? user.getRole() : null);
 
-        // Setup Faculty dropdown
-        ArrayAdapter<String> facultyAdapter = new ArrayAdapter<>(
-                requireContext(),
-                android.R.layout.simple_dropdown_item_1line,
-                AcademicProfileHelper.FACULTY_OPTIONS
-        );
-        binding.actvFaculty.setAdapter(facultyAdapter);
-
         if (user != null) {
             if (!TextUtils.isEmpty(user.getFullName())) {
                 binding.etFullName.setText(user.getFullName());
@@ -92,13 +74,14 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
             if (!TextUtils.isEmpty(user.getPhone())) {
                 binding.etPhone.setText(user.getPhone());
             }
-            if (!TextUtils.isEmpty(user.getFaculty())) {
-                binding.actvFaculty.setText(user.getFaculty(), false);
-            }
         }
 
+        binding.tilFaculty.setVisibility(isLecturer ? View.VISIBLE : View.GONE);
         if (isLecturer) {
-            binding.tilAcademicId.setHint("Mã số giảng viên (MSGV)");
+            ArrayAdapter<String> facultyAdapter = new ArrayAdapter<>(requireContext(),
+                    android.R.layout.simple_dropdown_item_1line, AcademicProfileHelper.FACULTY_OPTIONS);
+            binding.actvFaculty.setAdapter(facultyAdapter);
+            if (user != null) binding.actvFaculty.setText(user.getFaculty(), false);
             binding.layoutStudentFields.setVisibility(View.GONE);
             binding.layoutLecturerFields.setVisibility(View.VISIBLE);
 
@@ -124,9 +107,6 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
             binding.actvPosition.setAdapter(positionAdapter);
 
             if (user != null) {
-                if (!TextUtils.isEmpty(user.getLecturerId())) {
-                    binding.etAcademicId.setText(user.getLecturerId());
-                }
                 if (!TextUtils.isEmpty(user.getAcademicDegree())) {
                     binding.actvAcademicDegree.setText(user.getAcademicDegree(), false);
                 }
@@ -138,7 +118,6 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
                 }
             }
         } else {
-            binding.tilAcademicId.setHint("Mã số sinh viên (MSSV)");
             binding.layoutStudentFields.setVisibility(View.VISIBLE);
             binding.layoutLecturerFields.setVisibility(View.GONE);
 
@@ -150,14 +129,8 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
             binding.actvEducationProgram.setAdapter(eduAdapter);
 
             if (user != null) {
-                if (!TextUtils.isEmpty(user.getStudentId())) {
-                    binding.etAcademicId.setText(user.getStudentId());
-                }
                 if (!TextUtils.isEmpty(user.getEducationProgram())) {
                     binding.actvEducationProgram.setText(user.getEducationProgram(), false);
-                }
-                if (!TextUtils.isEmpty(user.getCohort())) {
-                    binding.etCohort.setText(user.getCohort());
                 }
             }
         }
@@ -196,34 +169,10 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
                 profileViewModel.resetUpdateProfileState();
 
                 if (getContext() != null) {
-                    if (updatedUser == null) {
-                        updatedUser = SessionManager.getInstance(requireContext()).getUser();
-                        if (updatedUser == null) {
-                            updatedUser = new UserResponse();
-                        }
+                    if (updatedUser != null) {
+                        SessionManager.getInstance(requireContext()).saveUser(updatedUser);
+                        if (listener != null) listener.onProfileUpdated(updatedUser);
                     }
-
-                    // Ensure all edited fields are persisted in local SessionManager
-                    updatedUser.setFullName(pendingFullName);
-                    updatedUser.setPhone(pendingPhone);
-                    updatedUser.setFaculty(pendingFaculty);
-                    if (isLecturer) {
-                        updatedUser.setLecturerId(pendingLecturerId);
-                        updatedUser.setAcademicDegree(pendingAcademicDegree);
-                        updatedUser.setAcademicRank(pendingAcademicRank);
-                        updatedUser.setPosition(pendingPosition);
-                    } else {
-                        updatedUser.setStudentId(pendingStudentId);
-                        updatedUser.setCohort(pendingCohort);
-                        updatedUser.setEducationProgram(pendingEducationProgram);
-                    }
-
-                    SessionManager.getInstance(requireContext()).saveUser(updatedUser);
-
-                    if (listener != null) {
-                        listener.onProfileUpdated(updatedUser);
-                    }
-
                     Toast.makeText(requireContext(), R.string.edit_profile_success, Toast.LENGTH_SHORT).show();
                 }
                 dismiss();
@@ -249,17 +198,7 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
             return;
         }
 
-        String academicId = binding.etAcademicId.getText() != null ? binding.etAcademicId.getText().toString().trim() : "";
-        String faculty = binding.actvFaculty.getText() != null ? binding.actvFaculty.getText().toString().trim() : "";
-
-        pendingFullName = fullName;
-        pendingPhone = phone;
-        pendingFaculty = faculty;
-
-        UpdateProfileRequest request = new UpdateProfileRequest();
-        request.setFullName(fullName);
-        request.setPhone(phone);
-        request.setFaculty(faculty);
+        UpdateProfileRequest request = new UpdateProfileRequest(fullName, phone);
 
         if (isLecturer) {
             String degree = binding.actvAcademicDegree.getText() != null ? binding.actvAcademicDegree.getText().toString().trim() : "";
@@ -267,26 +206,14 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
             String rank = AcademicProfileHelper.NO_ACADEMIC_RANK.equals(rawRank) ? "" : rawRank;
             String position = binding.actvPosition.getText() != null ? binding.actvPosition.getText().toString().trim() : "";
 
-            pendingLecturerId = academicId;
-            pendingAcademicDegree = degree;
-            pendingAcademicRank = rank;
-            pendingPosition = position;
-
-            request.setLecturerId(academicId);
+            request.setFaculty(binding.actvFaculty.getText().toString().trim());
             request.setAcademicDegree(degree);
             request.setAcademicRank(rank);
             request.setPosition(position);
         } else {
             String eduProgram = binding.actvEducationProgram.getText() != null ? binding.actvEducationProgram.getText().toString().trim() : "";
-            String cohort = binding.etCohort.getText() != null ? binding.etCohort.getText().toString().trim() : "";
 
-            pendingStudentId = academicId;
-            pendingEducationProgram = eduProgram;
-            pendingCohort = cohort;
-
-            request.setStudentId(academicId);
             request.setEducationProgram(eduProgram);
-            request.setCohort(cohort);
         }
 
         profileViewModel.updateProfile(request);
@@ -299,10 +226,8 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
         binding.btnCancel.setEnabled(!loading);
         binding.etFullName.setEnabled(!loading);
         binding.etPhone.setEnabled(!loading);
-        binding.etAcademicId.setEnabled(!loading);
         binding.actvFaculty.setEnabled(!loading);
         binding.actvEducationProgram.setEnabled(!loading);
-        binding.etCohort.setEnabled(!loading);
         binding.actvAcademicDegree.setEnabled(!loading);
         binding.actvAcademicRank.setEnabled(!loading);
         binding.actvPosition.setEnabled(!loading);
