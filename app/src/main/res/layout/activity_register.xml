@@ -515,9 +515,49 @@
                 android:layout_marginTop="16dp"
                 android:orientation="vertical">
 
+                <TextView
+                    android:id="@+id/unitLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:labelFor="@id/selectUnit"
+                    android:text="@string/registration_unit_major"
+                    android:textColor="@color/nordic_midnight_slate"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/selectUnit"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:layout_marginTop="4dp"
+                    android:background="@drawable/bg_nordic_input_selector"
+                    android:gravity="start|center_vertical"
+                    android:paddingHorizontal="16dp"
+                    android:text="@string/registration_unit_select"
+                    android:textAllCaps="false"
+                    android:textColor="@color/nordic_obsidian_navy" />
+
+                <TextView
+                    android:id="@+id/unitInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:textColor="@color/nordic_midnight_slate"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/retryUnits"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/registration_unit_retry"
+                    android:textAllCaps="false"
+                    android:visibility="gone" />
+
                 <!-- 1. Full Name -->
                 <LinearLayout
                     android:id="@+id/containerFullName"
+                    android:layout_marginTop="12dp"
                     android:layout_width="match_parent"
                     android:layout_height="56dp"
                     android:background="@drawable/bg_nordic_input_selector"

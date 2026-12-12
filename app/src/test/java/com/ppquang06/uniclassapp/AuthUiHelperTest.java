@@ -72,11 +72,15 @@ public class AuthUiHelperTest {
         long cooldown = 60_000L;
 
         String sig1 = AuthUiHelper.buildRegistrationSignature(
-                "user@uniclass.app", "Nguyen Van A", "0901234567", "Pass@1234", "ROLE_STUDENT");
+                "user@uniclass.app", "Nguyen Van A", "0901234567", "Pass@1234", "ROLE_STUDENT", "major-a");
         String sigSame = AuthUiHelper.buildRegistrationSignature(
-                " USER@uniclass.app ", "Nguyen Van A", "0901234567", "Pass@1234", "ROLE_STUDENT");
+                " USER@uniclass.app ", "Nguyen Van A", "0901234567", "Pass@1234", "ROLE_STUDENT", "major-a");
         String sigPasswordChanged = AuthUiHelper.buildRegistrationSignature(
-                "user@uniclass.app", "Nguyen Van A", "0901234567", "NewPass@1234", "ROLE_STUDENT");
+                "user@uniclass.app", "Nguyen Van A", "0901234567", "NewPass@1234", "ROLE_STUDENT", "major-a");
+
+        String changedUnit = AuthUiHelper.buildRegistrationSignature(
+                "user@uniclass.app", "Nguyen Van A", "0901234567", "Pass@1234", "ROLE_STUDENT", "major-b");
+        assertFalse(AuthUiHelper.shouldReuseActiveOtpCooldownForSignature(changedUnit, sig1, now, sentAt, cooldown));
 
         assertTrue(AuthUiHelper.shouldReuseActiveOtpCooldownForSignature(sigSame, sig1, now, sentAt, cooldown));
         assertFalse(AuthUiHelper.shouldReuseActiveOtpCooldownForSignature(sigPasswordChanged, sig1, now, sentAt, cooldown));

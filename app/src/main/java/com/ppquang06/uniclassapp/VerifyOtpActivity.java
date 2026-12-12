@@ -2,7 +2,6 @@ package com.ppquang06.uniclassapp;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.Toast;
@@ -28,10 +27,8 @@ public class VerifyOtpActivity extends AppCompatActivity {
     private OtpInputController otpInputController;
 
     private String email;
-    private String fullName;
-    private String phone;
     private String password;
-    private String role;
+    private RegisterRequest registration;
 
     private boolean isResending = false;
 
@@ -48,7 +45,15 @@ public class VerifyOtpActivity extends AppCompatActivity {
         AuthUiHelper.applySystemAndImeInsets(binding.getRoot());
         authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
 
-        getRegistrationData();
+        registration = (RegisterRequest) getIntent().getSerializableExtra(Constants.EXTRA_REGISTRATION);
+        if (registration == null || registration.getAcademicUnitKey() == null) {
+            Toast.makeText(this, R.string.registration_unit_missing_request, Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        email = registration.getEmail();
+        password = registration.getPassword();
+        binding.tvRecipientEmail.setText(email);
         setupOtpController();
         setupClickListeners();
         observeViewModel();
@@ -58,28 +63,6 @@ public class VerifyOtpActivity extends AppCompatActivity {
                 getIntent().getLongExtra("remaining_cooldown", 60)
         );
         otpInputController.startResendCountdown(Math.max(1, remainingSec) * 1000L);
-    }
-
-    private String getExtraWithFallback(String primaryKey, String fallbackKey) {
-        String value = getIntent().getStringExtra(primaryKey);
-        return value != null ? value : getIntent().getStringExtra(fallbackKey);
-    }
-
-    private void getRegistrationData() {
-        email = getExtraWithFallback(Constants.EXTRA_EMAIL, "email");
-        fullName = getExtraWithFallback(Constants.EXTRA_FULL_NAME, "fullName");
-        phone = getExtraWithFallback(Constants.EXTRA_PHONE, "phone");
-        password = getExtraWithFallback(Constants.EXTRA_PASSWORD, "password");
-        role = getExtraWithFallback(Constants.EXTRA_ROLE, "role");
-
-        if (email == null || email.trim().isEmpty()
-                || fullName == null || password == null || role == null) {
-            Toast.makeText(this, "Thiếu thông tin đăng ký. Vui lòng đăng ký lại.", Toast.LENGTH_LONG).show();
-            finish();
-            return;
-        }
-
-        binding.tvRecipientEmail.setText(email);
     }
 
     private void setupOtpController() {
@@ -207,15 +190,7 @@ public class VerifyOtpActivity extends AppCompatActivity {
     private void resendOtp() {
         if (isResending || otpInputController.isVerifying()) return;
 
-        String roleToSend = role != null ? role : "ROLE_STUDENT";
-        RegisterRequest request = new RegisterRequest(
-                email,
-                password,
-                fullName,
-                TextUtils.isEmpty(phone) ? null : phone,
-                roleToSend
-        );
-        authViewModel.sendOtp(request);
+        authViewModel.sendOtp(registration);
     }
 
     private void setVerifyLoading(boolean isLoading) {

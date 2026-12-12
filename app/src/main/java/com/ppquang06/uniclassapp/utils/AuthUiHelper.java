@@ -83,13 +83,13 @@ public final class AuthUiHelper {
         return (cooldownDurationMs - elapsed + 999) / 1000;
     }
 
-    public static String buildRegistrationSignature(String email, String fullName, String phone, String password, String role) {
+    public static String buildRegistrationSignature(String email, String fullName, String phone, String password, String role, String academicUnitKey) {
         String e = email != null ? email.trim().toLowerCase() : "";
         String f = fullName != null ? fullName.trim() : "";
         String p = phone != null ? phone.trim() : "";
         String pw = password != null ? password : "";
         String r = role != null ? role.trim().toUpperCase() : "";
-        return e + "|" + f + "|" + p + "|" + pw.hashCode() + "|" + r;
+        return e + "|" + f + "|" + p + "|" + pw.hashCode() + "|" + r + "|" + academicUnitKey;
     }
 
     public static boolean shouldReuseActiveOtpCooldownForSignature(String currentSignature,

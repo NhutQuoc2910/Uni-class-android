@@ -7,15 +7,21 @@ import com.ppquang06.uniclassapp.data.model.request.RegisterRequest;
 import com.ppquang06.uniclassapp.data.model.request.ResetPasswordRequest;
 import com.ppquang06.uniclassapp.data.model.request.VerifyOtpRequest;
 import com.ppquang06.uniclassapp.data.model.response.AuthResponse;
-import com.ppquang06.uniclassapp.data.model.response.UserResponse;
+import com.ppquang06.uniclassapp.data.model.response.AcademicUnit;
 
+import java.util.List;
 import java.util.Map;
 
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.POST;
+import retrofit2.http.GET;
+import retrofit2.http.Query;
 
 public interface AuthApiService {
+    @GET("auth/academic-units")
+    Call<ApiResponse<List<AcademicUnit>>> academicUnits(@Query("role") String role);
+
     @POST("auth/login")
     Call<ApiResponse<AuthResponse>> login(@Body LoginRequest request);
 

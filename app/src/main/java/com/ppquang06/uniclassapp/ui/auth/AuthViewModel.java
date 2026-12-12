@@ -12,11 +12,12 @@ import com.ppquang06.uniclassapp.data.model.request.RegisterRequest;
 import com.ppquang06.uniclassapp.data.model.request.ResetPasswordRequest;
 import com.ppquang06.uniclassapp.data.model.request.VerifyOtpRequest;
 import com.ppquang06.uniclassapp.data.model.response.AuthResponse;
-import com.ppquang06.uniclassapp.data.model.response.UserResponse;
+import com.ppquang06.uniclassapp.data.model.response.AcademicUnit;
 import com.ppquang06.uniclassapp.data.repository.AuthRepository;
 import com.ppquang06.uniclassapp.ui.common.BaseViewModel;
 import com.ppquang06.uniclassapp.ui.common.UiState;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -26,6 +27,23 @@ import java.util.Map;
 public class AuthViewModel extends BaseViewModel {
 
     private final AuthRepository authRepository;
+    private String catalogRole;
+    private MutableLiveData<UiState<List<AcademicUnit>>> catalogState;
+    private RegisterRequest lastSubmittedRegistration;
+
+    public LiveData<UiState<List<AcademicUnit>>> academicUnits(String role, boolean reload) {
+        if (reload || !role.equals(catalogRole)) {
+            catalogRole = role;
+            // A late response can only update the LiveData created for its own request.
+            catalogState = new MutableLiveData<>();
+            executeCall(authRepository.academicUnits(role), catalogState);
+        }
+        return catalogState;
+    }
+
+    public RegisterRequest getLastSubmittedRegistration() {
+        return lastSubmittedRegistration;
+    }
 
     private final MutableLiveData<UiState<AuthResponse>> loginState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<String>> sendOtpState = new MutableLiveData<>(UiState.idle());
@@ -79,6 +97,7 @@ public class AuthViewModel extends BaseViewModel {
     }
 
     public void sendOtp(@NonNull RegisterRequest request) {
+        lastSubmittedRegistration = request;
         executeCall(
                 authRepository.sendOtp(request),
                 sendOtpState,

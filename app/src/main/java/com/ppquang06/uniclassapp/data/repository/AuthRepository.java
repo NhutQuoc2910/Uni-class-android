@@ -13,8 +13,9 @@ import com.ppquang06.uniclassapp.data.model.request.RegisterRequest;
 import com.ppquang06.uniclassapp.data.model.request.ResetPasswordRequest;
 import com.ppquang06.uniclassapp.data.model.request.VerifyOtpRequest;
 import com.ppquang06.uniclassapp.data.model.response.AuthResponse;
-import com.ppquang06.uniclassapp.data.model.response.UserResponse;
+import com.ppquang06.uniclassapp.data.model.response.AcademicUnit;
 
+import java.util.List;
 import java.util.Map;
 
 import retrofit2.Call;
@@ -32,6 +33,10 @@ public class AuthRepository extends BaseRepository {
 
     public AuthRepository(@NonNull AuthApiService authApiService) {
         this.authApiService = authApiService;
+    }
+
+    public Call<ApiResponse<List<AcademicUnit>>> academicUnits(String role) {
+        return authApiService.academicUnits(role);
     }
 
     public Call<ApiResponse<AuthResponse>> login(LoginRequest request) {

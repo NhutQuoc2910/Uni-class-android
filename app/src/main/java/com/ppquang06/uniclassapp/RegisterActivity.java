@@ -7,28 +7,43 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.Patterns;
 import android.view.View;
+import android.widget.ArrayAdapter;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.lifecycle.LiveData;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.ppquang06.uniclassapp.data.model.request.RegisterRequest;
+import com.ppquang06.uniclassapp.data.model.response.AcademicUnit;
 import com.ppquang06.uniclassapp.databinding.ActivityRegisterBinding;
+import com.ppquang06.uniclassapp.databinding.DialogRegistrationUnitsBinding;
 import com.ppquang06.uniclassapp.ui.auth.AuthViewModel;
+import com.ppquang06.uniclassapp.ui.auth.RegistrationUnitSelection;
+import com.ppquang06.uniclassapp.ui.common.UiState;
 import com.ppquang06.uniclassapp.utils.AuthUiHelper;
 import com.ppquang06.uniclassapp.utils.Constants;
 import com.ppquang06.uniclassapp.utils.ThemeHelper;
 
+import java.util.List;
+
 public class RegisterActivity extends AppCompatActivity {
     private static final int STEP_ROLE = 1;
     private static final int STEP_FORM = 2;
+    private static final String STUDENT = "ROLE_STUDENT";
+    private static final String LECTURER = "ROLE_LECTURER";
 
     private ActivityRegisterBinding binding;
     private AuthViewModel authViewModel;
     private int currentStep = STEP_ROLE;
-    private String selectedRole = "STUDENT";
+    private String selectedRole = STUDENT;
+    private RegistrationUnitSelection unitSelection;
+    private LiveData<UiState<List<AcademicUnit>>> catalog;
+    private String pickerQuery;
+    private AlertDialog unitDialog;
 
     // Cache full registration signature so cooldown reuse only applies if no field was edited
     private String lastRegistrationSignature = null;
@@ -44,6 +59,17 @@ public class RegisterActivity extends AppCompatActivity {
         AuthUiHelper.applySystemAndImeInsets(binding.getRoot());
         authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
 
+        if (savedInstanceState != null) {
+            selectedRole = savedInstanceState.getString("role", STUDENT);
+            currentStep = savedInstanceState.getInt("step", STEP_ROLE);
+            lastRegistrationSignature = savedInstanceState.getString("otpSignature");
+            lastOtpSentTimestampMs = savedInstanceState.getLong("otpSentAt");
+            pickerQuery = savedInstanceState.getString("unitQuery");
+        }
+        unitSelection = new RegistrationUnitSelection(savedInstanceState == null
+                ? null : savedInstanceState.getString("selectedUnit"));
+        binding.selectUnit.setOnClickListener(v -> openUnitDialog(""));
+        binding.retryUnits.setOnClickListener(v -> loadUnits(true));
         setupBackNavigation();
         setupRoleSelection();
         setupStepNavigation();
@@ -52,7 +78,18 @@ public class RegisterActivity extends AppCompatActivity {
         setupErrorClearing();
         observeViewModel();
 
-        showStep(STEP_ROLE);
+        showStep(currentStep);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("role", selectedRole);
+        out.putInt("step", currentStep);
+        out.putString("selectedUnit", unitSelection.savedKey());
+        out.putString("unitQuery", pickerQuery);
+        out.putString("otpSignature", lastRegistrationSignature);
+        out.putLong("otpSentAt", lastOtpSentTimestampMs);
     }
 
     private void setupBackNavigation() {
@@ -66,6 +103,7 @@ public class RegisterActivity extends AppCompatActivity {
     }
 
     private void handleBackAction() {
+        if (authViewModel.getSendOtpState().getValue().isLoading()) return;
         if (currentStep == STEP_FORM) {
             showStep(STEP_ROLE);
         } else {
@@ -89,7 +127,8 @@ public class RegisterActivity extends AppCompatActivity {
             binding.tvStepBadge.setText(R.string.nordic_reg_step2_badge);
             binding.viewSegment1.setBackgroundResource(R.drawable.bg_nordic_segment_active);
             binding.viewSegment2.setBackgroundResource(R.drawable.bg_nordic_segment_active);
-            binding.tvSelectedRolePill.setText("STUDENT".equals(selectedRole) ? "Sinh viên" : "Giảng viên");
+            binding.tvSelectedRolePill.setText(STUDENT.equals(selectedRole) ? R.string.role_student : R.string.role_lecturer);
+            loadUnits(false);
         }
     }
 
@@ -104,14 +143,21 @@ public class RegisterActivity extends AppCompatActivity {
     }
 
     private void setupRoleSelection() {
-        binding.cardStudent.setOnClickListener(v -> selectRole("STUDENT"));
-        binding.cardLecturer.setOnClickListener(v -> selectRole("LECTURER"));
-        selectRole("STUDENT");
+        binding.cardStudent.setOnClickListener(v -> selectRole(STUDENT));
+        binding.cardLecturer.setOnClickListener(v -> selectRole(LECTURER));
+        selectRole(selectedRole);
     }
 
     private void selectRole(String role) {
+        if (!role.equals(selectedRole)) {
+            if (catalog != null) catalog.removeObservers(this);
+            catalog = null;
+            unitSelection = new RegistrationUnitSelection(null);
+            pickerQuery = null;
+        }
         selectedRole = role;
-        boolean isStudent = "STUDENT".equals(role);
+        boolean isStudent = STUDENT.equals(role);
+        binding.unitLabel.setText(isStudent ? R.string.registration_unit_major : R.string.registration_unit_department);
 
         if (isStudent) {
             binding.cardStudent.setBackgroundResource(R.drawable.bg_nordic_role_card_selected);
@@ -138,6 +184,76 @@ public class RegisterActivity extends AppCompatActivity {
 
             binding.tvBtnContinueRoleLabel.setText(R.string.nordic_reg_step1_continue_lecturer);
         }
+    }
+
+    private void loadUnits(boolean reload) {
+        if (catalog != null) catalog.removeObservers(this);
+        catalog = authViewModel.academicUnits(selectedRole, reload);
+        catalog.observe(this, state -> {
+            boolean available = state.isSuccess() && state.getData() != null && !state.getData().isEmpty();
+            binding.selectUnit.setEnabled(available);
+            binding.retryUnits.setVisibility(!available && !state.isLoading() ? View.VISIBLE : View.GONE);
+            if (available) {
+                unitSelection.setCatalog(state.getData());
+                showSelectedUnit();
+                if (pickerQuery != null && unitDialog == null) openUnitDialog(pickerQuery);
+            } else {
+                binding.selectUnit.setText(R.string.registration_unit_select);
+                binding.unitInfo.setVisibility(View.VISIBLE);
+                binding.unitInfo.setText(state.isLoading() ? R.string.registration_unit_loading
+                        : R.string.registration_unit_unavailable);
+            }
+        });
+    }
+
+    private void showSelectedUnit() {
+        AcademicUnit unit = unitSelection.selected();
+        binding.selectUnit.setError(null);
+        binding.selectUnit.setText(unit == null ? getString(R.string.registration_unit_select) : unit.getName());
+        boolean hasFaculty = STUDENT.equals(selectedRole) && unit != null && !TextUtils.isEmpty(unit.getFacultyName());
+        binding.unitInfo.setVisibility(hasFaculty ? View.VISIBLE : View.GONE);
+        if (hasFaculty) binding.unitInfo.setText(getString(R.string.registration_unit_faculty, unit.getFacultyName()));
+    }
+
+    private void openUnitDialog(String initialQuery) {
+        DialogRegistrationUnitsBinding picker = DialogRegistrationUnitsBinding.inflate(getLayoutInflater());
+        ArrayAdapter<AcademicUnit> adapter = new ArrayAdapter<>(this, R.layout.item_registration_unit,
+                unitSelection.filter(initialQuery));
+        picker.units.setAdapter(adapter);
+        picker.units.setEmptyView(picker.empty);
+        pickerQuery = initialQuery;
+        picker.query.setText(initialQuery);
+        picker.query.setSelection(initialQuery.length());
+        picker.query.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void afterTextChanged(Editable s) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                pickerQuery = s.toString();
+                adapter.clear();
+                adapter.addAll(unitSelection.filter(pickerQuery));
+            }
+        });
+        unitDialog = new AlertDialog.Builder(this)
+                .setTitle(binding.unitLabel.getText())
+                .setView(picker.getRoot())
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        picker.units.setOnItemClickListener((parent, view, position, id) -> {
+            unitSelection.select(adapter.getItem(position).getKey());
+            showSelectedUnit();
+            unitDialog.dismiss();
+        });
+        unitDialog.setOnDismissListener(dialog -> {
+            pickerQuery = null;
+            unitDialog = null;
+        });
+        unitDialog.show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (unitDialog != null) unitDialog.dismiss();
+        super.onDestroy();
     }
 
     private void setupPasswordToggles() {
@@ -187,17 +303,11 @@ public class RegisterActivity extends AppCompatActivity {
                 setLoading(false);
                 authViewModel.resetSendOtpState();
 
-                String email = binding.edtEmail.getText() != null ? binding.edtEmail.getText().toString().trim().toLowerCase() : "";
-                String fullName = binding.edtFullName.getText() != null ? binding.edtFullName.getText().toString().trim() : "";
-                String phone = binding.edtPhone.getText() != null ? binding.edtPhone.getText().toString().trim() : "";
-                String password = binding.edtPassword.getText() != null ? binding.edtPassword.getText().toString() : "";
-                String roleToSend = "LECTURER".equalsIgnoreCase(selectedRole) ? "ROLE_LECTURER" : "ROLE_STUDENT";
-
-                lastRegistrationSignature = AuthUiHelper.buildRegistrationSignature(email, fullName, phone, password, roleToSend);
+                RegisterRequest sent = authViewModel.getLastSubmittedRegistration();
+                lastRegistrationSignature = signature(sent);
                 lastOtpSentTimestampMs = System.currentTimeMillis();
-
                 Toast.makeText(RegisterActivity.this, "Mã OTP đã được gửi đến email của bạn!", Toast.LENGTH_SHORT).show();
-                navigateToVerifyOtp(email, AuthUiHelper.OTP_COOLDOWN_MS / 1000);
+                navigateToVerifyOtp(sent, AuthUiHelper.OTP_COOLDOWN_MS / 1000);
             } else if (state.isError()) {
                 setLoading(false);
                 String errorMsg = state.getMessage() != null ? state.getMessage() : "Gửi mã OTP thất bại";
@@ -219,6 +329,12 @@ public class RegisterActivity extends AppCompatActivity {
         String phone = binding.edtPhone.getText() != null ? binding.edtPhone.getText().toString().trim() : "";
         String password = binding.edtPassword.getText() != null ? binding.edtPassword.getText().toString() : "";
         String confirmPassword = binding.edtConfirmPassword.getText() != null ? binding.edtConfirmPassword.getText().toString() : "";
+
+        if (!binding.selectUnit.isEnabled() || unitSelection.selected() == null) {
+            binding.selectUnit.setError(getString(R.string.registration_unit_required));
+            binding.getRoot().smoothScrollTo(0, 0);
+            return;
+        }
 
         if (TextUtils.isEmpty(fullName)) {
             AuthUiHelper.showInlineError(binding.containerFullName, binding.tvErrorFullName, "Vui lòng nhập họ và tên", binding.edtFullName);
@@ -255,28 +371,29 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
 
-        String roleToSend = "LECTURER".equalsIgnoreCase(selectedRole) ? "ROLE_LECTURER" : "ROLE_STUDENT";
-        String currentSignature = AuthUiHelper.buildRegistrationSignature(email, fullName, phone, password, roleToSend);
+        RegisterRequest request = new RegisterRequest(email, password, fullName,
+                TextUtils.isEmpty(phone) ? null : phone, selectedRole, unitSelection.selected().getKey());
+        String currentSignature = signature(request);
 
         long now = System.currentTimeMillis();
         if (AuthUiHelper.shouldReuseActiveOtpCooldownForSignature(
                 currentSignature, lastRegistrationSignature, now, lastOtpSentTimestampMs, AuthUiHelper.OTP_COOLDOWN_MS)) {
             long remainingSec = AuthUiHelper.getRemainingCooldownSeconds(now, lastOtpSentTimestampMs, AuthUiHelper.OTP_COOLDOWN_MS);
-            navigateToVerifyOtp(email.toLowerCase(), remainingSec);
+            navigateToVerifyOtp(request, remainingSec);
             return;
         }
 
-        RegisterRequest request = new RegisterRequest(email, password, fullName, TextUtils.isEmpty(phone) ? null : phone, roleToSend);
         authViewModel.sendOtp(request);
     }
 
-    private void navigateToVerifyOtp(String email, long remainingCooldownSeconds) {
+    private static String signature(RegisterRequest request) {
+        return AuthUiHelper.buildRegistrationSignature(request.getEmail(), request.getFullName(), request.getPhone(),
+                request.getPassword(), request.getRole(), request.getAcademicUnitKey());
+    }
+
+    private void navigateToVerifyOtp(RegisterRequest request, long remainingCooldownSeconds) {
         Intent intent = new Intent(RegisterActivity.this, VerifyOtpActivity.class);
-        intent.putExtra(Constants.EXTRA_EMAIL, email);
-        intent.putExtra(Constants.EXTRA_FULL_NAME, binding.edtFullName.getText().toString().trim());
-        intent.putExtra(Constants.EXTRA_PHONE, binding.edtPhone.getText().toString().trim());
-        intent.putExtra(Constants.EXTRA_PASSWORD, binding.edtPassword.getText().toString());
-        intent.putExtra(Constants.EXTRA_ROLE, "LECTURER".equalsIgnoreCase(selectedRole) ? "ROLE_LECTURER" : "ROLE_STUDENT");
+        intent.putExtra(Constants.EXTRA_REGISTRATION, request);
         intent.putExtra(Constants.EXTRA_REMAINING_COOLDOWN, remainingCooldownSeconds);
         startActivity(intent);
     }

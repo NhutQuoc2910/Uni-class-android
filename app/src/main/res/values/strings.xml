@@ -27,6 +27,17 @@
     <string name="register_title">Tạo tài khoản</string>
     <string name="register_subtitle">Chọn vai trò của bạn, sau đó điền thông tin để bắt đầu.</string>
     <string name="role_label">Bạn là</string>
+    <string name="registration_unit_major">Ngành/chương trình</string>
+    <string name="registration_unit_department">Khoa/bộ môn</string>
+    <string name="registration_unit_select">Chọn từ danh sách</string>
+    <string name="registration_unit_search">Tìm theo tên</string>
+    <string name="registration_unit_faculty">Khoa phụ trách: %1$s</string>
+    <string name="registration_unit_loading">Đang tải danh sách…</string>
+    <string name="registration_unit_retry">Tải lại danh sách</string>
+    <string name="registration_unit_empty">Không tìm thấy kết quả</string>
+    <string name="registration_unit_required">Vui lòng chọn một mục trong danh sách.</string>
+    <string name="registration_unit_unavailable">Chưa tải được danh sách.</string>
+    <string name="registration_unit_missing_request">Vui lòng chọn lại ngành hoặc khoa và gửi mã OTP mới.</string>
     <string name="role_student">Sinh viên</string>
     <string name="role_student_desc">Điểm danh, nộp bài, xem điểm</string>
     <string name="role_lecturer">Giảng viên</string>
