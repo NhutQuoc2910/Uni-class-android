@@ -28,6 +28,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class AttendanceEntryFragment extends Fragment implements AttendanceLocationStep.Screen {
+    private static final long DISCOVERY_INTERVAL_MS = 5_000L;
+    private static final String SELECTED_SESSION = "selectedSession";
     private static final String SELECTED_KEY = "selectedOccurrence";
     public static final ZoneId CAMPUS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
@@ -37,7 +39,12 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
     private AttendanceViewModel viewModel;
     private boolean lecturer;
     private String selectedKey;
+    private boolean incompleteSchedule;
+    private String selectedSession;
     private TodayScheduleItem selected;
+    private final Runnable refreshWaitingStudent = () -> {
+        if (selected == null && !stateLocked()) viewModel.loadSchedule();
+    };
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
@@ -49,6 +56,7 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         lecturer = args().getBoolean("lecturer");
         selectedKey = savedInstanceState == null ? null : savedInstanceState.getString(SELECTED_KEY);
+        selectedSession = savedInstanceState == null ? null : savedInstanceState.getString(SELECTED_SESSION);
         viewModel = new ViewModelProvider(this).get(AttendanceViewModel.class);
         binding.topAppBar.tvTitle.setText(lecturer ? R.string.attendance_open : R.string.nav_attendance);
         binding.topAppBar.tvRoleBadge.setVisibility(View.GONE);
@@ -62,14 +70,16 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
         });
 
         viewModel.getScheduleState().observe(getViewLifecycleOwner(), state -> {
+            binding.getRoot().removeCallbacks(refreshWaitingStudent);
             binding.btnReloadOccurrences.setEnabled(!state.isLoading());
             if (state.isLoading()) showLocationState(R.string.attendance_loading, 0, null);
             if (state.isError()) showLocationState(R.string.attendance_schedule_error, R.string.attendance_retry, viewModel::loadSchedule);
             if (state.isSuccess()) bindSchedule(state.getData());
+            if (state.isSuccess() || state.isError()) scheduleDiscovery();
         });
         viewModel.getMeasurementState().observe(getViewLifecycleOwner(), state -> {
             if (state.isLoading()) showLocationState(R.string.attendance_measuring, 0, null);
-            if (state.isError()) showSendError(state.getErrorCode());
+            if (state.isError() && selected != null) showSendError(state.getErrorCode());
         });
         viewModel.getOpenSessionState().observe(getViewLifecycleOwner(), state -> {
             if (state.isLoading()) showLocationState(R.string.attendance_sending, 0, null);
@@ -89,25 +99,47 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
     public void onStart() {
         super.onStart();
         if (viewModel.getScheduleState().getValue().isIdle()) viewModel.loadSchedule();
+        else scheduleDiscovery();
+    }
+
+    private void scheduleDiscovery() {
+        binding.getRoot().removeCallbacks(refreshWaitingStudent);
+        boolean awaitingTarget = args().getString(SESSION_ID) != null || args().getString(OCCURRENCE_KEY) != null;
+        if (!lecturer && selected == null && (choices.isEmpty() || awaitingTarget) && !stateLocked()
+                && !viewModel.getCheckInState().getValue().isSuccess()) {
+            binding.getRoot().postDelayed(refreshWaitingStudent, DISCOVERY_INTERVAL_MS);
+        }
+    }
+
+    @Override
+    public void onStop() {
+        binding.getRoot().removeCallbacks(refreshWaitingStudent);
+        super.onStop();
     }
 
     private void bindSchedule(@Nullable List<TodayScheduleItem> schedule) {
         choices.clear();
+        incompleteSchedule = false;
         String classId = args().getString(CLASS_ID);
         if (schedule != null) {
             for (TodayScheduleItem item : schedule) {
-                if (item == null || item.isCancelled() || item.getOccurrenceKey() == null) continue;
+                if (item == null || item.isCancelled()) continue;
                 if (classId != null && !classId.isEmpty() && !classId.equals(item.getClassId())) continue;
+                if (!lecturer && item.isOngoing(campusMinutes()) && item.getOccurrenceKey() == null
+                        && item.getAttendanceSessionStatus() == null && item.getAttendanceSessionId() == null) {
+                    incompleteSchedule = true;
+                }
                 if (lecturer ? item.getAttendanceSessionId() != null || item.canOpenAttendance(campusMinutes())
                         : item.canCheckIn()) choices.add(item);
             }
         }
         selected = null;
-        String targetSession = args().getString(SESSION_ID);
+        String targetSession = selectedSession != null || selectedKey != null
+                ? selectedSession : args().getString(SESSION_ID);
         String targetOccurrence = selectedKey == null ? args().getString(OCCURRENCE_KEY) : selectedKey;
         for (TodayScheduleItem item : choices) {
-            if (targetOccurrence != null ? targetOccurrence.equals(item.getOccurrenceKey())
-                    : targetSession != null && targetSession.equals(item.getAttendanceSessionId())) {
+            if (targetSession != null ? targetSession.equals(item.getAttendanceSessionId())
+                    : targetOccurrence != null && targetOccurrence.equals(item.getOccurrenceKey())) {
                 selected = item;
                 break;
             }
@@ -118,7 +150,9 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
         binding.tvOccurrence.setVisibility(selected == null ? View.GONE : View.VISIBLE);
         if (selected != null) binding.tvOccurrence.setText(label(selected));
         if (stateLocked() || viewModel.getCheckInState().getValue().isSuccess()) return;
-        if (selected == null && (targetSession != null || targetOccurrence != null)) {
+        if (selected == null && choices.isEmpty() && incompleteSchedule) {
+            showLocationState(R.string.attendance_schedule_missing_link, 0, null);
+        } else if (selected == null && (targetSession != null || targetOccurrence != null)) {
             binding.tvOccurrence.setVisibility(View.GONE);
             showLocationState(R.string.attendance_session_unavailable, 0, null);
         } else {
@@ -134,7 +168,9 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
         new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.attendance_choose_occurrence)
                 .setItems(labels, (dialog, index) -> {
-                    selectedKey = displayedChoices.get(index).getOccurrenceKey();
+                    TodayScheduleItem choice = displayedChoices.get(index);
+                    selectedKey = choice.getOccurrenceKey();
+                    selectedSession = choice.getAttendanceSessionId();
                     viewModel.clearOperation();
                     if (viewModel.getScheduleState().getValue().isSuccess()) {
                         bindSchedule(viewModel.getScheduleState().getValue().getData());
@@ -191,7 +227,7 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
         }
         String deviceId = lecturer ? null : HardwareSensorAttendanceHelper.getDeviceId(requireContext());
         if (!lecturer && deviceId == null) {
-            showLocationState(R.string.attendance_no_device_id, R.string.attendance_retry, () -> locationStep.start(false));
+            showLocationState(R.string.attendance_no_device_id, 0, null);
             return;
         }
         viewModel.measureLocation(occurrence, lecturer, deviceId);
@@ -254,7 +290,10 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (selected != null) outState.putString(SELECTED_KEY, selected.getOccurrenceKey());
+        if (selected != null) {
+            outState.putString(SELECTED_KEY, selected.getOccurrenceKey());
+            outState.putString(SELECTED_SESSION, selected.getAttendanceSessionId());
+        }
     }
 
     @Override

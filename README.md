@@ -1,12 +1,12 @@
 # Uni-Class Android
 
-Ứng dụng EduLens cho sinh viên và giảng viên. Sinh viên tham gia lớp bằng mã mời, xem lịch và thông báo, tải tài liệu, nộp tệp, xem điểm và quét QR điểm danh. Giảng viên quản lý lớp, lịch học, tài liệu, thông báo, bài tập, điểm số và phiên điểm danh. Màn chi tiết điểm danh hiển thị trạng thái Có mặt/Vắng của sinh viên.
+Ứng dụng EduLens cho sinh viên và giảng viên. Sinh viên tham gia lớp bằng mã mời, xem lịch và thông báo, tải tài liệu, nộp tệp, xem điểm và điểm danh bằng vị trí do điện thoại báo. Giảng viên quản lý lớp, lịch học, tài liệu, thông báo, bài tập, điểm số và phiên điểm danh. Màn chi tiết điểm danh hiển thị trạng thái Có mặt/Vắng của sinh viên.
 
 ## Công nghệ
 
 - Java và XML, ViewBinding, ViewModel, Jetpack Navigation. Hai Activity chính phục vụ hai vai trò. Tên gói là `com.ppquang06.uniclassapp`.
 - Retrofit/OkHttp gọi Spring REST. WebSocket/STOMP nhận cập nhật phiên điểm danh. Room lưu cache cục bộ.
-- CameraX, ML Kit và ZXing phục vụ luồng QR. App giảng viên tạo QR theo phiên. Backend kiểm tra hạn mã, dữ liệu Wi-Fi/GPS theo cấu hình phiên và định danh thiết bị.
+- Giảng viên mở phiên cho buổi học trong lịch. Sinh viên lấy mã phiên đang mở từ lịch của mình. Backend kiểm tra tư cách thành viên, thời hạn, mẫu GPS, khoảng cách và thiết bị khi nhận lượt điểm danh.
 - Tệp bài giảng và bài nộp đi qua API backend. Thông báo bản demo được đọc qua API khi app hoạt động. Bản demo không cần cấu hình FCM.
 
 ## Build và chạy
@@ -21,7 +21,17 @@
 
 4. Cài `app/build/outputs/apk/debug/app-debug.apk`. Với điện thoại thật, dùng URL HTTPS hoặc IP LAN có thể truy cập từ thiết bị. Khi bỏ qua `UNICLASS_API_BASE_URL`, Gradle dùng URL HTTPS demo đã khai báo trong [app/build.gradle.kts](app/build.gradle.kts).
 
-Dùng `gradlew.bat` tương ứng trên Windows. Chỉ thêm `--offline` sau khi đã tải đủ các dependency. Kiểm tra camera, Wi-Fi và vị trí trên thiết bị thật khi nghiệm thu điểm danh.
+Dùng `gradlew.bat` tương ứng trên Windows. Chỉ thêm `--offline` sau khi đã tải đủ các dependency. Khi nghiệm thu trên điện thoại thật, kiểm tra quyền vị trí chính xác và độ chính xác của GPS trong phòng học.
+
+## Kiểm tra luồng điểm danh trước khi phát hành
+
+Dùng cùng bản backend 1st Gen cho cả APK giảng viên và sinh viên. Với backend demo chạy trên máy phát triển, đặt `UNICLASS_ATTENDANCE_TEST_URL` thành URL API của demo (gồm `/api/v1/`) và xuất `DEMO_ACCOUNT_PASSWORD` từ cấu hình demo. Chạy lệnh sau.
+
+```bash
+./gradlew :app:testDebugUnitTest --tests '*AttendanceLocalBackendTest' --rerun
+```
+
+Bài test tạo một lớp thử, cho sinh viên tham gia, mở phiên bằng tài khoản giảng viên rồi dùng tài khoản sinh viên để lấy phiên từ lịch và gửi mẫu vị trí thử. Test kiểm tra giảng viên thấy đúng sinh viên có mặt, đóng phiên và lưu trữ lớp thử. Khi quay về phiên bản QR, khôi phục đồng bộ các APK và backend theo [hướng dẫn chuyển đổi và quay lui của backend](https://github.com/NhutQuoc2910/Uni-class-backend/blob/378a3e7d72481e5ff90b41bd93f4ddd2ae8221ac/README.md#chuyển-từ-qr-sang-điểm-danh-theo-lịch).
 
 ## Điểm vào mã nguồn
 

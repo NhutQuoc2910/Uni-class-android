@@ -226,6 +226,9 @@ public class TodayScheduleAndScheduleManagementTest {
                 + "\"attendanceSessionStatus\":\"OPEN\"}";
         TodayScheduleItem item = gson.fromJson(active, TodayScheduleItem.class);
         assertTrue(item.canCheckIn());
+        assertFalse(gson.fromJson(active.replace("session1", "  "), TodayScheduleItem.class).canCheckIn());
+        assertTrue(gson.fromJson(active.replace("\"occurrenceKey\":\"makeup/s1\",", ""),
+                TodayScheduleItem.class).canCheckIn());
         assertEquals("makeup/s1", item.getOccurrenceKey());
         assertEquals("session1", item.getAttendanceSessionId());
         assertFalse(gson.fromJson(active.replace("OPEN", "CLOSED"), TodayScheduleItem.class).canCheckIn());

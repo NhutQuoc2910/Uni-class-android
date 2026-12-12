@@ -162,7 +162,7 @@ public class TodayScheduleItem {
     }
 
     public boolean canCheckIn() {
-        return !isCancelled() && attendanceSessionId != null && "OPEN".equals(attendanceSessionStatus);
+        return !isCancelled() && attendanceSessionId != null && !attendanceSessionId.trim().isEmpty() && "OPEN".equals(attendanceSessionStatus);
     }
 
     public String getRealTimeStatusLabel(int nowMinutes) {

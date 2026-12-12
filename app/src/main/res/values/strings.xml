@@ -589,7 +589,8 @@
     <string name="attendance_loading">Đang tải lịch hôm nay…</string>
     <string name="attendance_schedule_error">Chưa tải được lịch hôm nay. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="attendance_no_occurrence">Hôm nay chưa có buổi học đang diễn ra hoặc phiên điểm danh.</string>
-    <string name="attendance_no_open_session">Hiện chưa có phiên điểm danh đang mở.</string>
+    <string name="attendance_schedule_missing_link">Lịch học chưa có thông tin phiên điểm danh. Nếu giảng viên đã mở phiên, hãy báo giảng viên kiểm tra phiên bản ứng dụng và máy chủ.</string>
+    <string name="attendance_no_open_session">Đang chờ giảng viên mở phiên. Danh sách sẽ tự cập nhật.</string>
     <string name="attendance_session_open">Phiên điểm danh đang mở.</string>
     <string name="attendance_session_unavailable">Phiên điểm danh đã đóng hoặc không còn khả dụng.</string>
     <string name="attendance_occurrence_unavailable">Buổi học chưa bắt đầu, đã kết thúc hoặc đã đổi lịch.</string>
@@ -617,7 +618,7 @@
     <string name="attendance_sending">Đang gửi kết quả vị trí…</string>
     <string name="attendance_send_error">Chưa nhận được xác nhận từ máy chủ. Hãy kiểm tra kết nối và thử lại để đối chiếu kết quả.</string>
     <string name="attendance_out_of_range">Bạn đang ở ngoài phạm vi điểm danh.</string>
-    <string name="attendance_no_device_id">Không đọc được mã thiết bị để điểm danh.</string>
+    <string name="attendance_no_device_id">Không đọc được mã thiết bị. Hãy nhờ giảng viên điểm danh thủ công cho bạn trước khi phiên đóng.</string>
     <string name="attendance_device_used">Thiết bị này đã được tài khoản khác dùng để điểm danh trong buổi học.</string>
     <string name="attendance_already_recorded">Tài khoản của bạn đã điểm danh cho buổi này trên thiết bị khác.</string>
     <string name="attendance_access_denied">Bạn không có quyền điểm danh cho buổi học này.</string>

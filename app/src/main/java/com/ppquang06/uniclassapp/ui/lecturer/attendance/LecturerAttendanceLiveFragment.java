@@ -183,10 +183,8 @@ public class LecturerAttendanceLiveFragment extends Fragment {
         if (data == null) return;
         boolean closed = isClosed(data);
         boolean editable = canEdit(data);
-        if (!editable) {
-            if (editDialog != null) editDialog.dismiss();
-            if (closeDialog != null) closeDialog.dismiss();
-        }
+        if (!editable && editDialog != null) editDialog.dismiss();
+        if (!canClose(data) && closeDialog != null) closeDialog.dismiss();
         binding.tvLiveClassName.setText(data.getClassName());
         binding.tvLiveClassCodeRoom.setText(data.getRoom() == null || data.getRoom().isEmpty()
                 ? data.getClassCode() : getString(R.string.attendance_class_room, data.getClassCode(), data.getRoom()));
@@ -204,7 +202,7 @@ public class LecturerAttendanceLiveFragment extends Fragment {
         binding.btnRosterFilter.setText(getString(R.string.attendance_filter_by,
                 getString(filter == null ? R.string.attendance_all : filter.label)));
         binding.btnRosterSort.setText(sortByStatus ? R.string.attendance_sort_status : R.string.attendance_sort_name);
-        binding.btnCloseSessionLive.setVisibility(editable ? View.VISIBLE : View.GONE);
+        binding.btnCloseSessionLive.setVisibility(canClose(data) ? View.VISIBLE : View.GONE);
         binding.btnCloseSessionLive.setEnabled(!viewModel.getChangeState().getValue().isLoading());
 
         String query = binding.editRosterSearch.getText().toString();
@@ -299,13 +297,13 @@ public class LecturerAttendanceLiveFragment extends Fragment {
     }
 
     private void confirmClose() {
-        if (!canEdit(viewModel.getSnapshot().getValue()) || viewModel.getChangeState().getValue().isLoading()) return;
+        if (!canClose(viewModel.getSnapshot().getValue()) || viewModel.getChangeState().getValue().isLoading()) return;
         closeDialog = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.dialog_close_session_title)
                 .setMessage(R.string.dialog_close_session_msg)
                 .setNegativeButton(R.string.dialog_cancel, null)
                 .setPositiveButton(R.string.btn_close_session_confirm, (dialog, which) -> {
-                    if (canEdit(viewModel.getSnapshot().getValue())) viewModel.closeSession(sessionId);
+                    if (canClose(viewModel.getSnapshot().getValue())) viewModel.closeSession(sessionId);
                 })
                 .create();
         closeDialog.setOnDismissListener(dialog -> closeDialog = null);
@@ -425,8 +423,12 @@ public class LecturerAttendanceLiveFragment extends Fragment {
         }
     }
 
+    private static boolean canClose(@Nullable LiveAttendanceSessionResponse data) {
+        return data != null && "OPEN".equals(data.getStatus());
+    }
+
     private boolean canEdit(@Nullable LiveAttendanceSessionResponse data) {
-        if (data == null || !"OPEN".equals(data.getStatus()) || viewModel.isLockedByServer()) return false;
+        if (!canClose(data) || viewModel.isLockedByServer()) return false;
         Instant end = scheduledEnd(data);
         return end != null && Instant.now().isBefore(end);
     }
