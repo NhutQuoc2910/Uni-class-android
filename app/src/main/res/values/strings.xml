@@ -686,4 +686,11 @@
     <string name="demo_local_network_message">Cho phép Uni-Class truy cập mạng cục bộ để kết nối máy chủ thử nghiệm qua Wi-Fi.</string>
     <string name="demo_local_network_settings">Mở Cài đặt Uni-Class → Quyền → Thiết bị ở gần hoặc Mạng cục bộ để cấp quyền kết nối máy chủ thử nghiệm.</string>
     <string name="demo_local_network_grant">Cho phép mạng cục bộ</string>
+    <string name="notification_default_title">Thông báo mới</string>
+    <string name="notification_channel_urgent">Thông báo khẩn</string>
+    <string name="notification_channel_urgent_description">Thông báo khẩn cấp từ trường học và giảng viên</string>
+    <string name="notification_channel_attendance">Phiên điểm danh</string>
+    <string name="notification_channel_attendance_description">Thông báo về các phiên điểm danh đang diễn ra</string>
+    <string name="notification_channel_classes">Lớp học và thông báo</string>
+    <string name="notification_channel_classes_description">Thông báo về bài tập, thông báo lớp học và tài liệu</string>
 </resources>

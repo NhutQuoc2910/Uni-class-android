@@ -111,7 +111,7 @@ public class LecturerProfileFragment extends Fragment {
                     UserResponse current = SessionManager.getInstance(requireContext()).getUser();
                     String fullName = current != null ? current.getFullName() : "";
                     String phone = current != null ? current.getPhone() : "";
-                    UpdateProfileRequest req = new UpdateProfileRequest(fullName, phone, res.getFileUrl(), null);
+                    UpdateProfileRequest req = new UpdateProfileRequest(fullName, phone, res.getFileUrl());
                     profileViewModel.updateProfile(req);
                 } else {
                     binding.pbAvatarLoading.setVisibility(View.GONE);

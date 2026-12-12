@@ -48,7 +48,6 @@ public final class RoleRouter {
             return;
         }
         SessionManager.getInstance(activity).saveAuth(auth.getToken(), auth.getUser(), rememberMe);
-        FcmTokenHelper.syncFcmToken(activity);
 
         String fullName = auth.getUser().getFullName() != null ? auth.getUser().getFullName() : "";
         String message = (welcomePrefix != null ? welcomePrefix : "") + (fullName.isEmpty() ? "" : " " + fullName);
