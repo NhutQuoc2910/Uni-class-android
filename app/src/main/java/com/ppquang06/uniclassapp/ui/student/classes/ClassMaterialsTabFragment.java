@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.UiState;
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentClassMaterialsTabBinding;
@@ -107,15 +108,15 @@ public class ClassMaterialsTabFragment extends Fragment {
 
         List<ClassDetailResponse.MaterialItem> filtered = filterMaterials(masterMaterials, filter);
         adapter.submitList(filtered);
+        UiState<ClassDetailResponse> state = viewModel == null ? null : viewModel.getClassDetailState().getValue();
         Bundle args = requireParentFragment().getArguments();
-        if (!handledNotificationItem && args != null
+        if (!handledNotificationItem && state != null && state.isSuccess() && args != null
                 && NotificationNavigation.MATERIAL.equals(args.getString(NotificationNavigation.TARGET_TYPE))) {
             String itemId = args.getString(NotificationNavigation.ITEM_ID);
             if (NotificationNavigation.revealItem(binding.rvTabItems, filtered, itemId,
                     ClassDetailResponse.MaterialItem::getId)) {
                 handledNotificationItem = true;
-            } else if (viewModel.getClassDetailState().getValue() != null
-                    && viewModel.getClassDetailState().getValue().isSuccess()) {
+            } else if (itemId == null || masterMaterials.stream().noneMatch(item -> itemId.equals(item.getId()))) {
                 handledNotificationItem = true;
                 NotificationNavigation.showUnavailable(this);
             }

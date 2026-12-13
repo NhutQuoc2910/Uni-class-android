@@ -48,12 +48,12 @@ public class StudentClassDetailFragment extends Fragment {
         readArguments();
         setupTopAppBar();
         setupHeaderInitial();
+        setupViewModel();
         setupViewPager();
         if (savedInstanceState == null && getArguments() != null
                 && NotificationNavigation.MATERIAL.equals(getArguments().getString(NotificationNavigation.TARGET_TYPE))) {
             binding.viewPager.setCurrentItem(ClassDetailPagerAdapter.TAB_MATERIALS, false);
         }
-        setupViewModel();
     }
 
     private void readArguments() {

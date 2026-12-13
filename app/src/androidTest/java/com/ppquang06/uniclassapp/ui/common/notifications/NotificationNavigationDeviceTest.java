@@ -13,11 +13,14 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.UiAutomation;
 import android.service.notification.StatusBarNotification;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.SystemClock;
+import android.text.TextUtils;
+import android.view.accessibility.AccessibilityEvent;
 
 import androidx.annotation.IdRes;
 import androidx.fragment.app.FragmentActivity;
@@ -47,6 +50,8 @@ import java.lang.reflect.Field;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -68,6 +73,8 @@ public class NotificationNavigationDeviceTest {
     private static final int MATCHING_MATERIAL_POSITION = 20;
     private final Context context = ApplicationProvider.getApplicationContext();
     private final AtomicInteger notificationRequests = new AtomicInteger();
+    private volatile CountDownLatch releaseClassRefresh;
+    private final CountDownLatch classRefreshStarted = new CountDownLatch(1);
     private Field retrofitField;
     private Retrofit previousRetrofit;
     private Field userApiField;
@@ -129,6 +136,73 @@ public class NotificationNavigationDeviceTest {
             waitFor(() -> notificationRequests.get() > 0);
             awaitText(TITLE);
             awaitDestination(host, R.id.nav_host_student, R.id.nav_student_notifications);
+        }
+    }
+
+    @Test
+    public void openingAnUnavailableSystemNotificationUpdatesTheStudentUnreadCount() throws Exception {
+        prepare(false, null);
+        try (ActivityScenario<StudentMainActivity> host = ActivityScenario.launch(StudentMainActivity.class)) {
+            host.onActivity(activity -> activity.switchToTab(R.id.nav_student_notifications));
+            awaitUnreadCount("1");
+            host.onActivity(activity -> {
+                NavHostFragment nav = (NavHostFragment) activity.getSupportFragmentManager()
+                        .findFragmentById(R.id.nav_host_student);
+                SystemNotificationNavigation.handleIntent(nav.getNavController(), false,
+                        systemIntent(StudentMainActivity.class, ACCOUNT_ID));
+            });
+            awaitUnreadCount("0");
+            awaitDestination(host, R.id.nav_host_student, R.id.nav_student_notifications);
+        }
+    }
+
+    @Test
+    public void openingAnUnavailableSystemNotificationUpdatesTheLecturerUnreadCount() throws Exception {
+        prepare(true, null);
+        try (ActivityScenario<LecturerMainActivity> host = ActivityScenario.launch(
+                systemIntent(LecturerMainActivity.class, ACCOUNT_ID))) {
+            awaitDestination(host, R.id.nav_host_lecturer, R.id.nav_lecturer_notifications);
+            awaitText(TITLE);
+            awaitUnreadCount("0");
+        }
+    }
+
+    @Test
+    public void aMaterialRemovedAfterRecreationIsReportedUnavailable() throws Exception {
+        assertRemovedClassItemIsReported("MATERIAL");
+    }
+
+    @Test
+    public void anAnnouncementRemovedAfterRecreationIsReportedUnavailable() throws Exception {
+        assertRemovedClassItemIsReported("ANNOUNCEMENT");
+    }
+
+    private void assertRemovedClassItemIsReported(String type) throws Exception {
+        prepare(false, type);
+        CountDownLatch refresh = new CountDownLatch(1);
+        try (ActivityScenario<StudentMainActivity> host = ActivityScenario.launch(StudentMainActivity.class)) {
+            host.onActivity(activity -> activity.switchToTab(R.id.nav_student_notifications));
+            awaitDestination(host, R.id.nav_host_student, R.id.nav_student_notifications);
+            awaitNotificationRow();
+            awaitDestination(host, R.id.nav_host_student, R.id.nav_student_class_detail);
+            if ("MATERIAL".equals(type)) awaitMaterialPosition(MATCHING_MATERIAL_POSITION);
+            else awaitText("Thông báo cũ");
+
+            releaseClassRefresh = refresh;
+            host.recreate();
+            assertTrue("Class detail did not reload", classRefreshStarted.await(5, TimeUnit.SECONDS));
+            String unavailable = context.getString(R.string.notification_target_unavailable);
+            UiAutomation ui = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+            AccessibilityEvent event = ui.executeAndWaitForEvent(refresh::countDown, candidate -> {
+                if (candidate.getEventType() != AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) return false;
+                for (CharSequence message : candidate.getText()) {
+                    if (TextUtils.equals(unavailable, message)) return true;
+                }
+                return false;
+            }, 5000);
+            event.recycle();
+        } finally {
+            refresh.countDown();
         }
     }
 
@@ -200,8 +274,9 @@ public class NotificationNavigationDeviceTest {
                 + (lecturer ? "ROLE_LECTURER" : "ROLE_STUDENT") + "\"}";
         String notification = "{\"id\":\"" + notificationId + "\",\"title\":\"" + TITLE
                 + "\",\"createdAt\":\"" + Instant.now() + "\","
-                + "\"category\":\"GENERAL\",\"unread\":true,\"target\":{\"type\":\"" + type
-                + "\",\"classId\":\"" + CLASS_ID + "\",\"itemId\":\"" + ASSIGNMENT_ID + "\"}}";
+                + "\"category\":\"GENERAL\",\"unread\":true"
+                + (type == null ? "" : ",\"target\":{\"type\":\"" + type
+                + "\",\"classId\":\"" + CLASS_ID + "\",\"itemId\":\"" + ASSIGNMENT_ID + "\"}") + "}";
         OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
             String path = chain.request().url().encodedPath();
             String data;
@@ -211,7 +286,22 @@ public class NotificationNavigationDeviceTest {
             } else if ("/users/me".equals(path)) {
                 data = profile;
             } else if (("/classes/" + CLASS_ID).equals(path)) {
-                data = "{\"id\":\"" + CLASS_ID + "\",\"name\":\"Lớp thử\",\"materials\":" + materials() + "}";
+                CountDownLatch refresh = releaseClassRefresh;
+                String classBase = "{\"id\":\"" + CLASS_ID + "\",\"name\":\"Lớp thử\"";
+                if (refresh != null) {
+                    classRefreshStarted.countDown();
+                    try {
+                        if (!refresh.await(10, TimeUnit.SECONDS)) throw new java.io.IOException("Class refresh timed out");
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new java.io.IOException(interrupted);
+                    }
+                    data = classBase + ",\"materials\":[],\"announcements\":[]}";
+                } else {
+                    data = classBase + ",\"materials\":" + materials()
+                            + ",\"announcements\":[{\"id\":\"mat-" + ASSIGNMENT_ID
+                            + "\",\"title\":\"Thông báo cũ\",\"content\":\"Nội dung cũ\"}]}";
+                }
             } else if ("/home/semester-schedule".equals(path)) {
                 data = "{\"regularSchedules\":[],\"scheduleExceptions\":[{\"id\":\"" + ASSIGNMENT_ID
                         + "\",\"classId\":\"" + CLASS_ID + "\",\"className\":\"Lớp thử\","
@@ -266,6 +356,19 @@ public class NotificationNavigationDeviceTest {
                 return;
             } catch (androidx.test.espresso.NoMatchingViewException | AssertionError missing) {
                 if (SystemClock.uptimeMillis() >= deadline) throw missing;
+                SystemClock.sleep(50);
+            }
+        }
+    }
+
+    private static void awaitUnreadCount(String count) {
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        while (true) {
+            try {
+                onView(withId(R.id.tvNotifUnreadCount)).check(matches(withText(count)));
+                return;
+            } catch (androidx.test.espresso.NoMatchingViewException | AssertionError mismatch) {
+                if (SystemClock.uptimeMillis() >= deadline) throw mismatch;
                 SystemClock.sleep(50);
             }
         }

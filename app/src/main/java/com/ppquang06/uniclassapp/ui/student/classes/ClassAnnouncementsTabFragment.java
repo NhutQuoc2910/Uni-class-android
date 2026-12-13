@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.UiState;
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
@@ -71,27 +72,22 @@ public class ClassAnnouncementsTabFragment extends Fragment {
     private void setupViewModel() {
         viewModel = new ViewModelProvider(requireParentFragment()).get(ClassDetailViewModel.class);
         viewModel.getClassDetail().observe(getViewLifecycleOwner(), detail -> {
-            if (detail != null) {
-                List<ClassDetailResponse.AnnouncementItem> source = detail.getAnnouncements();
-                List<NotificationItemResponse> items = NotificationAdapter.fromAnnouncements(source, detail.getCode());
-                adapter.submitList(items);
-                Bundle args = requireParentFragment().getArguments();
-                if (!handledNotificationItem && args != null
-                        && NotificationNavigation.ANNOUNCEMENT.equals(args.getString(NotificationNavigation.TARGET_TYPE))) {
-                    String itemId = args.getString(NotificationNavigation.ITEM_ID);
-                    if (NotificationNavigation.revealItem(binding.rvTabItems, items, itemId,
-                            item -> NotificationNavigation.announcementId(item.getId()))) {
-                        handledNotificationItem = true;
-                    } else if (viewModel.getClassDetailState().getValue() != null
-                            && viewModel.getClassDetailState().getValue().isSuccess()) {
-                        handledNotificationItem = true;
-                        NotificationNavigation.showUnavailable(this);
-                    }
+            List<NotificationItemResponse> items = detail == null
+                    ? Collections.emptyList()
+                    : NotificationAdapter.fromAnnouncements(detail.getAnnouncements(), detail.getCode());
+            adapter.submitList(items);
+            binding.tvEmptyMessage.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+
+            UiState<ClassDetailResponse> state = viewModel.getClassDetailState().getValue();
+            Bundle args = requireParentFragment().getArguments();
+            if (!handledNotificationItem && state != null && state.isSuccess() && args != null
+                    && NotificationNavigation.ANNOUNCEMENT.equals(args.getString(NotificationNavigation.TARGET_TYPE))) {
+                handledNotificationItem = true;
+                String itemId = args.getString(NotificationNavigation.ITEM_ID);
+                if (!NotificationNavigation.revealItem(binding.rvTabItems, items, itemId,
+                        item -> NotificationNavigation.announcementId(item.getId()))) {
+                    NotificationNavigation.showUnavailable(this);
                 }
-                binding.tvEmptyMessage.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
-            } else {
-                adapter.submitList(Collections.emptyList());
-                binding.tvEmptyMessage.setVisibility(View.VISIBLE);
             }
         });
 

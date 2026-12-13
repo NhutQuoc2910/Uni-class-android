@@ -26,7 +26,9 @@ import com.ppquang06.uniclassapp.ui.common.notifications.NotificationFilterHelpe
 import com.ppquang06.uniclassapp.ui.lecturer.LecturerMainActivity;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class LecturerNotificationsFragment extends Fragment {
 
@@ -34,6 +36,7 @@ public class LecturerNotificationsFragment extends Fragment {
     private HomeViewModel homeViewModel;
     private NotificationAdapter notificationAdapter;
     private final List<NotificationItemResponse> masterList = new ArrayList<>();
+    private final Set<String> openedNotificationIds = new HashSet<>();
     private StatusFilter currentStatusFilter = StatusFilter.ALL;
 
     @Nullable
@@ -88,6 +91,7 @@ public class LecturerNotificationsFragment extends Fragment {
         notificationAdapter.setOnToggleReadClickListener(item -> {
             if (item != null) {
                 item.setUnread(!item.isUnread());
+                if (item.isUnread()) openedNotificationIds.remove(item.getId());
                 applyCurrentFilter();
             }
         });
@@ -97,10 +101,9 @@ public class LecturerNotificationsFragment extends Fragment {
 
     private void openNotification(NotificationItemResponse item) {
         if (item == null) return;
-        if (item.isUnread()) {
-            item.setUnread(false);
-            applyCurrentFilter();
-        }
+        if (item.getId() != null && !item.getId().isEmpty()) openedNotificationIds.add(item.getId());
+        item.setUnread(false);
+        applyCurrentFilter();
         NotificationNavigation.open(this, true, item);
     }
 
@@ -182,6 +185,7 @@ public class LecturerNotificationsFragment extends Fragment {
         int urgentCount = 0;
         for (NotificationItemResponse item : masterList) {
             if (item != null) {
+                if (openedNotificationIds.contains(item.getId())) item.setUnread(false);
                 if (item.isUnread()) {
                     unreadCount++;
                 }
