@@ -34,6 +34,7 @@ public class LecturerMembersFragment extends Fragment {
     private ClassMemberAdapter adapter;
     private AlertDialog addStudentDialog;
     private DialogLecturerAddStudentBinding addStudentForm;
+    private String pendingDraft;
     private final List<ClassMemberItemResponse> allMembers = new ArrayList<>();
     private final List<ClassMemberItemResponse> displayedMembers = new ArrayList<>();
 
@@ -56,6 +57,7 @@ public class LecturerMembersFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(LecturerManagementViewModel.class);
 
         readArguments();
+        if (savedInstanceState != null) pendingDraft = savedInstanceState.getString("addStudentDraft");
         setupTopAppBar();
         setupHeader();
         setupRecyclerView();
@@ -170,6 +172,10 @@ public class LecturerMembersFragment extends Fragment {
                 || viewModel.getAddStudentState().getValue().isLoading()) return;
         DialogLecturerAddStudentBinding form = DialogLecturerAddStudentBinding.inflate(getLayoutInflater());
         addStudentForm = form;
+        if (pendingDraft != null) {
+            form.studentCode.setText(pendingDraft);
+            pendingDraft = null;
+        }
         AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.lecturer_add_student)
                 .setView(form.getRoot())
@@ -201,6 +207,10 @@ public class LecturerMembersFragment extends Fragment {
         boolean loading = viewModel.getAddStudentState().getValue().isLoading();
         binding.btnAddStudent.setVisibility(allowed ? View.VISIBLE : View.GONE);
         binding.btnAddStudent.setEnabled(!loading);
+        if (allowed && !loading && pendingDraft != null && addStudentDialog == null
+                && viewModel.getAddStudentState().getValue().isIdle()) {
+            showAddStudentDialog();
+        }
         if (addStudentDialog != null && addStudentDialog.isShowing()) {
             addStudentDialog.setCancelable(!loading);
             addStudentDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(!loading);
@@ -212,6 +222,7 @@ public class LecturerMembersFragment extends Fragment {
     private void renderAddStudentResult(UiState<Void> state) {
         renderAddStudentAction();
         if (state.isSuccess()) {
+            pendingDraft = null;
             if (addStudentDialog != null) addStudentDialog.dismiss();
             Toast.makeText(requireContext(), R.string.lecturer_add_student_success, Toast.LENGTH_SHORT).show();
             viewModel.consumeAddStudentResult();
@@ -290,6 +301,17 @@ public class LecturerMembersFragment extends Fragment {
                 Toast.makeText(requireContext(), member.getFullName(), Toast.LENGTH_SHORT).show();
             }
         }
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        String draft = pendingDraft;
+        if (addStudentForm != null && !viewModel.getAddStudentState().getValue().isLoading()) {
+            Editable code = addStudentForm.studentCode.getText();
+            draft = code == null ? "" : code.toString();
+        }
+        if (draft != null) outState.putString("addStudentDraft", draft);
     }
 
     @Override

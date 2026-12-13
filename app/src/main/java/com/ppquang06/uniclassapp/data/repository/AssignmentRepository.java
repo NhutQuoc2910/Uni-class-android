@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 import com.ppquang06.uniclassapp.data.api.ApiClient;
 import com.ppquang06.uniclassapp.data.api.UserClassApiService;
 import com.ppquang06.uniclassapp.data.local.UniClassDatabase;
+import com.ppquang06.uniclassapp.utils.SessionManager;
 import com.ppquang06.uniclassapp.data.local.dao.AssignmentDao;
 import com.ppquang06.uniclassapp.data.local.entity.AssignmentEntity;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
@@ -24,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
@@ -39,12 +41,19 @@ public class AssignmentRepository extends BaseRepository {
     @Nullable
     private final AssignmentDao assignmentDao;
     private final Executor executor;
+    private final BooleanSupplier currentSession;
+    private final ClassCacheVersions cacheVersions;
 
     public AssignmentRepository(@NonNull Context context) {
-        UniClassDatabase db = UniClassDatabase.getInstance(context);
-        this.apiService = ApiClient.getUserClassApiService(context);
-        this.assignmentDao = db.assignmentDao();
+        SessionManager manager = SessionManager.getInstance(context);
+        SessionManager.AuthSnapshot auth = manager.captureAuth();
+        String accountKey = UniClassDatabase.accountKey(auth);
+        UniClassDatabase db = UniClassDatabase.getInstance(context, accountKey);
+        this.apiService = ApiClient.getScopedUserClassApiService(context, auth);
+        this.currentSession = () -> manager.isCurrent(auth);
+        this.assignmentDao = db == null ? null : db.assignmentDao();
         this.executor = UniClassDatabase.databaseWriteExecutor;
+        this.cacheVersions = ClassCacheVersions.forStore(db == null ? null : db.classDao(), context.getApplicationContext(), accountKey);
     }
 
     public AssignmentRepository(@NonNull UserClassApiService apiService) {
@@ -55,6 +64,8 @@ public class AssignmentRepository extends BaseRepository {
                                 @Nullable AssignmentDao assignmentDao,
                                 @NonNull Executor executor) {
         this.apiService = apiService;
+        this.currentSession = () -> true;
+        this.cacheVersions = ClassCacheVersions.forStore(assignmentDao);
         this.assignmentDao = assignmentDao;
         this.executor = executor != null ? executor : Runnable::run;
     }
@@ -93,26 +104,29 @@ public class AssignmentRepository extends BaseRepository {
     public void cacheClassAssignments(@NonNull String classId,
                                       @Nullable String className,
                                       @Nullable List<ClassDetailResponse.ClassAssignmentItem> items) {
-        if (assignmentDao == null || classId == null) {
+        if (assignmentDao == null || !currentSession.getAsBoolean() || cacheVersions.excludes(classId)) {
             return;
         }
         executor.execute(() -> {
-            try {
-                assignmentDao.clearByClass(classId);
-                if (items != null && !items.isEmpty()) {
-                    List<AssignmentEntity> entities = new ArrayList<>();
-                    for (ClassDetailResponse.ClassAssignmentItem item : items) {
-                        AssignmentEntity entity = AssignmentEntity.fromClassAssignmentItem(classId, className, item);
-                        if (entity != null) {
-                            entities.add(entity);
+            synchronized (cacheVersions) {
+                if (!currentSession.getAsBoolean() || cacheVersions.excludes(classId)) return;
+                try {
+                    assignmentDao.clearByClass(classId);
+                    if (items != null && !items.isEmpty()) {
+                        List<AssignmentEntity> entities = new ArrayList<>();
+                        for (ClassDetailResponse.ClassAssignmentItem item : items) {
+                            AssignmentEntity entity = AssignmentEntity.fromClassAssignmentItem(classId, className, item);
+                            if (entity != null) {
+                                entities.add(entity);
+                            }
+                        }
+                        if (!entities.isEmpty()) {
+                            assignmentDao.insertAssignments(entities);
                         }
                     }
-                    if (!entities.isEmpty()) {
-                        assignmentDao.insertAssignments(entities);
-                    }
+                } catch (Exception e) {
+                    Log.e("ClassRepository", "Lỗi khi cập nhật cache danh sách bài tập vào Room DB (classId=" + classId + ")", e);
                 }
-            } catch (Exception e) {
-                Log.e("ClassRepository", "Lỗi khi cập nhật cache danh sách bài tập vào Room DB (classId=" + classId + ")", e);
             }
         });
     }
@@ -122,7 +136,7 @@ public class AssignmentRepository extends BaseRepository {
      */
     @NonNull
     public List<ClassDetailResponse.ClassAssignmentItem> getCachedClassAssignments(@NonNull String classId) {
-        if (assignmentDao == null || classId == null) {
+        if (assignmentDao == null || !currentSession.getAsBoolean() || cacheVersions.excludes(classId)) {
             return Collections.emptyList();
         }
         try {

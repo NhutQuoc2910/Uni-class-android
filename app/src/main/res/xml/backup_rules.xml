@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="sharedpref" path="uniclass_session.xml" />
+    <exclude domain="sharedpref" path="uniclass_offline_state.xml" />
     <exclude domain="database" path="uniclass_offline.db" />
     <exclude domain="database" path="uniclass_offline.db-shm" />
 </full-backup-content>

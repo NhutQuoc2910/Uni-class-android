@@ -6,6 +6,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.ppquang06.uniclassapp.BuildConfig;
 import com.ppquang06.uniclassapp.utils.Constants;
+import com.ppquang06.uniclassapp.utils.SessionManager;
 
 import java.util.concurrent.TimeUnit;
 
@@ -78,5 +79,20 @@ public class ApiClient {
             userClassApiService = getRetrofit(context).create(UserClassApiService.class);
         }
         return userClassApiService;
+    }
+    private static SessionManager.AuthSnapshot cacheAuth;
+    private static UserClassApiService cacheApi;
+
+    public static synchronized UserClassApiService getScopedUserClassApiService(
+            Context context, SessionManager.AuthSnapshot auth) {
+        if (cacheAuth != auth) {
+            Retrofit base = getRetrofit(context);
+            OkHttpClient.Builder client = ((OkHttpClient) base.callFactory()).newBuilder();
+            client.interceptors().removeIf(interceptor -> interceptor instanceof AuthInterceptor);
+            client.addInterceptor(new AuthInterceptor(context, auth));
+            cacheApi = base.newBuilder().client(client.build()).build().create(UserClassApiService.class);
+            cacheAuth = auth;
+        }
+        return cacheApi;
     }
 }

@@ -17,4 +17,5 @@
     <string name="lecturer_add_student_invalid_code">Nhập MSSV gồm SV và 7 chữ số.</string>
     <string name="lecturer_add_student_duplicate">Sinh viên này đã có trong lớp.</string>
     <string name="lecturer_add_student_success">Đã thêm sinh viên vào lớp.</string>
+    <string name="lecturer_enrollment_count_pending">—</string>
 </resources>

@@ -179,6 +179,10 @@ public class LecturerClassesFragment extends Fragment {
 
         List<CourseClassItem> loadedClasses = state.getData();
         boolean hasData = loadedClasses != null && !loadedClasses.isEmpty();
+        if (state.isError() && hasData) {
+            String message = state.getMessage() == null ? getString(R.string.classes_load_error) : state.getMessage();
+            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+        }
         boolean showError = state.isError() && !hasData;
         boolean showProgress = state.isLoading() && !hasData && !binding.swipeRefresh.isRefreshing();
         boolean showEmpty = !state.isLoading() && !showError && visibleClasses.isEmpty();

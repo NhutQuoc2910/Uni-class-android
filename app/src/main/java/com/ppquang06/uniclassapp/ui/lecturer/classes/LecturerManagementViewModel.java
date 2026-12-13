@@ -50,6 +50,7 @@ public class LecturerManagementViewModel extends BaseViewModel {
     private final MediatorLiveData<UiState<List<CourseClassItem>>> classesState = new MediatorLiveData<>();
     private final MutableLiveData<UiState<List<SemesterItem>>> semestersState = new MutableLiveData<>(UiState.idle());
     private MutableLiveData<UiState<List<CourseClassItem>>> classesRequest;
+    private String previousSemesterId;
     private String selectedSemesterId;
     private boolean showArchived;
 
@@ -180,7 +181,10 @@ public class LecturerManagementViewModel extends BaseViewModel {
     public void loadClasses() {
         // A detached request may still finish, but it cannot publish over the current selection.
         if (classesRequest != null) classesState.removeSource(classesRequest);
-        classesRequest = new MutableLiveData<>();
+        UiState<List<CourseClassItem>> previous = Objects.equals(previousSemesterId, selectedSemesterId)
+                ? classesState.getValue() : null;
+        previousSemesterId = selectedSemesterId;
+        classesRequest = new MutableLiveData<>(previous);
         classesState.addSource(classesRequest, classesState::setValue);
 
         if (selectedSemesterId == null) {

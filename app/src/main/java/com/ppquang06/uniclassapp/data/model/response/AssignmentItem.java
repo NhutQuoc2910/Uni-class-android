@@ -9,6 +9,9 @@ public class AssignmentItem {
     @SerializedName("title")
     private String title;
 
+    @SerializedName("classId")
+    private String classId;
+
     @SerializedName("className")
     private String className;
 
@@ -34,6 +37,14 @@ public class AssignmentItem {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public String getClassId() {
+        return classId;
+    }
+
+    public void setClassId(String classId) {
+        this.classId = classId;
     }
 
     public String getClassName() {

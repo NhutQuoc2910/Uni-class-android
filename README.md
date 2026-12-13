@@ -25,7 +25,7 @@ Dùng `gradlew.bat` tương ứng trên Windows. Chỉ thêm `--offline` sau khi
 
 ## Kiểm tra luồng điểm danh trước khi phát hành
 
-Dùng cùng bản backend 1st Gen cho cả APK giảng viên và sinh viên. Với backend demo chạy trên máy phát triển, đặt `UNICLASS_ATTENDANCE_TEST_URL` thành URL API của demo (gồm `/api/v1/`) và xuất `DEMO_ACCOUNT_PASSWORD` từ cấu hình demo. Chạy lệnh sau.
+Dùng cùng bản backend 1st Gen cho cả APK giảng viên và sinh viên. Với backend demo chạy trên máy phát triển, đặt `UNICLASS_ATTENDANCE_TEST_URL` thành URL API của demo (gồm `/api/v1/`) và xuất `DEMO_ACCOUNT_PASSWORD` và `DEMO_ADMIN_PASSWORD` từ cấu hình demo. Chạy lệnh sau.
 
 ```bash
 ./gradlew :app:testDebugUnitTest --tests '*AttendanceLocalBackendTest' --rerun

@@ -10,6 +10,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.ppquang06.uniclassapp.data.api.ApiClient;
 import com.ppquang06.uniclassapp.data.api.UserClassApiService;
 import com.ppquang06.uniclassapp.data.local.UniClassDatabase;
+import com.ppquang06.uniclassapp.utils.SessionManager;
 import com.ppquang06.uniclassapp.data.local.dao.AssignmentDao;
 import com.ppquang06.uniclassapp.data.local.dao.ClassDao;
 import com.ppquang06.uniclassapp.data.local.entity.AssignmentEntity;
@@ -35,6 +36,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -61,6 +63,7 @@ public class ClassRepository extends BaseRepository {
     @Nullable
     private final AssignmentDao assignmentDao;
     private final Executor executor;
+    private final BooleanSupplier currentSession;
     private final ClassCacheVersions cacheVersions;
     private final AtomicLong latestClassListRequest = new AtomicLong();
     private final AtomicLong latestClassDetailRequest = new AtomicLong();
@@ -68,13 +71,17 @@ public class ClassRepository extends BaseRepository {
     private final UniClassDatabase database;
 
     public ClassRepository(@NonNull Context context) {
-        UniClassDatabase db = UniClassDatabase.getInstance(context);
-        this.apiService = ApiClient.getUserClassApiService(context);
-        this.classDao = db.classDao();
-        this.assignmentDao = db.assignmentDao();
+        SessionManager manager = SessionManager.getInstance(context);
+        SessionManager.AuthSnapshot auth = manager.captureAuth();
+        String accountKey = UniClassDatabase.accountKey(auth);
+        UniClassDatabase db = UniClassDatabase.getInstance(context, accountKey);
+        this.apiService = ApiClient.getScopedUserClassApiService(context, auth);
+        this.currentSession = () -> manager.isCurrent(auth);
+        this.classDao = db == null ? null : db.classDao();
+        this.assignmentDao = db == null ? null : db.assignmentDao();
         this.executor = UniClassDatabase.databaseWriteExecutor;
         this.database = db;
-        this.cacheVersions = ClassCacheVersions.forStore(classDao);
+        this.cacheVersions = ClassCacheVersions.forStore(classDao, context.getApplicationContext(), accountKey);
     }
 
     public ClassRepository(@NonNull UserClassApiService apiService) {
@@ -91,13 +98,14 @@ public class ClassRepository extends BaseRepository {
                            @Nullable ClassDao classDao,
                            @Nullable AssignmentDao assignmentDao,
                            @NonNull Executor executor) {
-        this(apiService, classDao, assignmentDao, executor, null);
+        this(apiService, classDao, assignmentDao, executor, null, () -> true);
     }
 
     ClassRepository(@NonNull UserClassApiService apiService, @Nullable ClassDao classDao,
                     @Nullable AssignmentDao assignmentDao, @NonNull Executor executor,
-                    @Nullable UniClassDatabase database) {
+                    @Nullable UniClassDatabase database, BooleanSupplier currentSession) {
         this.apiService = apiService;
+        this.currentSession = currentSession;
         this.classDao = classDao;
         this.assignmentDao = assignmentDao;
         this.executor = executor != null ? executor : Runnable::run;
@@ -146,73 +154,119 @@ public class ClassRepository extends BaseRepository {
         private final Call<ApiResponse<T>> delegate;
         private final String classId;
         private final Consumer<T> updateCache;
-        private final boolean refreshClasses;
+        private final boolean enrolling;
+        private boolean alreadyExcluded;
 
-        MembershipCall(Call<ApiResponse<T>> delegate, String classId, Consumer<T> updateCache, boolean refreshClasses) {
+        MembershipCall(Call<ApiResponse<T>> delegate, String classId, Consumer<T> updateCache, boolean enrolling) {
             this.delegate = delegate;
             this.classId = classId;
             this.updateCache = updateCache;
-            this.refreshClasses = refreshClasses;
+            this.enrolling = enrolling;
         }
 
         private boolean succeeded(Response<ApiResponse<T>> response) {
             return response.isSuccessful() && response.body() != null && response.body().isSuccess();
         }
 
-        private void cacheSuccess(T result) {
+        private void prepare() throws IOException {
+            if (!currentSession.getAsBoolean()) throw new IOException("Phiên đăng nhập đã thay đổi");
+            if (!enrolling) {
+                synchronized (cacheVersions) {
+                    alreadyExcluded = cacheVersions.excludes(classId);
+                    // Persist the exclusion before dispatch, so an unknown result stays hidden after restart.
+                    cacheVersions.beginLeave(classId);
+                }
+            }
+        }
+
+        private void settle(@Nullable Response<ApiResponse<T>> response) {
             synchronized (cacheVersions) {
-                cacheVersions.membershipChanged(classId);
+                if (!enrolling) cacheVersions.endLeave(classId);
+                if (!currentSession.getAsBoolean()) return;
                 try {
-                    runCacheTransaction(() -> updateCache.accept(result));
+                    if (response != null && succeeded(response)) {
+                        runCacheTransaction(() -> {
+                            if (!currentSession.getAsBoolean()) return;
+                            updateCache.accept(response.body().getData());
+                            if (!currentSession.getAsBoolean()) throw new CancellationException();
+                        });
+                        if (enrolling && currentSession.getAsBoolean()) cacheVersions.allow(classId);
+                    } else if (!enrolling && response != null && response.code() >= 400
+                            && response.code() < 500 && response.code() != 408
+                            && response.code() != 403 && response.code() != 404 && !alreadyExcluded) {
+                        cacheVersions.allow(classId);
+                    }
+                } catch (CancellationException ignored) {
+                    // Leaving the session rolls back the Room transaction.
                 } catch (Exception e) {
                     Log.e("ClassRepository", "Lỗi khi cập nhật cache thành viên lớp học", e);
+                } finally {
+                    if (!enrolling || response != null && succeeded(response)) {
+                        cacheVersions.membershipChanged(classId);
+                    }
                 }
             }
         }
 
         private void refreshList() {
-            if (refreshClasses && classDao != null) {
-                fetchClassesOfflineFirst(new MutableLiveData<>(), null);
+            if (classDao != null && currentSession.getAsBoolean()) {
+                new ClassRepository(apiService, classDao, assignmentDao, executor, database, currentSession)
+                        .fetchClassesOfflineFirst(new MutableLiveData<>(), null);
             }
         }
 
         @Override
         public void enqueue(Callback<ApiResponse<T>> callback) {
-            delegate.enqueue(new Callback<ApiResponse<T>>() {
-                @Override
-                public void onResponse(Call<ApiResponse<T>> ignored, Response<ApiResponse<T>> response) {
-                    if (!succeeded(response)) {
-                        callback.onResponse(MembershipCall.this, response);
-                        return;
-                    }
-                    executor.execute(() -> {
-                        cacheSuccess(response.body().getData());
-                        runOnMain(() -> {
-                            refreshList();
-                            callback.onResponse(MembershipCall.this, response);
+            executor.execute(() -> {
+                try {
+                    prepare();
+                } catch (IOException error) {
+                    runOnMain(() -> callback.onFailure(this, error));
+                    return;
+                }
+                delegate.enqueue(new Callback<ApiResponse<T>>() {
+                    @Override
+                    public void onResponse(Call<ApiResponse<T>> ignored, Response<ApiResponse<T>> response) {
+                        executor.execute(() -> {
+                            settle(response);
+                            runOnMain(() -> {
+                                if (!currentSession.getAsBoolean()) return;
+                                if (succeeded(response) && enrolling) refreshList();
+                                callback.onResponse(MembershipCall.this, response);
+                            });
                         });
-                    });
-                }
+                    }
 
-                @Override
-                public void onFailure(Call<ApiResponse<T>> ignored, Throwable error) {
-                    callback.onFailure(MembershipCall.this, error);
-                }
+                    @Override
+                    public void onFailure(Call<ApiResponse<T>> ignored, Throwable error) {
+                        executor.execute(() -> {
+                            settle(null);
+                            runOnMain(() -> {
+                                if (currentSession.getAsBoolean()) callback.onFailure(MembershipCall.this, error);
+                            });
+                        });
+                    }
+                });
             });
         }
 
         @Override
         public Response<ApiResponse<T>> execute() throws IOException {
-            Response<ApiResponse<T>> response = delegate.execute();
-            if (succeeded(response)) {
-                cacheSuccess(response.body().getData());
-                runOnMain(this::refreshList);
+            prepare();
+            Response<ApiResponse<T>> response;
+            try {
+                response = delegate.execute();
+            } catch (IOException error) {
+                settle(null);
+                throw error;
             }
+            settle(response);
+            if (succeeded(response) && enrolling) runOnMain(this::refreshList);
             return response;
         }
 
         @Override public Call<ApiResponse<T>> clone() {
-            return new MembershipCall<>(delegate.clone(), classId, updateCache, refreshClasses);
+            return new MembershipCall<>(delegate.clone(), classId, updateCache, enrolling);
         }
         @Override public boolean isExecuted() { return delegate.isExecuted(); }
         @Override public void cancel() { delegate.cancel(); }
@@ -230,7 +284,15 @@ public class ClassRepository extends BaseRepository {
     }
 
     public Call<ApiResponse<Void>> addClassStudent(String classId, AddClassStudentRequest request) {
-        return apiService.addClassStudent(classId, request);
+        return membershipCall(apiService.addClassStudent(classId, request), classId, ignored -> {
+            if (classDao == null) return;
+            ClassEntity cached = classDao.getClassById(classId);
+            if (cached != null) {
+                // The server's response has no member count. Wait for the authoritative refresh.
+                cached.setEnrolledCount(-1);
+                classDao.insertClass(cached);
+            }
+        }, true);
     }
 
     public Call<ApiResponse<ClassDetailResponse.MaterialItem>> createMaterial(String classId,
@@ -300,12 +362,20 @@ public class ClassRepository extends BaseRepository {
      */
     public void fetchClassesOfflineFirst(@NonNull MutableLiveData<UiState<List<CourseClassItem>>> liveData,
                                          @Nullable Set<Call<?>> activeCalls) {
+        if (!currentSession.getAsBoolean()) return;
         long version = cacheVersions.snapshot(null);
         long request = latestClassListRequest.incrementAndGet();
-        BooleanSupplier currentRequest = () -> version == cacheVersions.snapshot(null)
+        BooleanSupplier currentRequest = () -> currentSession.getAsBoolean() && version == cacheVersions.snapshot(null)
                 && request == latestClassListRequest.get();
         final List<CourseClassItem> previousData = liveData.getValue() != null ? liveData.getValue().getData() : null;
         dispatchState(liveData, UiState.loading(classDao == null ? previousData : null));
+
+        Runnable retryInvalidated = () -> runOnMain(() -> {
+            if (currentSession.getAsBoolean() && request == latestClassListRequest.get()
+                    && version != cacheVersions.snapshot(null)) {
+                fetchClassesOfflineFirst(liveData, activeCalls);
+            }
+        });
 
         final AtomicBoolean networkCompleted = new AtomicBoolean(false);
         if (classDao != null) {
@@ -326,7 +396,7 @@ public class ClassRepository extends BaseRepository {
         Call<ApiResponse<List<CourseClassItem>>> call = getClasses();
         if (call == null) {
             networkCompleted.set(true);
-            emitCachedClassesOnError(liveData, "Không thể tải danh sách lớp học", null, previousData, currentRequest);
+            emitCachedClassesOnError(liveData, "Không thể tải danh sách lớp học", null, previousData, currentRequest, retryInvalidated, null);
             return;
         }
         if (activeCalls != null) {
@@ -340,7 +410,9 @@ public class ClassRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled() || !currentRequest.getAsBoolean()) {
+                if (c.isCanceled()) return;
+                if (!currentRequest.getAsBoolean()) {
+                    retryInvalidated.run();
                     return;
                 }
                 networkCompleted.set(true);
@@ -350,18 +422,30 @@ public class ClassRepository extends BaseRepository {
                     final List<CourseClassItem> freshClasses = response.body().getData();
                     executor.execute(() -> {
                         synchronized (cacheVersions) {
-                            if (c.isCanceled() || !currentRequest.getAsBoolean()) return;
+                            if (c.isCanceled()) return;
+                            if (!currentRequest.getAsBoolean()) {
+                                retryInvalidated.run();
+                                return;
+                            }
                             try {
                                 runCacheTransaction(() -> replaceCachedClasses(freshClasses));
+                                cacheVersions.reconcileRoster(freshClasses);
                             } catch (Exception e) {
                                 Log.e("ClassRepository", "Lỗi khi lưu danh sách lớp học vào Room DB", e);
                             }
                         }
-                        if (!c.isCanceled()) dispatchIfCurrent(liveData, UiState.success(freshClasses), currentRequest);
+                        runOnMain(() -> {
+                            if (c.isCanceled()) return;
+                            if (currentRequest.getAsBoolean()) {
+                                dispatchState(liveData, UiState.success(visibleCourses(freshClasses)));
+                            } else {
+                                retryInvalidated.run();
+                            }
+                        });
                     });
                 } else {
                     String errorMessage = extractErrorMessage(response, "Không thể tải danh sách lớp học");
-                    emitCachedClassesOnError(liveData, errorMessage, null, previousData, currentRequest);
+                    emitCachedClassesOnError(liveData, errorMessage, null, previousData, currentRequest, retryInvalidated, c);
                 }
             }
 
@@ -370,7 +454,9 @@ public class ClassRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled() || !currentRequest.getAsBoolean()) {
+                if (c.isCanceled()) return;
+                if (!currentRequest.getAsBoolean()) {
+                    retryInvalidated.run();
                     return;
                 }
                 networkCompleted.set(true);
@@ -378,7 +464,7 @@ public class ClassRepository extends BaseRepository {
                 String errorMessage = (t.getMessage() != null && !t.getMessage().trim().isEmpty())
                         ? t.getMessage()
                         : "Lỗi kết nối máy chủ";
-                emitCachedClassesOnError(liveData, errorMessage, t, previousData, currentRequest);
+                emitCachedClassesOnError(liveData, errorMessage, t, previousData, currentRequest, retryInvalidated, c);
             }
         });
     }
@@ -393,12 +479,25 @@ public class ClassRepository extends BaseRepository {
     public void fetchClassDetailOfflineFirst(@NonNull String classId,
                                              @NonNull MutableLiveData<UiState<ClassDetailResponse>> liveData,
                                              @Nullable Set<Call<?>> activeCalls) {
+        if (!currentSession.getAsBoolean()) return;
         long version = cacheVersions.snapshot(classId);
         long request = latestClassDetailRequest.incrementAndGet();
-        BooleanSupplier currentRequest = () -> version == cacheVersions.snapshot(classId)
+        BooleanSupplier currentRequest = () -> currentSession.getAsBoolean() && version == cacheVersions.snapshot(classId)
                 && request == latestClassDetailRequest.get();
-        final ClassDetailResponse previousData = liveData.getValue() != null ? liveData.getValue().getData() : null;
+        final ClassDetailResponse previousData = liveData.getValue() == null || cacheVersions.excludes(classId)
+                ? null : liveData.getValue().getData();
         dispatchState(liveData, UiState.loading(previousData));
+
+        Runnable finishInvalidated = () -> runOnMain(() -> {
+            if (currentSession.getAsBoolean() && request == latestClassDetailRequest.get()
+                    && version != cacheVersions.snapshot(classId)) {
+                if (cacheVersions.excludes(classId)) {
+                    dispatchState(liveData, UiState.error("Không thể tải lớp học", 403, null));
+                } else {
+                    fetchClassDetailOfflineFirst(classId, liveData, activeCalls);
+                }
+            }
+        });
 
         final AtomicBoolean networkCompleted = new AtomicBoolean(false);
         if (previousData == null && (classDao != null || assignmentDao != null)) {
@@ -433,7 +532,9 @@ public class ClassRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled() || !currentRequest.getAsBoolean()) {
+                if (c.isCanceled()) return;
+                if (!currentRequest.getAsBoolean()) {
+                    finishInvalidated.run();
                     return;
                 }
                 networkCompleted.set(true);
@@ -443,14 +544,21 @@ public class ClassRepository extends BaseRepository {
                     final ClassDetailResponse detail = response.body().getData();
                     executor.execute(() -> {
                         synchronized (cacheVersions) {
-                            if (c.isCanceled() || !currentRequest.getAsBoolean()) {
+                            if (c.isCanceled()) return;
+                            if (!currentRequest.getAsBoolean()) {
+                                finishInvalidated.run();
                                 return;
                             }
-                            cacheClassDetail(classId, detail);
+                            if (!cacheVersions.excludes(classId)) cacheClassDetail(classId, detail);
                         }
-                        if (!c.isCanceled() && currentRequest.getAsBoolean()) {
-                            dispatchIfCurrent(liveData, UiState.success(detail), currentRequest);
-                        }
+                        runOnMain(() -> {
+                            if (c.isCanceled()) return;
+                            if (currentRequest.getAsBoolean()) {
+                                dispatchState(liveData, UiState.success(detail));
+                            } else {
+                                finishInvalidated.run();
+                            }
+                        });
                     });
                 } else {
                     String errorMessage = extractErrorMessage(response, "Không thể tải thông tin lớp học");
@@ -478,7 +586,9 @@ public class ClassRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled() || !currentRequest.getAsBoolean()) {
+                if (c.isCanceled()) return;
+                if (!currentRequest.getAsBoolean()) {
+                    finishInvalidated.run();
                     return;
                 }
                 networkCompleted.set(true);
@@ -577,7 +687,7 @@ public class ClassRepository extends BaseRepository {
         List<String> classIds = new ArrayList<>();
         for (CourseClassItem item : classes) {
             ClassEntity entity = ClassEntity.fromCourseClassItem(item);
-            if (entity != null) {
+            if (entity != null && !cacheVersions.excludes(entity.getId())) {
                 entities.add(entity);
                 classIds.add(entity.getId());
             }
@@ -601,10 +711,18 @@ public class ClassRepository extends BaseRepository {
                                           @NonNull String errorMessage,
                                           @Nullable Throwable t,
                                           @Nullable List<CourseClassItem> previousData,
-                                          BooleanSupplier currentRequest) {
+                                          BooleanSupplier currentRequest, Runnable retryInvalidated,
+                                          @Nullable Call<?> call) {
         executor.execute(() -> {
             List<CourseClassItem> fallback = classDao != null ? getCachedCourseClasses() : previousData;
-            dispatchIfCurrent(liveData, UiState.error(errorMessage, t, fallback), currentRequest);
+            runOnMain(() -> {
+                if (call != null && call.isCanceled()) return;
+                if (currentRequest.getAsBoolean()) {
+                    dispatchState(liveData, UiState.error(errorMessage, t, fallback == null ? null : visibleCourses(fallback)));
+                } else {
+                    retryInvalidated.run();
+                }
+            });
         });
     }
 
@@ -628,6 +746,7 @@ public class ClassRepository extends BaseRepository {
 
     @Nullable
     private ClassDetailResponse buildCachedClassDetail(@NonNull String classId) {
+        if (cacheVersions.excludes(classId)) return null;
         ClassEntity cachedClass = null;
         if (classDao != null) {
             try {
@@ -679,6 +798,14 @@ public class ClassRepository extends BaseRepository {
         return null;
     }
 
+    private List<CourseClassItem> visibleCourses(List<CourseClassItem> courses) {
+        List<CourseClassItem> visible = new ArrayList<>();
+        for (CourseClassItem course : courses) {
+            if (course != null && !cacheVersions.excludes(course.getId())) visible.add(course);
+        }
+        return visible;
+    }
+
     @NonNull
     private List<CourseClassItem> getCachedCourseClasses() {
         List<CourseClassItem> result = new ArrayList<>();
@@ -687,7 +814,7 @@ public class ClassRepository extends BaseRepository {
                 List<ClassEntity> entities = classDao.getAllClasses();
                 if (entities != null) {
                     for (ClassEntity entity : entities) {
-                        if (entity != null) {
+                        if (entity != null && !cacheVersions.excludes(entity.getId())) {
                             result.add(entity.toCourseClassItem());
                         }
                     }

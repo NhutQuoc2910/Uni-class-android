@@ -328,7 +328,7 @@ public class LecturerClassDetailFragment extends Fragment {
     private void observeViewModel() {
         viewModel.getClassDetailState().observe(getViewLifecycleOwner(), state -> {
             if (state == null || binding == null) return;
-            binding.btnAddSchedule.setEnabled(state.isSuccess() || state.isError());
+            binding.btnAddSchedule.setEnabled(state.isSuccess() || (state.isError() && !state.isAccessUnavailable()));
             switch (state.getStatus()) {
                 case LOADING:
                     if (state.getData() != null) {
@@ -338,6 +338,10 @@ public class LecturerClassDetailFragment extends Fragment {
                     }
                     break;
                 case SUCCESS:
+                    if (state.getData() != null) {
+                        semesterStartDate = state.getData().getSemesterStartDate();
+                        semesterEndDate = state.getData().getSemesterEndDate();
+                    }
                     binding.pbLoading.setVisibility(View.GONE);
                     binding.swipeRefresh.setRefreshing(false);
                     if (state.getData() != null) {
@@ -345,6 +349,10 @@ public class LecturerClassDetailFragment extends Fragment {
                     }
                     break;
                 case ERROR:
+                    if (state.isAccessUnavailable()) {
+                        semesterStartDate = null;
+                        semesterEndDate = null;
+                    }
                     binding.pbLoading.setVisibility(View.GONE);
                     binding.swipeRefresh.setRefreshing(false);
                     if (state.getData() != null) {
@@ -495,8 +503,6 @@ public class LecturerClassDetailFragment extends Fragment {
         } else {
             room = "";
         }
-        semesterStartDate = detail.getSemesterStartDate();
-        semesterEndDate = detail.getSemesterEndDate();
         binding.tvClassCodeSemester.setText(classCode + (semester.isEmpty() ? "" : (" · " + semester)));
         binding.tvClassRoom.setText(room);
 
@@ -512,10 +518,12 @@ public class LecturerClassDetailFragment extends Fragment {
         }
 
         // Metric cards
-        enrolledCount = Math.max(0, detail.getEnrolledCount());
+        int loadedCount = detail.getEnrolledCount();
+        enrolledCount = Math.max(0, loadedCount);
         int maxStudents = detail.getMaxStudents();
-        binding.tvEnrolledCount.setText(maxStudents > 0
-                ? getString(R.string.lecturer_enrollment_capacity, enrolledCount, maxStudents)
+        binding.tvEnrolledCount.setText(loadedCount < 0
+                ? getString(R.string.lecturer_enrollment_count_pending)
+                : maxStudents > 0 ? getString(R.string.lecturer_enrollment_capacity, enrolledCount, maxStudents)
                 : String.valueOf(enrolledCount));
 
         int assignCount = (detail.getAssignments() != null) ? detail.getAssignments().size() : 0;
