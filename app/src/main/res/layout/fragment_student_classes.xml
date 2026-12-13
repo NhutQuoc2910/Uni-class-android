@@ -110,7 +110,7 @@
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="24dp"
-        android:contentDescription="@string/register_title"
+        android:contentDescription="@string/fab_join_class"
         android:text="+ Tham gia lớp"
         android:textAllCaps="false"
         android:textColor="@color/uc_btn_primary_text"
