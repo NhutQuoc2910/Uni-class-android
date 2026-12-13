@@ -101,7 +101,7 @@ public class StudentClassesFragment extends Fragment {
         binding.emptyState.tvEmptyTitle.setText(R.string.empty_courses_message);
         binding.emptyState.tvEmptyMessage.setText(R.string.join_class_desc);
         binding.emptyState.btnEmptyAction.setVisibility(View.VISIBLE);
-        binding.emptyState.btnEmptyAction.setText(R.string.register_title);
+        binding.emptyState.btnEmptyAction.setText(R.string.fab_join_class);
         binding.emptyState.btnEmptyAction.setOnClickListener(v -> openJoinClassSheet());
 
         binding.bannerError.tvBannerTitle.setText(R.string.classes_load_error);

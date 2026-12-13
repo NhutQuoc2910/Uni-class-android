@@ -29,14 +29,6 @@ public class AcademicProfileHelperTest {
         assertTrue(faculties.contains("Khoa học và Kỹ thuật thông tin"));
         assertTrue(faculties.contains("Hệ thống thông tin"));
 
-        List<String> eduPrograms = Arrays.asList(AcademicProfileHelper.EDUCATION_PROGRAM_OPTIONS);
-        assertEquals(5, eduPrograms.size());
-        assertTrue(eduPrograms.contains("Đại học Chính Quy"));
-        assertTrue(eduPrograms.contains("Đại học Chương trình tiên tiến"));
-        assertTrue(eduPrograms.contains("Đại học Chương trình tài năng"));
-        assertTrue(eduPrograms.contains("Cao học"));
-        assertTrue(eduPrograms.contains("Cao đẳng"));
-
         List<String> degrees = Arrays.asList(AcademicProfileHelper.ACADEMIC_DEGREE_OPTIONS);
         assertTrue(degrees.contains("Thạc sĩ"));
         assertTrue(degrees.contains("Tiến sĩ"));
@@ -58,11 +50,13 @@ public class AcademicProfileHelperTest {
         assertEquals(AcademicProfileHelper.NOT_SET_LABEL, AcademicProfileHelper.resolveEducationProgram(emptyUser));
 
         UserResponse realStudent = new Gson().fromJson(
-                "{\"studentId\":\"SV2603041\",\"academicIssueYear\":2026,\"academicUnitName\":\"Toán tin\",\"cohort\":\"K99\"}",
+                "{\"studentId\":\"SV2603041\",\"academicIssueYear\":2026,\"academicUnitName\":\"Toán tin\","
+                        + "\"cohort\":\"K99\",\"educationProgram\":\"Đại học chính quy\"}",
                 UserResponse.class);
         assertEquals("SV2603041", AcademicProfileHelper.resolveStudentId(realStudent));
         assertEquals("Toán tin", AcademicProfileHelper.resolveAcademicUnit(realStudent));
         assertEquals("2026", AcademicProfileHelper.resolveCohort(realStudent));
+        assertEquals("Đại học chính quy", AcademicProfileHelper.resolveEducationProgram(realStudent));
     }
 
     @Test
@@ -80,12 +74,14 @@ public class AcademicProfileHelperTest {
     public void profileUpdateOnlyCarriesEditableFields() {
         Gson gson = new Gson();
         UpdateProfileRequest request = gson.fromJson(
-                "{\"fullName\":\"An\",\"studentId\":\"SV2603000\",\"lecturerId\":\"GV2603000\"}",
+                "{\"fullName\":\"An\",\"studentId\":\"SV2603000\",\"lecturerId\":\"GV2603000\","
+                        + "\"educationProgram\":\"Đại học tài năng\"}",
                 UpdateProfileRequest.class);
         JsonObject payload = gson.toJsonTree(request).getAsJsonObject();
         assertEquals("An", payload.get("fullName").getAsString());
         assertFalse(payload.has("studentId"));
         assertFalse(payload.has("lecturerId"));
+        assertFalse(payload.has("educationProgram"));
     }
 
     @Test

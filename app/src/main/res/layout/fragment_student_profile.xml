@@ -518,29 +518,6 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Tap card prompt -->
-                <LinearLayout
-                    android:id="@+id/btnOpenCard"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:gravity="center"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="14dp"
-                        android:layout_height="14dp"
-                        android:src="@drawable/ic_chevron_right"
-                        app:tint="#9BA8AB" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="@string/profile_view_card"
-                        android:textColor="#9BA8AB"
-                        android:textSize="11sp" />
-                </LinearLayout>
             </LinearLayout>
 
             <!-- Settings Group Card -->

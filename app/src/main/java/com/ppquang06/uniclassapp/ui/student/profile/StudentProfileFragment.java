@@ -24,7 +24,6 @@ import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentStudentProfileBinding;
 import com.ppquang06.uniclassapp.ui.common.profile.AcademicCodeBadge;
 import com.ppquang06.uniclassapp.ui.common.profile.ChangePasswordBottomSheetDialogFragment;
-import com.ppquang06.uniclassapp.ui.common.profile.DigitalIdCardBottomSheetDialogFragment;
 import com.ppquang06.uniclassapp.ui.common.profile.EditProfileBottomSheetDialogFragment;
 import com.ppquang06.uniclassapp.ui.common.profile.ProfileViewModel;
 import com.ppquang06.uniclassapp.utils.AcademicProfileHelper;
@@ -216,8 +215,6 @@ public class StudentProfileFragment extends Fragment {
 
     private void setupActions() {
         binding.layoutAvatarContainer.setOnClickListener(v -> pickAvatarLauncher.launch("image/*"));
-        binding.btnOpenCard.setOnClickListener(v -> openDigitalIdCard());
-        binding.cardDigitalStudentId.setOnClickListener(v -> openDigitalIdCard());
         binding.rowEditProfile.setOnClickListener(v -> openEditProfile());
         binding.rowChangePassword.setOnClickListener(v -> openChangePassword());
         binding.rowLogout.setOnClickListener(v -> showLogoutDialog());
@@ -259,11 +256,6 @@ public class StudentProfileFragment extends Fragment {
         EditProfileBottomSheetDialogFragment sheet = EditProfileBottomSheetDialogFragment.newInstance();
         sheet.setOnProfileUpdatedListener(this::bindUserData);
         sheet.show(getChildFragmentManager(), "edit_profile");
-    }
-
-    private void openDigitalIdCard() {
-        DigitalIdCardBottomSheetDialogFragment sheet = DigitalIdCardBottomSheetDialogFragment.newInstance(false);
-        sheet.show(getChildFragmentManager(), "digital_id_card");
     }
 
     private void openChangePassword() {

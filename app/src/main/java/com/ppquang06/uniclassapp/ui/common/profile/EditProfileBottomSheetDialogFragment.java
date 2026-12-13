@@ -77,14 +77,12 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
         }
 
         binding.tilFaculty.setVisibility(isLecturer ? View.VISIBLE : View.GONE);
+        binding.layoutLecturerFields.setVisibility(isLecturer ? View.VISIBLE : View.GONE);
         if (isLecturer) {
             ArrayAdapter<String> facultyAdapter = new ArrayAdapter<>(requireContext(),
                     android.R.layout.simple_dropdown_item_1line, AcademicProfileHelper.FACULTY_OPTIONS);
             binding.actvFaculty.setAdapter(facultyAdapter);
             if (user != null) binding.actvFaculty.setText(user.getFaculty(), false);
-            binding.layoutStudentFields.setVisibility(View.GONE);
-            binding.layoutLecturerFields.setVisibility(View.VISIBLE);
-
             ArrayAdapter<String> degreeAdapter = new ArrayAdapter<>(
                     requireContext(),
                     android.R.layout.simple_dropdown_item_1line,
@@ -115,22 +113,6 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
                 }
                 if (!TextUtils.isEmpty(user.getPosition())) {
                     binding.actvPosition.setText(user.getPosition(), false);
-                }
-            }
-        } else {
-            binding.layoutStudentFields.setVisibility(View.VISIBLE);
-            binding.layoutLecturerFields.setVisibility(View.GONE);
-
-            ArrayAdapter<String> eduAdapter = new ArrayAdapter<>(
-                    requireContext(),
-                    android.R.layout.simple_dropdown_item_1line,
-                    AcademicProfileHelper.EDUCATION_PROGRAM_OPTIONS
-            );
-            binding.actvEducationProgram.setAdapter(eduAdapter);
-
-            if (user != null) {
-                if (!TextUtils.isEmpty(user.getEducationProgram())) {
-                    binding.actvEducationProgram.setText(user.getEducationProgram(), false);
                 }
             }
         }
@@ -210,10 +192,6 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
             request.setAcademicDegree(degree);
             request.setAcademicRank(rank);
             request.setPosition(position);
-        } else {
-            String eduProgram = binding.actvEducationProgram.getText() != null ? binding.actvEducationProgram.getText().toString().trim() : "";
-
-            request.setEducationProgram(eduProgram);
         }
 
         profileViewModel.updateProfile(request);
@@ -227,7 +205,6 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
         binding.etFullName.setEnabled(!loading);
         binding.etPhone.setEnabled(!loading);
         binding.actvFaculty.setEnabled(!loading);
-        binding.actvEducationProgram.setEnabled(!loading);
         binding.actvAcademicDegree.setEnabled(!loading);
         binding.actvAcademicRank.setEnabled(!loading);
         binding.actvPosition.setEnabled(!loading);

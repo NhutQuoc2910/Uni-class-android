@@ -16,9 +16,6 @@ public class UpdateProfileRequest {
     @SerializedName("faculty")
     private String faculty;
 
-    @SerializedName("educationProgram")
-    private String educationProgram;
-
     @SerializedName("academicDegree")
     private String academicDegree;
 
@@ -71,14 +68,6 @@ public class UpdateProfileRequest {
 
     public void setFaculty(String faculty) {
         this.faculty = faculty;
-    }
-
-    public String getEducationProgram() {
-        return educationProgram;
-    }
-
-    public void setEducationProgram(String educationProgram) {
-        this.educationProgram = educationProgram;
     }
 
     public String getAcademicDegree() {
