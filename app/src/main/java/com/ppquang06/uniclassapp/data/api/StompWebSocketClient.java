@@ -28,6 +28,10 @@ import okhttp3.WebSocketListener;
 public class StompWebSocketClient {
 
     private static final String TAG = "StompWebSocketClient";
+    private static final OkHttpClient DEFAULT_CLIENT = new OkHttpClient.Builder()
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .pingInterval(10, TimeUnit.SECONDS)
+            .build();
 
     public interface StompListener {
         void onConnected();
@@ -99,14 +103,10 @@ public class StompWebSocketClient {
 
     private WebSocket webSocket;
     private StompListener stompListener;
-    private String authToken;
     private boolean isConnected = false;
 
     public StompWebSocketClient() {
-        this(new OkHttpClient.Builder()
-                .readTimeout(0, TimeUnit.MILLISECONDS)
-                .pingInterval(10, TimeUnit.SECONDS)
-                .build());
+        this(DEFAULT_CLIENT);
     }
 
     public StompWebSocketClient(OkHttpClient okHttpClient) {
@@ -117,7 +117,6 @@ public class StompWebSocketClient {
         disconnect();
 
         this.stompListener = listener;
-        this.authToken = authToken;
         this.isConnected = false;
 
         Request request = new Request.Builder()
@@ -128,13 +127,18 @@ public class StompWebSocketClient {
             @Override
             public void onOpen(@NonNull WebSocket ws, @NonNull Response response) {
                 Log.d(TAG, "WebSocket connection opened, sending STOMP CONNECT frame");
-                String connectFrame = buildConnectFrame(StompWebSocketClient.this.authToken);
+                String connectFrame = buildConnectFrame(authToken);
                 ws.send(connectFrame);
             }
 
             @Override
             public void onMessage(@NonNull WebSocket ws, @NonNull String text) {
                 handleRawMessage(text);
+            }
+
+            @Override
+            public void onClosing(@NonNull WebSocket ws, int code, @NonNull String reason) {
+                ws.close(1000, null);
             }
 
             @Override
@@ -318,7 +322,8 @@ public class StompWebSocketClient {
     public static String buildConnectFrame(String authToken) {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("accept-version", "1.1,1.2");
-        headers.put("heart-beat", "10000,10000");
+        // OkHttp sends WebSocket pings. The client does not send STOMP heartbeats.
+        headers.put("heart-beat", "0,0");
         if (authToken != null && !authToken.trim().isEmpty()) {
             String token = authToken.trim();
             if (!token.startsWith("Bearer ")) {

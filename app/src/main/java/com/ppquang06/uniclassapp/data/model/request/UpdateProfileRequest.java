@@ -12,9 +12,6 @@ public class UpdateProfileRequest {
     @SerializedName("avatarUrl")
     private String avatarUrl;
 
-    @SerializedName("fcmToken")
-    private String fcmToken;
-
     @SerializedName("studentId")
     private String studentId;
 
@@ -46,11 +43,10 @@ public class UpdateProfileRequest {
         this.phone = phone;
     }
 
-    public UpdateProfileRequest(String fullName, String phone, String avatarUrl, String fcmToken) {
+    public UpdateProfileRequest(String fullName, String phone, String avatarUrl) {
         this.fullName = fullName;
         this.phone = phone;
         this.avatarUrl = avatarUrl;
-        this.fcmToken = fcmToken;
     }
 
     public String getFullName() {
@@ -75,14 +71,6 @@ public class UpdateProfileRequest {
 
     public void setAvatarUrl(String avatarUrl) {
         this.avatarUrl = avatarUrl;
-    }
-
-    public String getFcmToken() {
-        return fcmToken;
-    }
-
-    public void setFcmToken(String fcmToken) {
-        this.fcmToken = fcmToken;
     }
 
     public String getStudentId() {

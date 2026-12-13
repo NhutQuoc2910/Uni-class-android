@@ -21,8 +21,6 @@ import androidx.navigation.ui.NavigationUI;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.databinding.ActivityStudentMainBinding;
-import com.ppquang06.uniclassapp.service.UniClassFirebaseMessagingService;
-import com.ppquang06.uniclassapp.utils.FcmTokenHelper;
 import com.ppquang06.uniclassapp.utils.RealtimeNotificationPoller;
 import com.ppquang06.uniclassapp.utils.RoleRouter;
 import com.ppquang06.uniclassapp.utils.ThemeHelper;
@@ -33,12 +31,7 @@ public class StudentMainActivity extends AppCompatActivity {
     private RealtimeNotificationPoller notificationPoller;
 
     private final ActivityResultLauncher<String> notificationPermissionLauncher =
-            registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
-                FcmTokenHelper.syncFcmToken(this);
-                if (notificationPoller != null) {
-                    notificationPoller.start();
-                }
-            });
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {});
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,10 +54,8 @@ public class StudentMainActivity extends AppCompatActivity {
         });
 
         setupNavigation();
-        UniClassFirebaseMessagingService.ensureNotificationChannels(this);
-        notificationPoller = new RealtimeNotificationPoller(this);
-        requestNotificationPermissionAndSyncToken();
-        notificationPoller.start();
+        notificationPoller = new RealtimeNotificationPoller(this, true);
+        requestNotificationPermission();
     }
 
     @Override
@@ -76,31 +67,26 @@ public class StudentMainActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
+    protected void onStart() {
+        super.onStart();
         if (notificationPoller != null) {
             notificationPoller.start();
         }
     }
 
     @Override
-    protected void onDestroy() {
+    protected void onStop() {
         if (notificationPoller != null) {
             notificationPoller.stop();
         }
-        super.onDestroy();
+        super.onStop();
     }
 
-    private void requestNotificationPermissionAndSyncToken() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
-            } else {
-                FcmTokenHelper.syncFcmToken(this);
-            }
-        } else {
-            FcmTokenHelper.syncFcmToken(this);
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
         }
     }
 
