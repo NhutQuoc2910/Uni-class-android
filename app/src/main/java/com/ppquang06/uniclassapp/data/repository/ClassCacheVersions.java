@@ -41,6 +41,8 @@ final class ClassCacheVersions {
 
     private final Map<String, Long> classVersions = new ConcurrentHashMap<>();
     private volatile long membershipVersion;
+    private volatile long homeVersion;
+    private Set<String> activeRoster;
     private final SharedPreferences state;
     private final String exclusionsKey;
     private final String homeKey;
@@ -67,9 +69,14 @@ final class ClassCacheVersions {
         return classId == null ? membershipVersion : classVersions.getOrDefault(classId, 0L);
     }
 
+    long homeSnapshot() {
+        return homeVersion;
+    }
+
     synchronized void membershipChanged(String classId) {
         classVersions.put(classId, membershipVersion + 1);
         membershipVersion++;
+        homeVersion++;
     }
 
     boolean excludes(String classId) {
@@ -118,15 +125,22 @@ final class ClassCacheVersions {
         for (CourseClassItem course : courses) {
             if (course == null || course.getId() == null) continue;
             members.add(course.getId());
-            if (!"ARCHIVED".equalsIgnoreCase(course.getStatus()) && !excludes(course.getId())) active.add(course.getId());
+            if (!"ARCHIVED".equalsIgnoreCase(course.getStatus())) active.add(course.getId());
         }
+        if (!active.equals(activeRoster)) {
+            activeRoster = active;
+            homeVersion++;
+        }
+
         HomeSummaryResponse summary = homeSummary;
-        // Retain exclusions until an authoritative list omits the class and Room has reconciled.
-        // Keep the marker for a leave whose response was lost while the server still returns the class.
-        if (summary != null && !saveHomeSummary(filterHome(summary, active::contains, false))) return;
+        // A read while leave is in flight cannot retire its marker or permanently trim Home.
+        boolean homeReconciled = summary == null
+                || saveHomeSummary(filterHome(summary, id -> active.contains(id) || pendingLeaves.contains(id), false));
         Set<String> excluded = new HashSet<>(excludedClasses);
-        excluded.removeIf(id -> !members.contains(id) && !pendingLeaves.contains(id));
-        if (!excluded.equals(excludedClasses)) persistExclusions(excluded);
+        if (excluded.removeIf(id -> !pendingLeaves.contains(id) && (members.contains(id) || homeReconciled))) {
+            persistExclusions(excluded);
+            homeVersion++;
+        }
     }
 
     HomeSummaryResponse visibleHome(HomeSummaryResponse summary) {

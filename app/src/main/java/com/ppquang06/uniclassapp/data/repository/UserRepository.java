@@ -148,13 +148,13 @@ public class UserRepository extends BaseRepository {
     public void fetchHomeSummaryOfflineFirst(@NonNull MutableLiveData<UiState<HomeSummaryResponse>> liveData,
                                              @Nullable Set<Call<?>> activeCalls) {
         if (!currentSession.getAsBoolean()) return;
-        long version = cacheVersions.snapshot(null);
+        long version = cacheVersions.homeSnapshot();
         long request = newestHomeRequest.incrementAndGet();
         BooleanSupplier current = () -> currentSession.getAsBoolean() && request == newestHomeRequest.get()
-                && version == cacheVersions.snapshot(null);
+                && version == cacheVersions.homeSnapshot();
         Runnable retryInvalidated = () -> runOnMain(() -> {
             if (currentSession.getAsBoolean() && request == newestHomeRequest.get()
-                    && version != cacheVersions.snapshot(null)) {
+                    && version != cacheVersions.homeSnapshot()) {
                 fetchHomeSummaryOfflineFirst(liveData, activeCalls);
             }
         });
@@ -215,7 +215,8 @@ public class UserRepository extends BaseRepository {
                                 return;
                             }
                             HomeSummaryResponse visible = cacheVersions.visibleHome(data);
-                            cacheVersions.saveHomeSummary(visible);
+                            // Pending leave only affects what is shown until the server confirms the outcome.
+                            cacheVersions.saveHomeSummary(data);
                             try {
                                 boolean needsClassSync = hasMissingActiveCourses(visible);
                                 if (database != null) {

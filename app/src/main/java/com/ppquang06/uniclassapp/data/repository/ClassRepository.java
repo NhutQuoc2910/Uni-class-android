@@ -185,12 +185,19 @@ public class ClassRepository extends BaseRepository {
                 if (!currentSession.getAsBoolean()) return;
                 try {
                     if (response != null && succeeded(response)) {
+                        if (enrolling) {
+                            // Membership is confirmed by the server even if Room is unavailable.
+                            try {
+                                cacheVersions.allow(classId);
+                            } catch (IOException error) {
+                                Log.e("ClassRepository", "Lỗi khi khôi phục lớp học ngoại tuyến", error);
+                            }
+                        }
                         runCacheTransaction(() -> {
                             if (!currentSession.getAsBoolean()) return;
                             updateCache.accept(response.body().getData());
                             if (!currentSession.getAsBoolean()) throw new CancellationException();
                         });
-                        if (enrolling && currentSession.getAsBoolean()) cacheVersions.allow(classId);
                     } else if (!enrolling && response != null && response.code() >= 400
                             && response.code() < 500 && response.code() != 408
                             && response.code() != 403 && response.code() != 404 && !alreadyExcluded) {
@@ -687,7 +694,7 @@ public class ClassRepository extends BaseRepository {
         List<String> classIds = new ArrayList<>();
         for (CourseClassItem item : classes) {
             ClassEntity entity = ClassEntity.fromCourseClassItem(item);
-            if (entity != null && !cacheVersions.excludes(entity.getId())) {
+            if (entity != null) {
                 entities.add(entity);
                 classIds.add(entity.getId());
             }

@@ -801,8 +801,14 @@ public class RepositoryOfflineCachingTest {
         oldList.succeed(Collections.singletonList(removed));
         HomeSummaryResponse stale = new HomeSummaryResponse();
         stale.setCourses(Collections.singletonList(removed));
+        FakeCall<HomeSummaryResponse> homeRetryBeforeRoster = apiService.homeSummaryCall;
         oldHome.succeed(stale);
+        assertTrue(homeRetryBeforeRoster.isExecuted());
         apiService.classesCall.succeed(Collections.emptyList());
+
+        apiService.homeSummaryCall = new FakeCall<>();
+        homeRetryBeforeRoster.succeed(new HomeSummaryResponse());
+        assertTrue(apiService.homeSummaryCall.isExecuted());
         apiService.homeSummaryCall.succeed(new HomeSummaryResponse());
 
         assertTrue(list.getValue().isSuccess());
@@ -896,6 +902,126 @@ public class RepositoryOfflineCachingTest {
         repository.fetchClassDetailOfflineFirst("unknown", detail, null);
         apiService.classDetailCall.fail(new IOException("offline"));
         assertNull(detail.getValue().getData());
+    }
+
+    @Test
+    public void confirmedEnrollmentClearsLeaveExclusionEvenWhenRoomInsertFails() {
+        CourseClassItem course = new CourseClassItem("returning", "NT118", "Mobile App", "HK1", 5, 4);
+        InMemoryClassDao failingDao = new InMemoryClassDao() {
+            @Override public void insertClass(ClassEntity entity) {
+                throw new IllegalStateException("Room write failed");
+            }
+        };
+        failingDao.insertClasses(Collections.singletonList(ClassEntity.fromCourseClassItem(course)));
+        ClassRepository repository = new ClassRepository(apiService, failingDao, assignmentDao, directExecutor);
+        repository.leaveClass(course.getId()).enqueue(ignoreLeaveResponse());
+        apiService.leaveCall.fail(new IOException("leave response lost"));
+
+        AtomicBoolean delivered = new AtomicBoolean();
+        repository.enrollClass(course.getId()).enqueue(trackEnrollmentResponse(delivered));
+        apiService.enrollCall.succeed(course);
+        assertTrue(delivered.get());
+
+        MutableLiveData<UiState<List<CourseClassItem>>> list = new MutableLiveData<>();
+        apiService.classesCall = new FakeCall<>();
+        repository.fetchClassesOfflineFirst(list, null);
+        apiService.classesCall.fail(new IOException("offline"));
+        assertEquals(1, list.getValue().getData().size());
+        assertEquals(course.getId(), list.getValue().getData().get(0).getId());
+    }
+
+    @Test
+    public void freshRosterRestoresMembershipOnlyAfterUnknownLeaveSettles() {
+        CourseClassItem course = new CourseClassItem("staying", "NT118", "Mobile App", "HK1", 5, 4);
+        ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<List<CourseClassItem>>> list = new MutableLiveData<>();
+        addCachedClassWithAssignment(course.getId());
+        repository.leaveClass(course.getId()).enqueue(ignoreLeaveResponse());
+
+        repository.fetchClassesOfflineFirst(list, null);
+        apiService.classesCall.succeed(Collections.singletonList(course));
+        assertTrue(list.getValue().getData().isEmpty());
+
+        apiService.leaveCall.fail(new IOException("leave response lost"));
+        apiService.classesCall = new FakeCall<>();
+        repository.fetchClassesOfflineFirst(list, null);
+        apiService.classesCall.succeed(Collections.singletonList(course));
+        assertTrue(list.getValue().isSuccess());
+        assertEquals(1, list.getValue().getData().size());
+        assertEquals(course.getId(), list.getValue().getData().get(0).getId());
+        assertEquals(1, assignmentDao.getAssignmentsByClass(course.getId()).size());
+
+        apiService.classesCall = new FakeCall<>();
+        repository.fetchClassesOfflineFirst(list, null);
+        apiService.classesCall.fail(new IOException("offline"));
+        assertEquals(course.getId(), list.getValue().getData().get(0).getId());
+    }
+
+    @Test
+    public void olderHomeResponseCannotRestoreClassAfterRosterConfirmsLeave() {
+        CourseClassItem course = new CourseClassItem("removed", "NT118", "Mobile App", "HK1", 5, 4);
+        addCachedClassWithAssignment(course.getId());
+        ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        UserRepository home = new UserRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<HomeSummaryResponse>> homeState = new MutableLiveData<>();
+        repository.fetchClassesOfflineFirst(new MutableLiveData<>(), null);
+        apiService.classesCall.succeed(Collections.singletonList(course));
+
+        repository.leaveClass(course.getId()).enqueue(ignoreLeaveResponse());
+        apiService.leaveCall.fail(new IOException("leave response lost"));
+
+        FakeCall<HomeSummaryResponse> olderHome = apiService.homeSummaryCall;
+        home.fetchHomeSummaryOfflineFirst(homeState, null);
+        apiService.classesCall = new FakeCall<>();
+        repository.fetchClassesOfflineFirst(new MutableLiveData<>(), null);
+        apiService.classesCall.succeed(Collections.emptyList());
+        assertNull(classDao.getClassById(course.getId()));
+
+        apiService.homeSummaryCall = new FakeCall<>();
+        HomeSummaryResponse stale = new HomeSummaryResponse();
+        stale.setCourses(Collections.singletonList(course));
+        olderHome.succeed(stale);
+        assertNull(classDao.getClassById(course.getId()));
+        assertTrue(apiService.homeSummaryCall.isExecuted());
+
+        apiService.homeSummaryCall.fail(new IOException("offline"));
+        assertTrue(homeState.getValue().isError());
+        assertTrue(homeState.getValue().getData().getCourses().isEmpty());
+    }
+
+    @Test
+    public void rejectedLeaveRestoresCourseAndAssignmentFromOfflineHome() {
+        CourseClassItem course = new CourseClassItem("staying", "NT118", "Mobile App", "HK1", 5, 4);
+        AssignmentItem assignment = new AssignmentItem();
+        assignment.setId("due-soon");
+        assignment.setClassId(course.getId());
+        assignment.setClassName(course.getName());
+        HomeSummaryResponse serverSummary = new HomeSummaryResponse();
+        serverSummary.setCourses(Collections.singletonList(course));
+        serverSummary.setDueSoonAssignments(Collections.singletonList(assignment));
+
+        ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        UserRepository home = new UserRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<HomeSummaryResponse>> homeState = new MutableLiveData<>();
+        repository.leaveClass(course.getId()).enqueue(ignoreLeaveResponse());
+
+        home.fetchHomeSummaryOfflineFirst(homeState, null);
+        apiService.homeSummaryCall.succeed(serverSummary);
+        assertTrue(homeState.getValue().getData().getCourses().isEmpty());
+        assertTrue(homeState.getValue().getData().getDueSoonAssignments().isEmpty());
+        repository.fetchClassesOfflineFirst(new MutableLiveData<>(), null);
+        apiService.classesCall.succeed(Collections.singletonList(course));
+
+        apiService.leaveCall.respondHttpError(400, "{\"message\":\"Leave rejected\"}");
+        apiService.homeSummaryCall = new FakeCall<>();
+        home.fetchHomeSummaryOfflineFirst(homeState, null);
+        apiService.homeSummaryCall.fail(new IOException("offline"));
+
+        assertTrue(homeState.getValue().isError());
+        assertEquals(1, homeState.getValue().getData().getCourses().size());
+        assertEquals(course.getId(), homeState.getValue().getData().getCourses().get(0).getId());
+        assertEquals(1, homeState.getValue().getData().getDueSoonAssignments().size());
+        assertEquals(assignment.getId(), homeState.getValue().getData().getDueSoonAssignments().get(0).getId());
     }
 
     private Callback<ApiResponse<Void>> ignoreLeaveResponse() {
