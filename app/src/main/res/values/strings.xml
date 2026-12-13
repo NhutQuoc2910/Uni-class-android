@@ -186,7 +186,7 @@
     <string name="profile_code_value">%1$s: %2$s</string>
     <string name="profile_copy_code_description">Sao chép %1$s</string>
     <string name="profile_code_copied">Đã sao chép %1$s</string>
-    <string name="profile_student_edit_fields">Họ tên, số điện thoại, hệ đào tạo</string>
+    <string name="profile_student_edit_fields">Họ tên, số điện thoại</string>
     <string name="profile_lecturer_edit_fields">Họ tên, số điện thoại, đơn vị công tác, học vị, học hàm, chức vụ</string>
     <string name="profile_not_set">Chưa cập nhật</string>
 

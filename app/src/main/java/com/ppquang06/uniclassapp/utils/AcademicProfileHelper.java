@@ -20,14 +20,6 @@ public final class AcademicProfileHelper {
             "Hệ thống thông tin"
     };
 
-    public static final String[] EDUCATION_PROGRAM_OPTIONS = {
-            "Đại học Chính Quy",
-            "Đại học Chương trình tiên tiến",
-            "Đại học Chương trình tài năng",
-            "Cao học",
-            "Cao đẳng"
-    };
-
     public static final String[] ACADEMIC_DEGREE_OPTIONS = {
             "Cử nhân / Kỹ sư",
             "Thạc sĩ",
