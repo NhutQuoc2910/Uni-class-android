@@ -11,4 +11,10 @@
     <string name="lecturer_enrollment_capacity">%1$d / %2$d</string>
     <string name="lecturer_enrollment_open">Đang mở đăng ký</string>
     <string name="lecturer_enrollment_closed">Đã chốt danh sách</string>
+    <string name="lecturer_add_student">Thêm sinh viên</string>
+    <string name="lecturer_add_student_code">Mã số sinh viên</string>
+    <string name="lecturer_add_student_code_example">Ví dụ SV2606000</string>
+    <string name="lecturer_add_student_invalid_code">Nhập MSSV gồm SV và 7 chữ số.</string>
+    <string name="lecturer_add_student_duplicate">Sinh viên này đã có trong lớp.</string>
+    <string name="lecturer_add_student_success">Đã thêm sinh viên vào lớp.</string>
 </resources>

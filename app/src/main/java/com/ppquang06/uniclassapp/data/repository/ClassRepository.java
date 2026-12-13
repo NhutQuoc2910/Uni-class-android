@@ -15,6 +15,7 @@ import com.ppquang06.uniclassapp.data.local.dao.ClassDao;
 import com.ppquang06.uniclassapp.data.local.entity.AssignmentEntity;
 import com.ppquang06.uniclassapp.data.local.entity.ClassEntity;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
+import com.ppquang06.uniclassapp.data.model.request.AddClassStudentRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
@@ -226,6 +227,10 @@ public class ClassRepository extends BaseRepository {
 
     public Call<ApiResponse<List<ClassMemberItemResponse>>> getClassMembers(String classId) {
         return apiService.getClassMembers(classId);
+    }
+
+    public Call<ApiResponse<Void>> addClassStudent(String classId, AddClassStudentRequest request) {
+        return apiService.addClassStudent(classId, request);
     }
 
     public Call<ApiResponse<ClassDetailResponse.MaterialItem>> createMaterial(String classId,

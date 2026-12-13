@@ -121,10 +121,20 @@
         <TextView
             android:id="@+id/tvMemberCount"
             style="@style/TextAppearance.EduLens.Subtitle"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:textColor="@color/uc_text_primary"
             tools:text="45 sinh viên" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAddStudent"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/lecturer_add_student"
+            android:visibility="gone"
+            tools:visibility="visible" />
     </LinearLayout>
 
     <FrameLayout

@@ -1,6 +1,7 @@
 package com.ppquang06.uniclassapp.data.api;
 
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
+import com.ppquang06.uniclassapp.data.model.request.AddClassStudentRequest;
 import com.ppquang06.uniclassapp.data.model.request.AttendanceCheckInRequest;
 import com.ppquang06.uniclassapp.data.model.request.ChangePasswordRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateAssignmentRequest;
@@ -119,6 +120,9 @@ public interface UserClassApiService {
 
     @GET("classes/{classId}/members")
     Call<ApiResponse<List<ClassMemberItemResponse>>> getClassMembers(@Path("classId") String classId);
+
+    @POST("classes/{classId}/members")
+    Call<ApiResponse<Void>> addClassStudent(@Path("classId") String classId, @Body AddClassStudentRequest request);
 
     @POST("classes/{classId}/materials")
     Call<ApiResponse<ClassDetailResponse.MaterialItem>> createMaterial(@Path("classId") String classId, @Body CreateMaterialRequest request);

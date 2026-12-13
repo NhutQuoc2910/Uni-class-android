@@ -2,6 +2,7 @@ package com.ppquang06.uniclassapp;
 
 import com.google.gson.Gson;
 import com.ppquang06.uniclassapp.data.api.UserClassApiService;
+import com.ppquang06.uniclassapp.data.model.request.AddClassStudentRequest;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 
@@ -49,6 +50,20 @@ public class AcademicClassApiContractTest {
         assertEquals(0L, enroll.body().contentLength());
         assertEquals("DELETE", leave.method());
         assertEquals("/api/v1/classes/class-id/leave", leave.url().encodedPath());
+    }
+
+    @Test
+    public void lecturerAddsAStudentByCodeWithoutCapacityOverride() throws Exception {
+        UserClassApiService service = new Retrofit.Builder()
+                .baseUrl("http://localhost/api/v1/")
+                .addConverterFactory(GsonConverterFactory.create())
+                .build().create(UserClassApiService.class);
+        okhttp3.Request request = service.addClassStudent("class-id", new AddClassStudentRequest("SV2606000")).request();
+        okio.Buffer body = new okio.Buffer();
+        request.body().writeTo(body);
+        assertEquals("POST", request.method());
+        assertEquals("/api/v1/classes/class-id/members", request.url().encodedPath());
+        assertEquals("{\"studentCode\":\"SV2606000\"}", body.readUtf8());
     }
 
     @Test

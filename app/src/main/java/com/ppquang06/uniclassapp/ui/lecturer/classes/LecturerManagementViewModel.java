@@ -8,6 +8,8 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.ppquang06.uniclassapp.data.model.ApiResponse;
+import com.ppquang06.uniclassapp.data.model.request.AddClassStudentRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
@@ -30,15 +32,19 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
+import retrofit2.Call;
 
 /** Loads lecturer classes and handles teaching actions within a class. */
 public class LecturerManagementViewModel extends BaseViewModel {
 
     private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final Pattern STUDENT_CODE = Pattern.compile("SV[0-9]{7}");
 
     private final ClassRepository classRepository;
     private final MediatorLiveData<UiState<List<CourseClassItem>>> classesState = new MediatorLiveData<>();
@@ -49,6 +55,8 @@ public class LecturerManagementViewModel extends BaseViewModel {
 
     private final MutableLiveData<UiState<ClassDetailResponse>> classDetailState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<List<ClassMemberItemResponse>>> membersState = new MutableLiveData<>(UiState.idle());
+    private final MutableLiveData<UiState<Void>> addStudentState = new MutableLiveData<>(UiState.idle());
+    private Call<ApiResponse<List<ClassMemberItemResponse>>> membersCall;
     private final MutableLiveData<UiState<ClassDetailResponse.MaterialItem>> createMaterialState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<FileUploadResponse>> uploadFileState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<ClassStatisticsResponse>> statisticsState = new MutableLiveData<>(UiState.idle());
@@ -83,6 +91,10 @@ public class LecturerManagementViewModel extends BaseViewModel {
 
     public LiveData<UiState<List<ClassMemberItemResponse>>> getMembersState() {
         return membersState;
+    }
+
+    public LiveData<UiState<Void>> getAddStudentState() {
+        return addStudentState;
     }
 
     public LiveData<UiState<ClassDetailResponse.MaterialItem>> getCreateMaterialState() {
@@ -198,11 +210,37 @@ public class LecturerManagementViewModel extends BaseViewModel {
     }
 
     public void loadClassMembers(@NonNull String classId) {
+        if (membersCall != null && getActiveCallsMutable().remove(membersCall)) {
+            membersCall.cancel();
+        }
+        membersCall = classRepository.getClassMembers(classId);
         executeCall(
-                classRepository.getClassMembers(classId),
+                membersCall,
                 membersState,
                 "Không thể tải danh sách sinh viên"
         );
+    }
+
+    public boolean canAddStudent(@NonNull String classId) {
+        UiState<ClassDetailResponse> state = classDetailState.getValue();
+        ClassDetailResponse detail = state.getData();
+        return state.isSuccess() && detail != null && classId.equals(detail.getId())
+                && "ACTIVE".equals(detail.getStatus());
+    }
+
+    public boolean addStudent(@NonNull String classId, @NonNull String input) {
+        String studentCode = input.trim().toUpperCase(Locale.ROOT);
+        if (!canAddStudent(classId) || addStudentState.getValue().isLoading()
+                || !STUDENT_CODE.matcher(studentCode).matches()) {
+            return false;
+        }
+        executeMembershipChange(classRepository.addClassStudent(classId, new AddClassStudentRequest(studentCode)),
+                addStudentState);
+        return true;
+    }
+
+    void consumeAddStudentResult() {
+        addStudentState.setValue(UiState.idle());
     }
 
     public void createMaterial(@NonNull String classId, @NonNull CreateMaterialRequest request) {

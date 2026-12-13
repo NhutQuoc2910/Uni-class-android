@@ -10,15 +10,19 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.Gson;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
+import com.ppquang06.uniclassapp.databinding.DialogLecturerAddStudentBinding;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerMembersBinding;
+import com.ppquang06.uniclassapp.ui.common.UiState;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +32,8 @@ public class LecturerMembersFragment extends Fragment {
     private FragmentLecturerMembersBinding binding;
     private LecturerManagementViewModel viewModel;
     private ClassMemberAdapter adapter;
+    private AlertDialog addStudentDialog;
+    private DialogLecturerAddStudentBinding addStudentForm;
     private final List<ClassMemberItemResponse> allMembers = new ArrayList<>();
     private final List<ClassMemberItemResponse> displayedMembers = new ArrayList<>();
 
@@ -55,7 +61,9 @@ public class LecturerMembersFragment extends Fragment {
         setupRecyclerView();
         setupSearch();
         setupSwipeRefresh();
+        binding.btnAddStudent.setOnClickListener(ignored -> showAddStudentDialog());
         observeViewModel();
+        viewModel.loadClassDetail(classId);
         loadMembers();
     }
 
@@ -122,10 +130,15 @@ public class LecturerMembersFragment extends Fragment {
     }
 
     private void setupSwipeRefresh() {
-        binding.swipeRefresh.setOnRefreshListener(this::loadMembers);
+        binding.swipeRefresh.setOnRefreshListener(() -> {
+            viewModel.loadClassDetail(classId);
+            loadMembers();
+        });
     }
 
     private void observeViewModel() {
+        viewModel.getClassDetailState().observe(getViewLifecycleOwner(), ignored -> renderAddStudentAction());
+        viewModel.getAddStudentState().observe(getViewLifecycleOwner(), this::renderAddStudentResult);
         viewModel.getMembersState().observe(getViewLifecycleOwner(), state -> {
             if (state == null || binding == null) return;
             switch (state.getStatus()) {
@@ -152,6 +165,72 @@ public class LecturerMembersFragment extends Fragment {
         });
     }
 
+    private void showAddStudentDialog() {
+        if (addStudentDialog != null || !viewModel.canAddStudent(classId)
+                || viewModel.getAddStudentState().getValue().isLoading()) return;
+        DialogLecturerAddStudentBinding form = DialogLecturerAddStudentBinding.inflate(getLayoutInflater());
+        addStudentForm = form;
+        AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.lecturer_add_student)
+                .setView(form.getRoot())
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.lecturer_add_student, null)
+                .create();
+        addStudentDialog = dialog;
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnDismissListener(ignored -> {
+            addStudentDialog = null;
+            addStudentForm = null;
+        });
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+                form.studentCodeField.setError(null);
+                Editable input = form.studentCode.getText();
+                if (!viewModel.addStudent(classId, input == null ? "" : input.toString())) {
+                    form.studentCodeField.setError(getString(R.string.lecturer_add_student_invalid_code));
+                }
+            });
+            form.studentCode.requestFocus();
+            renderAddStudentAction();
+        });
+        dialog.show();
+    }
+
+    private void renderAddStudentAction() {
+        boolean allowed = viewModel.canAddStudent(classId);
+        boolean loading = viewModel.getAddStudentState().getValue().isLoading();
+        binding.btnAddStudent.setVisibility(allowed ? View.VISIBLE : View.GONE);
+        binding.btnAddStudent.setEnabled(!loading);
+        if (addStudentDialog != null && addStudentDialog.isShowing()) {
+            addStudentDialog.setCancelable(!loading);
+            addStudentDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(!loading);
+            addStudentDialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(allowed && !loading);
+            addStudentForm.studentCode.setEnabled(!loading);
+        }
+    }
+
+    private void renderAddStudentResult(UiState<Void> state) {
+        renderAddStudentAction();
+        if (state.isSuccess()) {
+            if (addStudentDialog != null) addStudentDialog.dismiss();
+            Toast.makeText(requireContext(), R.string.lecturer_add_student_success, Toast.LENGTH_SHORT).show();
+            viewModel.consumeAddStudentResult();
+            binding.etSearchMember.setText("");
+            loadMembers();
+        } else if (state.isError()) {
+            int code = state.getErrorCode();
+            String message = code == 40008 ? getString(R.string.lecturer_add_student_duplicate) : state.getMessage();
+            if (addStudentForm != null) {
+                addStudentForm.studentCodeField.setError(message);
+            } else {
+                Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+            }
+            viewModel.consumeAddStudentResult();
+            if (code == 40015 || code == 40300 || code == 40402) viewModel.loadClassDetail(classId);
+            if (code == 40008 || code == 40904 || state.getError() != null) loadMembers();
+        }
+    }
+
     private void loadMembers() {
         if (getContext() == null || binding == null) return;
         viewModel.loadClassMembers(classId);
@@ -162,7 +241,7 @@ public class LecturerMembersFragment extends Fragment {
         if (list != null) {
             allMembers.addAll(list);
         }
-        updateEnrolledBadge(enrolledCount > 0 ? enrolledCount : allMembers.size());
+        updateEnrolledBadge(allMembers.size());
         filterMembers(binding != null && binding.etSearchMember != null ? binding.etSearchMember.getText().toString().trim() : "");
     }
 
@@ -215,6 +294,7 @@ public class LecturerMembersFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        if (addStudentDialog != null) addStudentDialog.dismiss();
         super.onDestroyView();
         binding = null;
     }

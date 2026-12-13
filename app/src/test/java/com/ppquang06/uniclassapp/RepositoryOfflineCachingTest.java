@@ -302,6 +302,10 @@ public class RepositoryOfflineCachingTest {
         public Call<ApiResponse<List<ClassMemberItemResponse>>> getClassMembers(String classId) { return null; }
 
         @Override
+        public Call<ApiResponse<Void>> addClassStudent(String classId,
+                com.ppquang06.uniclassapp.data.model.request.AddClassStudentRequest request) { return null; }
+
+        @Override
         public Call<ApiResponse<ClassDetailResponse.MaterialItem>> createMaterial(String classId, CreateMaterialRequest request) { return null; }
 
         @Override
