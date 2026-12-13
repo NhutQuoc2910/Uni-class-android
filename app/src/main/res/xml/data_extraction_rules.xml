@@ -2,8 +2,12 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="uniclass_session.xml" />
+        <exclude domain="database" path="uniclass_offline.db" />
+        <exclude domain="database" path="uniclass_offline.db-shm" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="uniclass_session.xml" />
+        <exclude domain="database" path="uniclass_offline.db" />
+        <exclude domain="database" path="uniclass_offline.db-shm" />
     </device-transfer>
 </data-extraction-rules>
