@@ -18,6 +18,7 @@ import androidx.navigation.Navigation;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.tabs.TabLayoutMediator;
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentStudentClassDetailBinding;
 import com.ppquang06.uniclassapp.ui.common.UiState;
@@ -48,6 +49,10 @@ public class StudentClassDetailFragment extends Fragment {
         setupTopAppBar();
         setupHeaderInitial();
         setupViewPager();
+        if (savedInstanceState == null && getArguments() != null
+                && NotificationNavigation.MATERIAL.equals(getArguments().getString(NotificationNavigation.TARGET_TYPE))) {
+            binding.viewPager.setCurrentItem(ClassDetailPagerAdapter.TAB_MATERIALS, false);
+        }
         setupViewModel();
     }
 

@@ -209,6 +209,7 @@ public class NotificationFilterHelper {
             notif.setBody("Hạn nộp: " + dueDate + (item.isSubmitted() ? " · Đã nộp" : " · Chưa nộp"));
             notif.setCreatedAt(dueDate);
             notif.setCategory("ASSIGNMENT");
+            notif.setTarget(new NotificationItemResponse.Target("ASSIGNMENT", item.getClassId(), item.getId()));
             notif.setUnread(!item.isSubmitted());
             result.add(notif);
         }

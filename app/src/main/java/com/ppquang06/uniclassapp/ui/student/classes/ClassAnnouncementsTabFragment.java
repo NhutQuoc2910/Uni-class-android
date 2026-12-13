@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
@@ -27,6 +28,7 @@ public class ClassAnnouncementsTabFragment extends Fragment {
     private FragmentClassTabListBinding binding;
     private NotificationAdapter adapter;
     private ClassDetailViewModel viewModel;
+    private boolean handledNotificationItem;
 
     @Nullable
     @Override
@@ -73,6 +75,19 @@ public class ClassAnnouncementsTabFragment extends Fragment {
                 List<ClassDetailResponse.AnnouncementItem> source = detail.getAnnouncements();
                 List<NotificationItemResponse> items = NotificationAdapter.fromAnnouncements(source, detail.getCode());
                 adapter.submitList(items);
+                Bundle args = requireParentFragment().getArguments();
+                if (!handledNotificationItem && args != null
+                        && NotificationNavigation.ANNOUNCEMENT.equals(args.getString(NotificationNavigation.TARGET_TYPE))) {
+                    String itemId = args.getString(NotificationNavigation.ITEM_ID);
+                    if (NotificationNavigation.revealItem(binding.rvTabItems, items, itemId,
+                            item -> NotificationNavigation.announcementId(item.getId()))) {
+                        handledNotificationItem = true;
+                    } else if (viewModel.getClassDetailState().getValue() != null
+                            && viewModel.getClassDetailState().getValue().isSuccess()) {
+                        handledNotificationItem = true;
+                        NotificationNavigation.showUnavailable(this);
+                    }
+                }
                 binding.tvEmptyMessage.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
             } else {
                 adapter.submitList(Collections.emptyList());

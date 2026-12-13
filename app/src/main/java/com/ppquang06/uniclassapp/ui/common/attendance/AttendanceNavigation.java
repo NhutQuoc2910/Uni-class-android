@@ -1,6 +1,5 @@
 package com.ppquang06.uniclassapp.ui.common.attendance;
 
-import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.fragment.app.Fragment;
@@ -11,14 +10,11 @@ import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.TodayScheduleItem;
 
-import java.util.UUID;
-
 public final class AttendanceNavigation {
     public static final String CLASS_ID = "classId";
     public static final String SESSION_ID = "sessionId";
     public static final String OCCURRENCE_KEY = "occurrenceKey";
     public static final String SHOW_BACK = "showBack";
-    private static final String ATTENDANCE_NOTIFICATION = "attendanceNotification";
     public static final String ACCURACY = "accuracy";
 
     private AttendanceNavigation() {}
@@ -40,34 +36,6 @@ public final class AttendanceNavigation {
         String sessionId = id.substring(4);
         openNotificationSession(NavHostFragment.findNavController(fragment), lecturer, sessionId);
         return true;
-    }
-
-    public static void copyNotificationTarget(Intent source, Intent target) {
-        if (source == null) return;
-        String id = source.getStringExtra(ATTENDANCE_NOTIFICATION);
-        String notificationId = source.getStringExtra("notificationId");
-        if (id == null && notificationId != null && notificationId.startsWith("att-")) {
-            id = notificationId.substring(4);
-        }
-        if (id == null) id = source.getStringExtra(SESSION_ID);
-        if (id == null) return;
-        try {
-            target.putExtra(ATTENDANCE_NOTIFICATION, UUID.fromString(id).toString());
-        } catch (IllegalArgumentException ignored) {
-            // Ignore invalid extras from notification intents.
-        }
-    }
-
-    public static void openNotificationIntent(NavController nav, Intent intent) {
-        if (intent == null) return;
-        Intent target = new Intent();
-        copyNotificationTarget(intent, target);
-        String id = target.getStringExtra(ATTENDANCE_NOTIFICATION);
-        if (id == null) return;
-        intent.removeExtra(ATTENDANCE_NOTIFICATION);
-        intent.removeExtra("notificationId");
-        intent.removeExtra(SESSION_ID);
-        openNotificationSession(nav, false, id);
     }
 
     private static void openNotificationSession(NavController nav, boolean lecturer, String sessionId) {

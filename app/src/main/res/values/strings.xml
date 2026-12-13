@@ -693,4 +693,5 @@
     <string name="notification_channel_attendance_description">Thông báo về các phiên điểm danh đang diễn ra</string>
     <string name="notification_channel_classes">Lớp học và thông báo</string>
     <string name="notification_channel_classes_description">Thông báo về bài tập, thông báo lớp học và tài liệu</string>
+    <string name="notification_target_unavailable">Không thể mở nội dung thông báo này</string>
 </resources>

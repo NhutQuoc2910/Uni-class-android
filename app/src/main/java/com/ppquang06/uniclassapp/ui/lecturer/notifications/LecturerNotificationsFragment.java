@@ -13,7 +13,8 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
-import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
+import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
+import com.ppquang06.uniclassapp.ui.common.notifications.SystemNotificationNavigation;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerNotificationsBinding;
@@ -52,6 +53,7 @@ public class LecturerNotificationsFragment extends Fragment {
         setupRecyclerView();
         setupListeners();
         observeViewModel();
+        SystemNotificationNavigation.observeRequests(this, true, homeViewModel, this::openNotification);
         loadNotifications();
     }
 
@@ -82,14 +84,7 @@ public class LecturerNotificationsFragment extends Fragment {
     }
 
     private void setupRecyclerView() {
-        notificationAdapter = new NotificationAdapter(item -> {
-            if (item == null) return;
-            if (item.isUnread()) {
-                item.setUnread(false);
-                applyCurrentFilter();
-            }
-            AttendanceNavigation.openNotification(this, true, item);
-        });
+        notificationAdapter = new NotificationAdapter(this::openNotification);
         notificationAdapter.setOnToggleReadClickListener(item -> {
             if (item != null) {
                 item.setUnread(!item.isUnread());
@@ -98,6 +93,15 @@ public class LecturerNotificationsFragment extends Fragment {
         });
         binding.rvNotifications.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvNotifications.setAdapter(notificationAdapter);
+    }
+
+    private void openNotification(NotificationItemResponse item) {
+        if (item == null) return;
+        if (item.isUnread()) {
+            item.setUnread(false);
+            applyCurrentFilter();
+        }
+        NotificationNavigation.open(this, true, item);
     }
 
     private void setupListeners() {

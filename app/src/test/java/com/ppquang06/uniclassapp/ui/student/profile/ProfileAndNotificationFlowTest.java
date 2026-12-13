@@ -27,6 +27,18 @@ import java.util.List;
 
 public class ProfileAndNotificationFlowTest {
 
+    @Test
+    public void notificationResponsePreservesStructuredTarget() {
+        Gson gson = new Gson();
+        NotificationItemResponse response = gson.fromJson(
+                "{\"id\":\"evt-id\",\"target\":{\"type\":\"ASSIGNMENT\","
+                        + "\"classId\":\"00000000-0000-0000-0000-000000000001\","
+                        + "\"itemId\":\"00000000-0000-0000-0000-000000000002\"}}",
+                NotificationItemResponse.class);
+
+        assertTrue(gson.toJsonTree(response).getAsJsonObject().has("target"));
+    }
+
     private List<NotificationItemResponse> sampleList;
 
     @Before

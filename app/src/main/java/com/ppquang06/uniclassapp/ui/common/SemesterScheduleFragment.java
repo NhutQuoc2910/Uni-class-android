@@ -32,6 +32,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 import com.ppquang06.uniclassapp.data.model.response.ClassScheduleItem;
 import com.ppquang06.uniclassapp.data.model.response.ScheduleExceptionItem;
 import com.ppquang06.uniclassapp.data.model.response.SemesterScheduleResponse;
@@ -60,6 +61,7 @@ public class SemesterScheduleFragment extends Fragment {
     private ScheduleExceptionAdapter scheduleExceptionAdapter;
 
     private boolean isWeeklyMode = true;
+    private boolean handledNotificationException;
     private LocalDate currentWeekMonday = WeeklyTimetableCalculator.getMondayOfWeek(LocalDate.now());
     private List<ClassScheduleItem> currentRegularSchedules = new ArrayList<>();
     private List<ScheduleExceptionItem> currentExceptions = new ArrayList<>();
@@ -96,9 +98,8 @@ public class SemesterScheduleFragment extends Fragment {
         setupFilterChips();
         setupSwipeRefresh();
         renderWeeklyGrid();
-        observeViewModel();
-
         homeViewModel.loadSemesterSchedule();
+        observeViewModel();
     }
 
     @Override
@@ -561,6 +562,7 @@ public class SemesterScheduleFragment extends Fragment {
                     binding.pbLoading.setVisibility(View.GONE);
                     binding.swipeRefresh.setRefreshing(false);
                     applyScheduleData(state.getData());
+                    revealNotificationException();
                     break;
                 case ERROR:
                     binding.pbLoading.setVisibility(View.GONE);
@@ -599,6 +601,21 @@ public class SemesterScheduleFragment extends Fragment {
         updateRegularEmptyState();
         updateExceptionsEmptyState();
         renderWeeklyGrid();
+    }
+
+    private void revealNotificationException() {
+        Bundle args = getArguments();
+        if (handledNotificationException || args == null) return;
+        String exceptionId = args.getString(NotificationNavigation.SCHEDULE_EXCEPTION_ID);
+        if (exceptionId == null) return;
+        handledNotificationException = true;
+
+        isWeeklyMode = false;
+        updateModeToggleUi();
+        if (!NotificationNavigation.revealItem(binding.rvScheduleExceptions, currentExceptions,
+                exceptionId, ScheduleExceptionItem::getId)) {
+            NotificationNavigation.showUnavailable(this);
+        }
     }
 
     private void updateRegularEmptyState() {
