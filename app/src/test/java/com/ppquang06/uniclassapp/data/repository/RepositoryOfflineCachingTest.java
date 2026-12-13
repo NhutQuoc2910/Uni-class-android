@@ -61,6 +61,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -234,6 +235,9 @@ public class RepositoryOfflineCachingTest {
     private static class StubUserClassApiService implements UserClassApiService {
         FakeCall<CourseClassItem> enrollCall = new FakeCall<>();
         FakeCall<Void> leaveCall = new FakeCall<>();
+        FakeCall<String> cancelLeaveCall;
+        String leaveRequestId;
+        String cancelledLeaveRequestId;
         FakeCall<List<CourseClassItem>> classesCall = new FakeCall<>();
         FakeCall<ClassDetailResponse> classDetailCall = new FakeCall<>();
         FakeCall<HomeSummaryResponse> homeSummaryCall = new FakeCall<>();
@@ -272,7 +276,16 @@ public class RepositoryOfflineCachingTest {
         public Call<ApiResponse<CourseClassItem>> enrollClass(String classId) { return enrollCall; }
 
         @Override
-        public Call<ApiResponse<Void>> leaveClass(String classId) { return leaveCall; }
+        public Call<ApiResponse<Void>> leaveClass(String classId, String requestId) {
+            leaveRequestId = requestId;
+            return leaveCall;
+        }
+
+        @Override
+        public Call<ApiResponse<String>> cancelLeaveRequest(String requestId) {
+            cancelledLeaveRequestId = requestId;
+            return cancelLeaveCall;
+        }
 
         @Override
         public Call<ApiResponse<ClassDetailResponse>> getClassDetail(String classId) { return classDetailCall; }
@@ -919,6 +932,18 @@ public class RepositoryOfflineCachingTest {
 
         AtomicBoolean delivered = new AtomicBoolean();
         repository.enrollClass(course.getId()).enqueue(trackEnrollmentResponse(delivered));
+        assertTrue(delivered.get());
+        assertFalse(apiService.enrollCall.isExecuted());
+
+        apiService.cancelLeaveCall = new FakeCall<>();
+        repository.fetchClassesOfflineFirst(new MutableLiveData<>(), null);
+        apiService.classesCall.succeed(Collections.singletonList(course));
+        apiService.classesCall = new FakeCall<>();
+        apiService.cancelLeaveCall.succeed("APPLIED");
+        apiService.classesCall.fail(new IOException("could not confirm roster"));
+
+        delivered.set(false);
+        repository.enrollClass(course.getId()).enqueue(trackEnrollmentResponse(delivered));
         apiService.enrollCall.succeed(course);
         assertTrue(delivered.get());
 
@@ -931,7 +956,7 @@ public class RepositoryOfflineCachingTest {
     }
 
     @Test
-    public void freshRosterRestoresMembershipOnlyAfterUnknownLeaveSettles() {
+    public void rosterPresenceCannotRestoreMembershipAfterUnknownLeave() {
         CourseClassItem course = new CourseClassItem("staying", "NT118", "Mobile App", "HK1", 5, 4);
         ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
         MutableLiveData<UiState<List<CourseClassItem>>> list = new MutableLiveData<>();
@@ -947,14 +972,128 @@ public class RepositoryOfflineCachingTest {
         repository.fetchClassesOfflineFirst(list, null);
         apiService.classesCall.succeed(Collections.singletonList(course));
         assertTrue(list.getValue().isSuccess());
-        assertEquals(1, list.getValue().getData().size());
-        assertEquals(course.getId(), list.getValue().getData().get(0).getId());
+        assertTrue(list.getValue().getData().isEmpty());
         assertEquals(1, assignmentDao.getAssignmentsByClass(course.getId()).size());
 
         apiService.classesCall = new FakeCall<>();
         repository.fetchClassesOfflineFirst(list, null);
         apiService.classesCall.fail(new IOException("offline"));
+        assertTrue(list.getValue().getData().isEmpty());
+    }
+
+    @Test
+    public void settledKeyConflictStillRequiresAnAuthoritativeOutcome() {
+        CourseClassItem course = new CourseClassItem("staying", "NT118", "Mobile App", "HK1", 5, 4);
+        addCachedClassWithAssignment(course.getId());
+        ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        repository.leaveClass(course.getId()).enqueue(ignoreLeaveResponse());
+        apiService.leaveCall.respondHttpError(409, "{\"code\":40908}");
+
+        MutableLiveData<UiState<List<CourseClassItem>>> list = new MutableLiveData<>();
+        repository.fetchClassesOfflineFirst(list, null);
+        apiService.classesCall.succeed(Collections.singletonList(course));
+
+        assertEquals(apiService.leaveRequestId, apiService.cancelledLeaveRequestId);
+        assertTrue(list.getValue().isSuccess());
+        assertTrue(list.getValue().getData().isEmpty());
+    }
+
+    @Test
+    public void cancelledLeaveRestoresMembershipFromARequestStartedAfterCancellation() {
+        assertRosterRestoresMembershipAfterSettlement("CANCELLED");
+    }
+
+    @Test
+    public void appliedLeaveAllowsLaterMembershipConfirmedByFreshRoster() {
+        assertRosterRestoresMembershipAfterSettlement("APPLIED");
+    }
+
+    private void assertRosterRestoresMembershipAfterSettlement(String outcome) {
+        CourseClassItem course = new CourseClassItem("staying", "NT118", "Mobile App", "HK1", 5, 4);
+        addCachedClassWithAssignment(course.getId());
+        ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<List<CourseClassItem>>> list = new MutableLiveData<>();
+        repository.leaveClass(course.getId()).enqueue(ignoreLeaveResponse());
+        String requestId = apiService.leaveRequestId;
+        assertEquals(requestId, UUID.fromString(requestId).toString());
+        apiService.leaveCall.fail(new IOException("leave response lost"));
+
+        apiService.cancelLeaveCall = new FakeCall<>();
+        repository.fetchClassesOfflineFirst(list, null);
+        apiService.classesCall.succeed(Collections.singletonList(course));
+        assertEquals(requestId, apiService.cancelledLeaveRequestId);
+        assertTrue(apiService.cancelLeaveCall.isExecuted());
+        assertTrue(list.getValue().getData().isEmpty());
+
+        apiService.classesCall = new FakeCall<>();
+        apiService.cancelLeaveCall.succeed(outcome);
+        assertTrue(apiService.classesCall.isExecuted());
+        assertTrue(list.getValue().getData() == null || list.getValue().getData().isEmpty());
+        apiService.classesCall.succeed(Collections.singletonList(course));
+        assertTrue(list.getValue().isSuccess());
         assertEquals(course.getId(), list.getValue().getData().get(0).getId());
+        assertEquals(1, assignmentDao.getAssignmentsByClass(course.getId()).size());
+    }
+
+    @Test
+    public void expiredCancellationCannotAuthorizeRecovery() {
+        CourseClassItem course = new CourseClassItem("staying", "NT118", "Mobile App", "HK1", 5, 4);
+        addCachedClassWithAssignment(course.getId());
+        AtomicBoolean currentSession = new AtomicBoolean(true);
+        ClassRepository expired = new ClassRepository(apiService, classDao, assignmentDao,
+                directExecutor, null, currentSession::get);
+        expired.leaveClass(course.getId()).enqueue(ignoreLeaveResponse());
+        apiService.leaveCall.fail(new IOException("leave response lost"));
+        apiService.cancelLeaveCall = new FakeCall<>();
+        expired.fetchClassesOfflineFirst(new MutableLiveData<>(), null);
+        apiService.classesCall.succeed(Collections.singletonList(course));
+        assertTrue(apiService.cancelLeaveCall.isExecuted());
+
+        currentSession.set(false);
+        apiService.classesCall = new FakeCall<>();
+        apiService.cancelLeaveCall.succeed("CANCELLED");
+        assertFalse(apiService.classesCall.isExecuted());
+        apiService.cancelLeaveCall = null;
+        ClassRepository fresh = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<List<CourseClassItem>>> list = new MutableLiveData<>();
+        fresh.fetchClassesOfflineFirst(list, null);
+        apiService.classesCall.succeed(Collections.singletonList(course));
+        assertTrue(list.getValue().isSuccess());
+        assertTrue(list.getValue().getData().isEmpty());
+    }
+
+    @Test
+    public void olderDetailAndRosterCannotUndoAuthoritativeLeaveCleanup() {
+        CourseClassItem course = new CourseClassItem("removed", "NT118", "Mobile App", "HK1", 5, 4);
+        addCachedClassWithAssignment(course.getId());
+        ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        ClassRepository olderRepository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        repository.leaveClass(course.getId()).enqueue(ignoreLeaveResponse());
+        apiService.leaveCall.succeed(null);
+        MutableLiveData<UiState<ClassDetailResponse>> detail = new MutableLiveData<>();
+        MutableLiveData<UiState<List<CourseClassItem>>> list = new MutableLiveData<>();
+        FakeCall<ClassDetailResponse> olderDetail = apiService.classDetailCall;
+        FakeCall<List<CourseClassItem>> olderList = apiService.classesCall;
+        olderRepository.fetchClassDetailOfflineFirst(course.getId(), detail, null);
+        olderRepository.fetchClassesOfflineFirst(list, null);
+        apiService.classesCall = new FakeCall<>();
+        repository.fetchClassesOfflineFirst(new MutableLiveData<>(), null);
+        apiService.classesCall.succeed(Collections.emptyList());
+        assertFalse(ClassCacheVersions.forStore(classDao).excludes(course.getId()));
+
+        ClassDetailResponse staleDetail = new ClassDetailResponse();
+        staleDetail.setId(course.getId());
+        apiService.classesCall = new FakeCall<>();
+        olderDetail.succeed(staleDetail);
+        olderList.succeed(Collections.singletonList(course));
+
+        assertNull(classDao.getClassById(course.getId()));
+        assertTrue(assignmentDao.getAssignmentsByClass(course.getId()).isEmpty());
+        assertFalse(detail.getValue().isSuccess());
+        assertTrue(apiService.classesCall.isExecuted());
+        apiService.classesCall.succeed(Collections.emptyList());
+        assertTrue(list.getValue().isSuccess());
+        assertTrue(list.getValue().getData().isEmpty());
     }
 
     @Test

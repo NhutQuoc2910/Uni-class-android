@@ -218,7 +218,7 @@ public class UserRepository extends BaseRepository {
                             // Pending leave only affects what is shown until the server confirms the outcome.
                             cacheVersions.saveHomeSummary(data);
                             try {
-                                boolean needsClassSync = hasMissingActiveCourses(visible);
+                                boolean needsClassSync = cacheVersions.hasUnresolvedLeaves() || hasMissingActiveCourses(visible);
                                 if (database != null) {
                                     database.runInTransaction(() -> cacheHomeSummary(visible));
                                 } else {

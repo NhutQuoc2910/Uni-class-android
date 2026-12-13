@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import com.google.gson.reflect.TypeToken;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
@@ -14,6 +15,7 @@ import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -45,18 +47,31 @@ final class ClassCacheVersions {
     private Set<String> activeRoster;
     private final SharedPreferences state;
     private final String exclusionsKey;
+    private final String requestsKey;
     private final String homeKey;
     private volatile Set<String> excludedClasses;
     private final Set<String> pendingLeaves = new HashSet<>();
+    private Map<String, String> leaveRequests = new HashMap<>();
+    private final Set<String> resolvingLeaves = new HashSet<>();
+    private final Set<String> settledLeaves = new HashSet<>();
+    private final Set<String> observedAbsent = new HashSet<>();
     private volatile HomeSummaryResponse homeSummary;
 
     private ClassCacheVersions(@Nullable SharedPreferences state, @Nullable String accountKey) {
         this.state = state;
         exclusionsKey = "left-" + accountKey;
+        requestsKey = "leave-requests-" + accountKey;
         homeKey = "home-" + accountKey;
         excludedClasses = state == null ? Collections.emptySet()
                 : new HashSet<>(state.getStringSet(exclusionsKey, Collections.emptySet()));
         if (state != null) {
+            try {
+                Map<String, String> requests = GSON.fromJson(state.getString(requestsKey, null),
+                        new TypeToken<Map<String, String>>() {}.getType());
+                if (requests != null) leaveRequests.putAll(requests);
+            } catch (JsonParseException invalidCache) {
+                // Recover the remaining exclusions as legacy markers.
+            }
             try {
                 homeSummary = GSON.fromJson(state.getString(homeKey, null), HomeSummaryResponse.class);
             } catch (JsonParseException invalidCache) {
@@ -87,35 +102,71 @@ final class ClassCacheVersions {
         return !excludedClasses.isEmpty();
     }
 
-    synchronized void beginLeave(String classId) throws IOException {
-        if (pendingLeaves.contains(classId)) throw new IOException("Đang xử lý yêu cầu rời lớp");
-        exclude(classId);
+    synchronized void beginLeave(String classId, String requestId) throws IOException {
+        if (excludes(classId)) throw new IOException("Vui lòng làm mới danh sách để kiểm tra yêu cầu rời lớp");
+        Set<String> excluded = new HashSet<>(excludedClasses);
+        excluded.add(classId);
+        Map<String, String> requests = new HashMap<>(leaveRequests);
+        requests.put(classId, requestId);
+        updateLeaves(excluded, requests, Collections.singleton(classId));
         pendingLeaves.add(classId);
-        membershipChanged(classId);
     }
 
     synchronized void endLeave(String classId) {
         pendingLeaves.remove(classId);
     }
 
-    private void exclude(String classId) throws IOException {
-        Set<String> excluded = new HashSet<>(excludedClasses);
-        if (excluded.add(classId)) {
-            persistExclusions(excluded);
-        }
+    synchronized boolean hasUnresolvedLeave(String classId) {
+        return leaveRequests.containsKey(classId) && !settledLeaves.contains(classId);
+    }
+
+    synchronized boolean hasUnresolvedLeaves() {
+        return leaveRequests.keySet().stream().anyMatch(this::hasUnresolvedLeave);
+    }
+
+    synchronized Map<String, String> startLeaveRecovery() {
+        Map<String, String> recoverable = new HashMap<>();
+        leaveRequests.forEach((classId, requestId) -> {
+            if (!pendingLeaves.contains(classId) && hasUnresolvedLeave(classId) && resolvingLeaves.add(requestId)) {
+                recoverable.put(classId, requestId);
+            }
+        });
+        return recoverable;
+    }
+
+    synchronized boolean finishLeaveRecovery(String classId, String requestId, @Nullable String outcome) {
+        resolvingLeaves.remove(requestId);
+        if (!requestId.equals(leaveRequests.get(classId))
+                || settledLeaves.contains(classId)
+                || !("CANCELLED".equals(outcome) || "APPLIED".equals(outcome))) return false;
+        settledLeaves.add(classId);
+        membershipChanged(classId);
+        return true;
+    }
+
+    synchronized void confirmLeaveApplied(String classId) {
+        settledLeaves.add(classId);
     }
 
     synchronized void allow(String classId) throws IOException {
         Set<String> excluded = new HashSet<>(excludedClasses);
         if (excluded.remove(classId)) {
-            persistExclusions(excluded);
+            Map<String, String> requests = new HashMap<>(leaveRequests);
+            requests.remove(classId);
+            updateLeaves(excluded, requests, Collections.singleton(classId));
+            settledLeaves.remove(classId);
+            observedAbsent.remove(classId);
         }
     }
 
-    private void persistExclusions(Set<String> excluded) throws IOException {
-        if (state != null && !state.edit().putStringSet(exclusionsKey, excluded).commit()) {
+    private void updateLeaves(Set<String> excluded, Map<String, String> requests,
+                              Set<String> invalidatedClasses) throws IOException {
+        if (state != null && !state.edit().putStringSet(exclusionsKey, excluded)
+                .putString(requestsKey, GSON.toJson(requests)).commit()) {
             throw new IOException("Không thể lưu trạng thái dữ liệu ngoại tuyến");
         }
+        invalidatedClasses.forEach(this::membershipChanged);
+        leaveRequests = requests;
         excludedClasses = excluded;
     }
 
@@ -133,13 +184,27 @@ final class ClassCacheVersions {
         }
 
         HomeSummaryResponse summary = homeSummary;
-        // A read while leave is in flight cannot retire its marker or permanently trim Home.
+        // An unresolved leave stays excluded. A positive roster read cannot settle that DELETE.
         boolean homeReconciled = summary == null
                 || saveHomeSummary(filterHome(summary, id -> active.contains(id) || pendingLeaves.contains(id), false));
-        Set<String> excluded = new HashSet<>(excludedClasses);
-        if (excluded.removeIf(id -> !pendingLeaves.contains(id) && (members.contains(id) || homeReconciled))) {
-            persistExclusions(excluded);
-            homeVersion++;
+        Set<String> retired = new HashSet<>();
+        for (String id : excludedClasses) {
+            if (pendingLeaves.contains(id)) continue;
+            boolean present = members.contains(id);
+            if (!present && observedAbsent.add(id)) membershipChanged(id);
+            // Settling a keyed leave advances the generation before this roster is requested.
+            if ((present && settledLeaves.contains(id)) || (!present && homeReconciled && !hasUnresolvedLeave(id))) {
+                retired.add(id);
+            }
+        }
+        if (!retired.isEmpty()) {
+            Set<String> excluded = new HashSet<>(excludedClasses);
+            excluded.removeAll(retired);
+            Map<String, String> requests = new HashMap<>(leaveRequests);
+            retired.forEach(requests::remove);
+            updateLeaves(excluded, requests, retired);
+            retired.forEach(settledLeaves::remove);
+            observedAbsent.removeAll(retired);
         }
     }
 

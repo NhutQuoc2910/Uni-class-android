@@ -42,6 +42,7 @@ import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.DELETE;
 import retrofit2.http.GET;
+import retrofit2.http.Header;
 import retrofit2.http.Multipart;
 import retrofit2.http.PATCH;
 import retrofit2.http.POST;
@@ -89,7 +90,11 @@ public interface UserClassApiService {
     Call<ApiResponse<CourseClassItem>> enrollClass(@Path("classId") String classId);
 
     @DELETE("classes/{classId}/leave")
-    Call<ApiResponse<Void>> leaveClass(@Path("classId") String classId);
+    Call<ApiResponse<Void>> leaveClass(@Path("classId") String classId,
+                                       @Header("Idempotency-Key") String requestId);
+
+    @PUT("classes/leave-requests/{id}/cancel")
+    Call<ApiResponse<String>> cancelLeaveRequest(@Path("id") String requestId);
 
     @GET("classes/{id}")
     Call<ApiResponse<ClassDetailResponse>> getClassDetail(@Path("id") String classId);

@@ -38,7 +38,9 @@ public class AcademicClassApiContractTest {
                 .build().create(UserClassApiService.class);
         var query = service.getOpenClasses("Mạng máy tính", "term").request();
         var enroll = service.enrollClass("class-id").request();
-        var leave = service.leaveClass("class-id").request();
+        String requestId = "dcd55abd-8408-483b-8c75-037d30cd5170";
+        var leave = service.leaveClass("class-id", requestId).request();
+        var cancel = service.cancelLeaveRequest(requestId).request();
 
         assertEquals("/api/v1/classes/open", query.url().encodedPath());
         assertEquals("Mạng máy tính", query.url().queryParameter("q"));
@@ -50,6 +52,11 @@ public class AcademicClassApiContractTest {
         assertEquals(0L, enroll.body().contentLength());
         assertEquals("DELETE", leave.method());
         assertEquals("/api/v1/classes/class-id/leave", leave.url().encodedPath());
+        assertEquals(requestId, leave.header("Idempotency-Key"));
+        assertEquals("PUT", cancel.method());
+        assertEquals("/api/v1/classes/leave-requests/" + requestId + "/cancel", cancel.url().encodedPath());
+        assertNotNull(cancel.body());
+        assertEquals(0L, cancel.body().contentLength());
     }
 
     @Test
