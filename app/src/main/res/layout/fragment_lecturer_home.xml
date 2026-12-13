@@ -234,32 +234,11 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:text="Bắt đầu học kỳ mới trên UniClass"
+                        android:gravity="center"
+                        android:text="@string/lecturer_empty_active_classes"
                         android:textColor="@color/uc_text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:gravity="center"
-                        android:text="Thầy/Cô chưa có lớp học nào trong học kỳ này. Bấm tạo lớp học mới để tạo mã mời cho sinh viên tham gia."
-                        android:textColor="@color/uc_text_secondary"
-                        android:textSize="12sp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnEmptyCreateCourse"
-                        android:layout_width="wrap_content"
-                        android:layout_height="42dp"
-                        android:layout_marginTop="12dp"
-                        android:backgroundTint="@color/p2_teal"
-                        android:paddingHorizontal="16dp"
-                        android:text="+ Tạo lớp học mới"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="12dp" />
                 </LinearLayout>
 
                 <!-- Today Schedule Section -->

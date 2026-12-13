@@ -1,5 +1,6 @@
 package com.ppquang06.uniclassapp.data.repository;
 
+import android.os.Handler;
 import android.os.Looper;
 
 import androidx.annotation.NonNull;
@@ -85,6 +86,15 @@ public abstract class BaseRepository {
     @NonNull
     protected String extractErrorMessage(@NonNull Response<?> response) {
         return extractErrorMessage(response, "Đã có lỗi xảy ra. Vui lòng thử lại.");
+    }
+
+    protected void runOnMain(@NonNull Runnable action) {
+        Looper main = Looper.getMainLooper();
+        if (main == null || Looper.myLooper() == main) {
+            action.run();
+        } else {
+            new Handler(main).post(action);
+        }
     }
 
     /**

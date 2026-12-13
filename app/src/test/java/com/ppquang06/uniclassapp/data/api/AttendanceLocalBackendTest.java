@@ -8,9 +8,7 @@ import static org.junit.Assume.assumeTrue;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.AttendanceCheckInRequest;
 import com.ppquang06.uniclassapp.data.model.request.AttendanceLocationRequest;
-import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
-import com.ppquang06.uniclassapp.data.model.request.JoinClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.LoginRequest;
 import com.ppquang06.uniclassapp.data.model.request.OpenAttendanceSessionRequest;
 import com.ppquang06.uniclassapp.data.model.response.AttendanceCheckInResponse;
@@ -26,9 +24,11 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.URI;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 import okhttp3.OkHttpClient;
@@ -36,10 +36,14 @@ import retrofit2.Call;
 import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
+import retrofit2.http.Body;
+import retrofit2.http.POST;
+import retrofit2.http.PUT;
+import retrofit2.http.Path;
 
 /**
  * Opt in with UNICLASS_ATTENDANCE_TEST_URL (local demo API base, including /api/v1/)
- * and DEMO_ACCOUNT_PASSWORD. Run :app:testDebugUnitTest --tests '*AttendanceLocalBackendTest'
+ * and the seeded DEMO_ACCOUNT_PASSWORD and DEMO_ADMIN_PASSWORD. Run :app:testDebugUnitTest --tests '*AttendanceLocalBackendTest'
  * --rerun. Each run creates and archives its own single-day class in the seeded demo database.
  */
 public class AttendanceLocalBackendTest {
@@ -67,12 +71,24 @@ public class AttendanceLocalBackendTest {
         UserClassApiService lecturer = signedIn(retrofit, lecturerLogin);
         UserClassApiService student = signedIn(retrofit, studentLogin);
 
-        String code = "GPS-IT-" + UUID.randomUUID();
-        CourseClassItem course = data(lecturer.createClass(new CreateClassRequest(
-                "Attendance contract test", code, "Test", "GPS test")));
+        String adminPassword = System.getenv("DEMO_ADMIN_PASSWORD");
+        assertNotNull("Export DEMO_ADMIN_PASSWORD for the seeded admin", adminPassword);
+        AuthResponse adminLogin = data(auth.login(new LoginRequest("admin@uit.edu.vn", adminPassword)));
+        AdminFixtureApi admin = signedIn(retrofit, adminLogin, AdminFixtureApi.class);
+        Instant now = Instant.now();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        String suffix = UUID.randomUUID().toString().substring(0, 12);
+        SemesterFixture semester = data(admin.createSemester(Map.of(
+                "name", "GPS test " + suffix, "startDate", today.toString(), "endDate", today.toString(),
+                "enrollmentOpenAt", now.minusSeconds(3600).toString(), "enrollmentCloseAt", now.plusSeconds(3600).toString(),
+                "autoArchiveAt", now.plusSeconds(7200).toString())));
+        CourseClassItem course = data(admin.createClass(Map.of(
+                "name", "Attendance contract test", "code", "GPS-IT-" + suffix, "semesterId", semester.id,
+                "lecturerId", lecturerLogin.getUser().getId(), "room", "GPS test", "maxStudents", 20,
+                "visibilityOverride", "FORCE_PRIVATE")));
         try {
-            data(student.joinClass(new JoinClassRequest(course.getInviteCode())));
-            LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+            Response<ApiResponse<Void>> added = admin.addMember(course.getId(), Map.of("studentId", studentLogin.getUser().getId())).execute();
+            assertTrue("Admin adds the student to a private class", added.isSuccessful() && added.body() != null && added.body().isSuccess());
             data(lecturer.createClassSchedule(course.getId(), new CreateClassScheduleRequest(
                     today.getDayOfWeek().getValue(), "00:00:00", "23:59:59", "GPS test",
                     today.toString(), today.toString())));
@@ -116,7 +132,7 @@ public class AttendanceLocalBackendTest {
                     history.stream().anyMatch(record -> sessionId.equals(record.getSessionId())
                             && "PRESENT".equals(record.getStatus())));
         } finally {
-            data(lecturer.archiveClass(course.getId()));
+            data(admin.archiveClass(course.getId()));
         }
     }
 
@@ -127,10 +143,30 @@ public class AttendanceLocalBackendTest {
     }
 
     private static UserClassApiService signedIn(Retrofit retrofit, AuthResponse login) {
+        return signedIn(retrofit, login, UserClassApiService.class);
+    }
+
+    private static <T> T signedIn(Retrofit retrofit, AuthResponse login, Class<T> type) {
         OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> chain.proceed(
                 chain.request().newBuilder().header("Authorization", "Bearer " + login.getToken()).build()))
                 .build();
-        return retrofit.newBuilder().client(client).build().create(UserClassApiService.class);
+        return retrofit.newBuilder().client(client).build().create(type);
+    }
+
+    static final class SemesterFixture { String id; }
+
+    interface AdminFixtureApi {
+        @POST("admin/semesters")
+        Call<ApiResponse<SemesterFixture>> createSemester(@Body Map<String, Object> input);
+
+        @POST("admin/classes")
+        Call<ApiResponse<CourseClassItem>> createClass(@Body Map<String, Object> input);
+
+        @POST("admin/classes/{id}/members")
+        Call<ApiResponse<Void>> addMember(@Path("id") String classId, @Body Map<String, String> input);
+
+        @PUT("admin/classes/{id}/archive")
+        Call<ApiResponse<CourseClassItem>> archiveClass(@Path("id") String classId);
     }
 
     private static <T> T data(Call<ApiResponse<T>> call) throws IOException {

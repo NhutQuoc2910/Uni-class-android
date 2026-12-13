@@ -70,6 +70,7 @@ public class ClassDetailFlowTest {
         ClassDetailResponse detail = new Gson().fromJson(new Gson().toJson(apiResponse.getData()), ClassDetailResponse.class);
         assertEquals("c-123", detail.getId());
         assertEquals("NT118.Q11", detail.getCode());
+        assertFalse(detail.getCanLeave());
         assertEquals("Phát triển ứng dụng di động", detail.getName());
         assertEquals("B1.12", detail.getRoom());
         assertEquals("ThS. Trần Minh Khoa", detail.getLecturerName());

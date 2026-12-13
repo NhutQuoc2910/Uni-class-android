@@ -1,6 +1,7 @@
 package com.ppquang06.uniclassapp;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -11,13 +12,13 @@ import androidx.arch.core.executor.TaskExecutor;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.google.gson.Gson;
 import com.ppquang06.uniclassapp.data.api.AuthApiService;
 import com.ppquang06.uniclassapp.data.api.UserClassApiService;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.AttendanceCheckInRequest;
 import com.ppquang06.uniclassapp.data.model.request.AttendanceLocationRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateAssignmentRequest;
-import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
 import com.ppquang06.uniclassapp.data.model.request.LoginRequest;
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
@@ -26,7 +27,9 @@ import com.ppquang06.uniclassapp.data.model.response.AssignmentDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
 import com.ppquang06.uniclassapp.data.model.response.AttendanceCheckInResponse;
 import com.ppquang06.uniclassapp.data.model.response.AuthResponse;
+import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
+import com.ppquang06.uniclassapp.data.model.response.OpenCourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.TodayScheduleItem;
 import com.ppquang06.uniclassapp.data.repository.AssignmentRepository;
@@ -41,7 +44,7 @@ import com.ppquang06.uniclassapp.ui.common.profile.ProfileViewModel;
 import com.ppquang06.uniclassapp.ui.lecturer.assignments.GradingViewModel;
 import com.ppquang06.uniclassapp.ui.lecturer.attendance.AttendanceViewModel;
 import com.ppquang06.uniclassapp.ui.lecturer.classes.LecturerManagementViewModel;
-import com.ppquang06.uniclassapp.ui.student.classes.ClassDetailViewModel;
+import com.ppquang06.uniclassapp.ui.student.classes.StudentOpenClassesViewModel;
 import com.ppquang06.uniclassapp.ui.student.classes.StudentAssignmentViewModel;
 
 import org.junit.After;
@@ -54,6 +57,7 @@ import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import okhttp3.MediaType;
 import okhttp3.Request;
@@ -337,22 +341,27 @@ public class ViewModelMigrationTest {
     }
 
     @Test
-    public void testClassDetailViewModel_JoinClassAlreadyJoined() {
+    public void testPublicEnrollmentReportsTheNumericCodeWithoutAMessage() {
+        var openClass = new com.google.gson.Gson().fromJson("{\"id\":\"class-open\"}", OpenCourseClassItem.class);
         UserClassApiService mockApi = createMockUserClassApi((proxy, method, args) -> {
-            if ("joinClass".equals(method.getName())) {
-                return new FakeCall<>(400, "{\"code\":40008,\"message\":\"Already joined\"}");
+            if ("getOpenClasses".equals(method.getName())) {
+                return new FakeCall<>(createSuccess(Collections.singletonList(openClass)));
+            }
+            if ("enrollClass".equals(method.getName())) {
+                return new FakeCall<>(400, "{\"code\":40034}");
             }
             return null;
         });
 
-        ClassRepository repo = new ClassRepository(mockApi);
-        ClassDetailViewModel viewModel = new ClassDetailViewModel(repo);
-        viewModel.joinClass("CLASS123");
+        StudentOpenClassesViewModel viewModel = new StudentOpenClassesViewModel(
+                new android.app.Application(), new ClassRepository(mockApi));
+        viewModel.refresh();
+        viewModel.enroll("class-open");
 
-        UiState<CourseClassItem> state = viewModel.getJoinClassState().getValue();
+        UiState<CourseClassItem> state = viewModel.getEnrollmentState().getValue();
         assertNotNull(state);
-        assertEquals(UiState.Status.ERROR, state.getStatus());
-        assertEquals("ALREADY_JOINED", state.getMessage());
+        assertTrue(state.isError());
+        assertEquals(40034, state.getErrorCode());
     }
 
     @Test
@@ -402,26 +411,71 @@ public class ViewModelMigrationTest {
     }
 
     @Test
-    public void testLecturerManagementViewModel_CreateClassSuccess() {
+    public void testLecturerManagementViewModel_LoadsClassesForSelectedSemester() {
         CourseClassItem item = new CourseClassItem();
-        item.setId("class_new");
+        item.setId("class_current");
         item.setName("Lập trình Java");
-
         UserClassApiService mockApi = createMockUserClassApi((proxy, method, args) -> {
-            if ("createClass".equals(method.getName())) {
-                return new FakeCall<>(createSuccess(item));
+            if ("getClasses".equals(method.getName())) {
+                assertEquals("term-current", args[0]);
+                return new FakeCall<>(createSuccess(Collections.singletonList(item)));
             }
             return null;
         });
 
-        ClassRepository repo = new ClassRepository(mockApi);
-        LecturerManagementViewModel viewModel = new LecturerManagementViewModel(repo);
-        viewModel.createClass(new CreateClassRequest("Lập trình Java", "CS101", "HK1-2026", "A101"));
+        LecturerManagementViewModel viewModel = new LecturerManagementViewModel(new ClassRepository(mockApi));
+        androidx.lifecycle.Observer<UiState<List<CourseClassItem>>> observer = ignored -> {};
+        viewModel.getClassesState().observeForever(observer);
+        viewModel.selectSemester("term-current");
 
-        UiState<CourseClassItem> state = viewModel.getCreateClassState().getValue();
+        UiState<List<CourseClassItem>> state = viewModel.getClassesState().getValue();
         assertNotNull(state);
-        assertEquals(UiState.Status.SUCCESS, state.getStatus());
-        assertEquals("Lập trình Java", state.getData().getName());
+        assertTrue(state.isSuccess());
+        assertEquals("Lập trình Java", state.getData().get(0).getName());
+        viewModel.getClassesState().removeObserver(observer);
+    }
+
+    @Test
+    public void lecturerCanAddByCodeToAnOnlinePrivateClassAndPreventsDuplicateRequests() {
+        Gson gson = new Gson();
+        ClassDetailResponse detail = gson.fromJson(
+                "{\"id\":\"class-1\",\"status\":\"ACTIVE\",\"effectiveVisibility\":\"PRIVATE\"}", ClassDetailResponse.class);
+        AtomicInteger addRequests = new AtomicInteger();
+        AtomicReference<Callback<ApiResponse<Void>>> pending = new AtomicReference<>();
+        FakeCall<Void> addCall = new FakeCall<Void>(createSuccess(null)) {
+            @Override public void enqueue(Callback<ApiResponse<Void>> callback) {
+                pending.set(callback);
+            }
+        };
+        UserClassApiService mockApi = createMockUserClassApi((proxy, method, args) -> {
+            if ("getClassDetail".equals(method.getName())) {
+                return new FakeCall<>(createSuccess(detail));
+            }
+            if ("addClassStudent".equals(method.getName())) {
+                assertEquals("class-1", args[0]);
+                assertEquals("{\"studentCode\":\"SV2606000\"}", gson.toJson(args[1]));
+                addRequests.incrementAndGet();
+                return addCall;
+            }
+            throw new AssertionError(method.getName());
+        });
+        LecturerManagementViewModel viewModel = new LecturerManagementViewModel(new ClassRepository(mockApi));
+
+        assertFalse(viewModel.addStudent("class-1", "SV2606000"));
+        viewModel.loadClassDetail("class-1");
+        assertTrue(viewModel.canAddStudent("class-1"));
+        assertFalse(viewModel.addStudent("another-class", "SV2606000"));
+        assertFalse(viewModel.addStudent("class-1", "SV2606"));
+        assertTrue(viewModel.addStudent("class-1", "  sv2606000  "));
+        assertFalse(viewModel.addStudent("class-1", "SV2606000"));
+        assertEquals(1, addRequests.get());
+
+        pending.get().onResponse(addCall, Response.success(createSuccess(null)));
+        assertTrue(viewModel.getAddStudentState().getValue().isSuccess());
+        detail.setStatus("ARCHIVED");
+        viewModel.loadClassDetail("class-1");
+        assertFalse(viewModel.addStudent("class-1", "SV2606000"));
+        assertEquals(1, addRequests.get());
     }
 
     @Test

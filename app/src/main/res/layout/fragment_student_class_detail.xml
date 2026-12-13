@@ -67,6 +67,18 @@
             app:iconPadding="6dp"
             app:iconSize="16dp"
             app:iconTint="@color/p2_lavender" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLeaveClass"
+            style="@style/Widget.EduLens.Button.Outlined"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="@string/student_enrollment_leave"
+            android:textColor="@color/student_leave_button"
+            android:visibility="gone"
+            app:strokeColor="@color/student_leave_button" />
     </LinearLayout>
 
     <com.google.android.material.tabs.TabLayout

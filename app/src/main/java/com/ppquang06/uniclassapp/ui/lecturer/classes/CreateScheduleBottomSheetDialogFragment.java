@@ -35,6 +35,8 @@ public class CreateScheduleBottomSheetDialogFragment extends BaseBottomSheetDial
     private static final String ARG_START_TIME = "startTime";
     private static final String ARG_END_TIME = "endTime";
     private static final String ARG_ROOM = "room";
+    private static final String ARG_SEMESTER_START_DATE = "semesterStartDate";
+    private static final String ARG_SEMESTER_END_DATE = "semesterEndDate";
     private static final String ARG_START_DATE = "startDate";
     private static final String ARG_END_DATE = "endDate";
 
@@ -46,10 +48,13 @@ public class CreateScheduleBottomSheetDialogFragment extends BaseBottomSheetDial
     private String scheduleId = null;
     private int selectedDayOfWeek = 1;
 
-    public static CreateScheduleBottomSheetDialogFragment newInstance(String classId) {
+    public static CreateScheduleBottomSheetDialogFragment newInstance(
+            String classId, @Nullable String semesterStartDate, @Nullable String semesterEndDate) {
         CreateScheduleBottomSheetDialogFragment fragment = new CreateScheduleBottomSheetDialogFragment();
         Bundle args = new Bundle();
         args.putString(ARG_CLASS_ID, classId);
+        args.putString(ARG_SEMESTER_START_DATE, semesterStartDate);
+        args.putString(ARG_SEMESTER_END_DATE, semesterEndDate);
         fragment.setArguments(args);
         return fragment;
     }
@@ -99,6 +104,27 @@ public class CreateScheduleBottomSheetDialogFragment extends BaseBottomSheetDial
         setupPickers();
         setupSubmitButton();
         observeViewModel();
+    }
+
+    @Override
+    public void onViewStateRestored(@Nullable Bundle savedInstanceState) {
+        super.onViewStateRestored(savedInstanceState);
+        Bundle args = getArguments();
+        if (args != null && TextUtils.isEmpty(scheduleId)) {
+            CharSequence start = binding.edtStartDate.getText();
+            CharSequence end = binding.edtEndDate.getText();
+            binding.edtStartDate.setText(prefillScheduleDate(
+                    start == null ? null : start.toString(), args.getString(ARG_SEMESTER_START_DATE)));
+            binding.edtEndDate.setText(prefillScheduleDate(
+                    end == null ? null : end.toString(), args.getString(ARG_SEMESTER_END_DATE)));
+        }
+    }
+
+    public static String prefillScheduleDate(@Nullable String enteredDate, @Nullable String semesterDate) {
+        if (enteredDate != null && !enteredDate.trim().isEmpty()) {
+            return enteredDate;
+        }
+        return normalizeDate(semesterDate);
     }
 
     private void readArguments() {
@@ -336,7 +362,7 @@ public class CreateScheduleBottomSheetDialogFragment extends BaseBottomSheetDial
         return t;
     }
 
-    private String normalizeDate(String raw) {
+    private static String normalizeDate(@Nullable String raw) {
         if (raw == null) return "";
         String t = raw.trim();
         if (t.length() >= 10 && t.charAt(4) == '-' && t.charAt(7) == '-') {

@@ -5,9 +5,11 @@ import android.app.Application;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 
-import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
+import com.ppquang06.uniclassapp.data.model.ApiResponse;
+import com.ppquang06.uniclassapp.data.model.request.AddClassStudentRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
@@ -18,30 +20,44 @@ import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.data.model.response.ScheduleExceptionItem;
+import com.ppquang06.uniclassapp.data.model.response.SemesterItem;
 import com.ppquang06.uniclassapp.data.repository.ClassRepository;
 import com.ppquang06.uniclassapp.ui.common.BaseViewModel;
 import com.ppquang06.uniclassapp.ui.common.UiState;
+import com.ppquang06.uniclassapp.utils.WeeklyTimetableCalculator;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.regex.Pattern;
 
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
+import retrofit2.Call;
 
-/**
- * ViewModel managing lecturer class operations: listing classes (offline-first), creating/archiving classes,
- * class detail (offline-first), member roster & removal, course materials, file uploads, and class statistics.
- */
+/** Loads lecturer classes and handles teaching actions within a class. */
 public class LecturerManagementViewModel extends BaseViewModel {
 
-    private final ClassRepository classRepository;
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final Pattern STUDENT_CODE = Pattern.compile("SV[0-9]{7}");
 
-    private final MutableLiveData<UiState<List<CourseClassItem>>> classesState = new MutableLiveData<>(UiState.idle());
-    private final MutableLiveData<UiState<CourseClassItem>> createClassState = new MutableLiveData<>(UiState.idle());
+    private final ClassRepository classRepository;
+    private final MediatorLiveData<UiState<List<CourseClassItem>>> classesState = new MediatorLiveData<>();
+    private final MutableLiveData<UiState<List<SemesterItem>>> semestersState = new MutableLiveData<>(UiState.idle());
+    private MutableLiveData<UiState<List<CourseClassItem>>> classesRequest;
+    private String previousSemesterId;
+    private String selectedSemesterId;
+    private boolean showArchived;
+
     private final MutableLiveData<UiState<ClassDetailResponse>> classDetailState = new MutableLiveData<>(UiState.idle());
-    private final MutableLiveData<UiState<CourseClassItem>> archiveClassState = new MutableLiveData<>(UiState.idle());
-    private final MutableLiveData<UiState<Void>> deleteClassState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<List<ClassMemberItemResponse>>> membersState = new MutableLiveData<>(UiState.idle());
-    private final MutableLiveData<UiState<Void>> removeMemberState = new MutableLiveData<>(UiState.idle());
+    private final MutableLiveData<UiState<Void>> addStudentState = new MutableLiveData<>(UiState.idle());
+    private Call<ApiResponse<List<ClassMemberItemResponse>>> membersCall;
     private final MutableLiveData<UiState<ClassDetailResponse.MaterialItem>> createMaterialState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<FileUploadResponse>> uploadFileState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<ClassStatisticsResponse>> statisticsState = new MutableLiveData<>(UiState.idle());
@@ -70,28 +86,16 @@ public class LecturerManagementViewModel extends BaseViewModel {
         return classesState;
     }
 
-    public LiveData<UiState<CourseClassItem>> getCreateClassState() {
-        return createClassState;
-    }
-
     public LiveData<UiState<ClassDetailResponse>> getClassDetailState() {
         return classDetailState;
-    }
-
-    public LiveData<UiState<CourseClassItem>> getArchiveClassState() {
-        return archiveClassState;
-    }
-
-    public LiveData<UiState<Void>> getDeleteClassState() {
-        return deleteClassState;
     }
 
     public LiveData<UiState<List<ClassMemberItemResponse>>> getMembersState() {
         return membersState;
     }
 
-    public LiveData<UiState<Void>> getRemoveMemberState() {
-        return removeMemberState;
+    public LiveData<UiState<Void>> getAddStudentState() {
+        return addStudentState;
     }
 
     public LiveData<UiState<ClassDetailResponse.MaterialItem>> getCreateMaterialState() {
@@ -130,16 +134,72 @@ public class LecturerManagementViewModel extends BaseViewModel {
         return deleteItemState;
     }
 
-    public void loadClasses() {
-        classRepository.fetchClassesOfflineFirst(classesState, getActiveCallsMutable());
+    public LiveData<UiState<List<SemesterItem>>> getSemestersState() {
+        return semestersState;
     }
 
-    public void createClass(@NonNull CreateClassRequest request) {
-        executeCall(
-                classRepository.createClass(request),
-                createClassState,
-                "Không thể tạo lớp học"
-        );
+    public void loadSemesters() {
+        UiState<List<SemesterItem>> state = semestersState.getValue();
+        if (state != null && state.isLoading()) return;
+        executeCall(classRepository.getSemesters(), semestersState);
+    }
+
+    @Nullable
+    public String getSelectedSemesterId() {
+        return selectedSemesterId;
+    }
+
+    public void selectSemester(@Nullable String semesterId) {
+        if (!Objects.equals(selectedSemesterId, semesterId)) {
+            selectedSemesterId = semesterId;
+            loadClasses();
+        }
+    }
+
+    public boolean isShowingArchived() {
+        return showArchived;
+    }
+
+    public void setShowArchived(boolean showArchived) {
+        this.showArchived = showArchived;
+    }
+
+    public List<CourseClassItem> getVisibleClasses() {
+        UiState<List<CourseClassItem>> state = classesState.getValue();
+        List<CourseClassItem> classes = state != null ? state.getData() : null;
+        if (classes == null) return Collections.emptyList();
+
+        List<CourseClassItem> visible = new ArrayList<>();
+        for (CourseClassItem item : classes) {
+            if ("ARCHIVED".equalsIgnoreCase(item.getStatus()) == showArchived) {
+                visible.add(item);
+            }
+        }
+        return visible;
+    }
+
+    public void loadClasses() {
+        // A detached request may still finish, but it cannot publish over the current selection.
+        if (classesRequest != null) classesState.removeSource(classesRequest);
+        UiState<List<CourseClassItem>> previous = Objects.equals(previousSemesterId, selectedSemesterId)
+                ? classesState.getValue() : null;
+        previousSemesterId = selectedSemesterId;
+        classesRequest = new MutableLiveData<>(previous);
+        classesState.addSource(classesRequest, classesState::setValue);
+
+        if (selectedSemesterId == null) {
+            classRepository.fetchClassesOfflineFirst(classesRequest, getActiveCallsMutable());
+        } else {
+            executeCall(classRepository.getClasses(selectedSemesterId), classesRequest);
+        }
+    }
+
+    public static boolean isCurrentSemester(@NonNull SemesterItem semester, @NonNull Instant now) {
+        LocalDate start = WeeklyTimetableCalculator.parseLocalDate(semester.getStartDate());
+        LocalDate end = WeeklyTimetableCalculator.parseLocalDate(semester.getEndDate());
+        LocalDate today = now.atZone(VIETNAM_ZONE).toLocalDate();
+        return "ACTIVE".equalsIgnoreCase(semester.getStatus()) && start != null && end != null
+                && !today.isBefore(start) && !today.isAfter(end);
     }
 
     public void loadClassDetail(@NonNull String classId) {
@@ -153,36 +213,38 @@ public class LecturerManagementViewModel extends BaseViewModel {
         loadClassDetail(classId);
     }
 
-    public void archiveClass(@NonNull String classId) {
-        executeCall(
-                classRepository.archiveClass(classId),
-                archiveClassState,
-                "Không thể lưu trữ lớp học"
-        );
-    }
-
-    public void deleteClass(@NonNull String classId) {
-        executeCall(
-                classRepository.deleteClass(classId),
-                deleteClassState,
-                "Xóa lớp học thất bại"
-        );
-    }
-
     public void loadClassMembers(@NonNull String classId) {
+        if (membersCall != null && getActiveCallsMutable().remove(membersCall)) {
+            membersCall.cancel();
+        }
+        membersCall = classRepository.getClassMembers(classId);
         executeCall(
-                classRepository.getClassMembers(classId),
+                membersCall,
                 membersState,
                 "Không thể tải danh sách sinh viên"
         );
     }
 
-    public void removeClassMember(@NonNull String classId, @NonNull String studentId) {
-        executeCall(
-                classRepository.removeClassMember(classId, studentId),
-                removeMemberState,
-                "Không thể xóa sinh viên khỏi lớp học"
-        );
+    public boolean canAddStudent(@NonNull String classId) {
+        UiState<ClassDetailResponse> state = classDetailState.getValue();
+        ClassDetailResponse detail = state.getData();
+        return state.isSuccess() && detail != null && classId.equals(detail.getId())
+                && "ACTIVE".equals(detail.getStatus());
+    }
+
+    public boolean addStudent(@NonNull String classId, @NonNull String input) {
+        String studentCode = input.trim().toUpperCase(Locale.ROOT);
+        if (!canAddStudent(classId) || addStudentState.getValue().isLoading()
+                || !STUDENT_CODE.matcher(studentCode).matches()) {
+            return false;
+        }
+        executeMembershipChange(classRepository.addClassStudent(classId, new AddClassStudentRequest(studentCode)),
+                addStudentState);
+        return true;
+    }
+
+    void consumeAddStudentResult() {
+        addStudentState.setValue(UiState.idle());
     }
 
     public void createMaterial(@NonNull String classId, @NonNull CreateMaterialRequest request) {
@@ -287,22 +349,6 @@ public class LecturerManagementViewModel extends BaseViewModel {
                 deleteItemState,
                 "Không thể xóa lịch dạy"
         );
-    }
-
-    public void resetCreateClassState() {
-        dispatchState(createClassState, UiState.idle());
-    }
-
-    public void resetArchiveClassState() {
-        dispatchState(archiveClassState, UiState.idle());
-    }
-
-    public void resetDeleteClassState() {
-        dispatchState(deleteClassState, UiState.idle());
-    }
-
-    public void resetRemoveMemberState() {
-        dispatchState(removeMemberState, UiState.idle());
     }
 
     public void resetCreateMaterialState() {

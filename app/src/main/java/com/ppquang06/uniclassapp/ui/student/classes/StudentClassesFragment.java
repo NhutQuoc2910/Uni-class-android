@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -19,7 +20,6 @@ import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.databinding.FragmentStudentClassesBinding;
 import com.ppquang06.uniclassapp.ui.common.adapter.CourseClassAdapter;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public class StudentClassesFragment extends Fragment {
@@ -99,10 +99,10 @@ public class StudentClassesFragment extends Fragment {
 
     private void setupEmptyAndErrorViews() {
         binding.emptyState.tvEmptyTitle.setText(R.string.empty_courses_message);
-        binding.emptyState.tvEmptyMessage.setText(R.string.join_class_desc);
+        binding.emptyState.tvEmptyMessage.setText(R.string.student_enrollment_find_classes);
         binding.emptyState.btnEmptyAction.setVisibility(View.VISIBLE);
-        binding.emptyState.btnEmptyAction.setText(R.string.fab_join_class);
-        binding.emptyState.btnEmptyAction.setOnClickListener(v -> openJoinClassSheet());
+        binding.emptyState.btnEmptyAction.setText(R.string.student_enrollment_title);
+        binding.emptyState.btnEmptyAction.setOnClickListener(v -> openEnrollmentCatalog());
 
         binding.bannerError.tvBannerTitle.setText(R.string.classes_load_error);
         binding.bannerError.btnBannerAction.setVisibility(View.VISIBLE);
@@ -114,7 +114,7 @@ public class StudentClassesFragment extends Fragment {
         binding.swipeRefresh.setColorSchemeResources(R.color.color_primary);
         binding.swipeRefresh.setOnRefreshListener(this::loadClasses);
 
-        binding.fabJoinClass.setOnClickListener(v -> openJoinClassSheet());
+        binding.fabJoinClass.setOnClickListener(v -> openEnrollmentCatalog());
     }
 
     private void observeViewModel() {
@@ -147,10 +147,12 @@ public class StudentClassesFragment extends Fragment {
         });
     }
 
-    private void openJoinClassSheet() {
-        JoinClassBottomSheetDialogFragment sheet = JoinClassBottomSheetDialogFragment.newInstance();
-        sheet.setOnClassJoinedListener(newClass -> loadClasses());
-        sheet.show(getChildFragmentManager(), "JoinClassBottomSheet");
+    private void openEnrollmentCatalog() {
+        NavController nav = NavHostFragment.findNavController(this);
+        if (nav.getCurrentDestination() != null
+                && nav.getCurrentDestination().getId() == R.id.nav_student_classes) {
+            nav.navigate(R.id.nav_student_open_classes);
+        }
     }
 
     private void loadClasses() {

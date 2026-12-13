@@ -8,7 +8,6 @@ import androidx.annotation.Nullable;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
-import com.ppquang06.uniclassapp.data.model.request.JoinClassRequest;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassGradesResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
@@ -19,7 +18,7 @@ import com.ppquang06.uniclassapp.ui.common.UiState;
 import java.util.List;
 
 /**
- * ViewModel for student class listing, joining a class, class details (with offline Room caching),
+ * ViewModel for student class listing, class details with offline Room caching, leaving a class,
  * and class gradebook. Preserves legacy LiveData getters for child tab fragments.
  */
 public class ClassDetailViewModel extends BaseViewModel {
@@ -40,7 +39,17 @@ public class ClassDetailViewModel extends BaseViewModel {
             };
 
     private final MutableLiveData<UiState<List<CourseClassItem>>> classesState = new MutableLiveData<>(UiState.idle());
-    private final MutableLiveData<UiState<CourseClassItem>> joinClassState = new MutableLiveData<>(UiState.idle());
+    private final MutableLiveData<UiState<Void>> leaveClassState = new MutableLiveData<UiState<Void>>(UiState.idle()) {
+        @Override
+        public void setValue(UiState<Void> state) {
+            if (state.isSuccess()) {
+                classDetailState.setValue(UiState.idle());
+            } else if (state.isError()) {
+                refresh();
+            }
+            super.setValue(state);
+        }
+    };
     private final MutableLiveData<UiState<ClassGradesResponse>> classGradesState = new MutableLiveData<>(UiState.idle());
 
     private String lastClassId;
@@ -81,8 +90,8 @@ public class ClassDetailViewModel extends BaseViewModel {
         return classesState;
     }
 
-    public LiveData<UiState<CourseClassItem>> getJoinClassState() {
-        return joinClassState;
+    public LiveData<UiState<Void>> getLeaveClassState() {
+        return leaveClassState;
     }
 
     public LiveData<UiState<ClassGradesResponse>> getClassGradesState() {
@@ -105,35 +114,26 @@ public class ClassDetailViewModel extends BaseViewModel {
         return lastSemester != null ? lastSemester : "";
     }
 
-    public void setClassDetail(@Nullable ClassDetailResponse detail) {
-        dispatchState(classDetail, detail);
-        if (detail != null) {
-            superDispatchClassDetailState(UiState.success(detail));
-        }
-    }
-
-    private void superDispatchClassDetailState(@NonNull UiState<ClassDetailResponse> state) {
-        dispatchState(classDetailState, state);
-    }
-
     public void loadClasses() {
         classRepository.fetchClassesOfflineFirst(classesState, getActiveCallsMutable());
     }
 
-    public void joinClass(@NonNull String inviteCode) {
-        joinClass(new JoinClassRequest(inviteCode));
+    public boolean canLeave() {
+        UiState<ClassDetailResponse> detailState = classDetailState.getValue();
+        UiState<Void> leaveState = leaveClassState.getValue();
+        return detailState.isSuccess() && detailState.getData() != null && lastClassId != null
+                && lastClassId.equals(detailState.getData().getId()) && detailState.getData().getCanLeave()
+                && !leaveState.isLoading() && !leaveState.isSuccess();
     }
 
-    public void joinClass(@NonNull JoinClassRequest request) {
-        executeCall(
-                classRepository.joinClass(request),
-                joinClassState,
-                "Không thể tham gia lớp học. Vui lòng kiểm tra mã lớp."
-        );
+    public void leaveClass() {
+        if (canLeave()) {
+            executeMembershipChange(classRepository.leaveClass(lastClassId), leaveClassState);
+        }
     }
 
-    public void resetJoinClassState() {
-        dispatchState(joinClassState, UiState.idle());
+    void consumeLeaveClassResult() {
+        leaveClassState.setValue(UiState.idle());
     }
 
     public void loadClassGrades(@NonNull String classId) {

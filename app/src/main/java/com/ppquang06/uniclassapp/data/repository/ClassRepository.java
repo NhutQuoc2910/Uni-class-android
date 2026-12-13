@@ -1,48 +1,53 @@
 package com.ppquang06.uniclassapp.data.repository;
 
 import android.content.Context;
-import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.MutableLiveData;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonObject;
 import com.ppquang06.uniclassapp.data.api.ApiClient;
 import com.ppquang06.uniclassapp.data.api.UserClassApiService;
 import com.ppquang06.uniclassapp.data.local.UniClassDatabase;
+import com.ppquang06.uniclassapp.utils.SessionManager;
 import com.ppquang06.uniclassapp.data.local.dao.AssignmentDao;
 import com.ppquang06.uniclassapp.data.local.dao.ClassDao;
 import com.ppquang06.uniclassapp.data.local.entity.AssignmentEntity;
 import com.ppquang06.uniclassapp.data.local.entity.ClassEntity;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
-import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
+import com.ppquang06.uniclassapp.data.model.request.AddClassStudentRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
-import com.ppquang06.uniclassapp.data.model.request.JoinClassRequest;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassGradesResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassScheduleItem;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
+import com.ppquang06.uniclassapp.data.model.response.SemesterItem;
+import com.ppquang06.uniclassapp.data.model.response.OpenCourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.data.model.response.ScheduleExceptionItem;
 import com.ppquang06.uniclassapp.ui.common.UiState;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import okhttp3.MultipartBody;
+import okhttp3.Request;
 import okhttp3.RequestBody;
-import okhttp3.ResponseBody;
+import okio.Timeout;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -59,17 +64,25 @@ public class ClassRepository extends BaseRepository {
     @Nullable
     private final AssignmentDao assignmentDao;
     private final Executor executor;
+    private final BooleanSupplier currentSession;
+    private final ClassCacheVersions cacheVersions;
+    private final AtomicLong latestClassListRequest = new AtomicLong();
     private final AtomicLong latestClassDetailRequest = new AtomicLong();
     @Nullable
     private final UniClassDatabase database;
 
     public ClassRepository(@NonNull Context context) {
-        UniClassDatabase db = UniClassDatabase.getInstance(context);
-        this.apiService = ApiClient.getUserClassApiService(context);
-        this.classDao = db.classDao();
-        this.assignmentDao = db.assignmentDao();
+        SessionManager manager = SessionManager.getInstance(context);
+        SessionManager.AuthSnapshot auth = manager.captureAuth();
+        String accountKey = UniClassDatabase.accountKey(auth);
+        UniClassDatabase db = UniClassDatabase.getInstance(context, accountKey);
+        this.apiService = ApiClient.getScopedUserClassApiService(context, auth);
+        this.currentSession = () -> manager.isCurrent(auth);
+        this.classDao = db == null ? null : db.classDao();
+        this.assignmentDao = db == null ? null : db.assignmentDao();
         this.executor = UniClassDatabase.databaseWriteExecutor;
         this.database = db;
+        this.cacheVersions = ClassCacheVersions.forStore(classDao, context.getApplicationContext(), accountKey);
     }
 
     public ClassRepository(@NonNull UserClassApiService apiService) {
@@ -86,43 +99,211 @@ public class ClassRepository extends BaseRepository {
                            @Nullable ClassDao classDao,
                            @Nullable AssignmentDao assignmentDao,
                            @NonNull Executor executor) {
+        this(apiService, classDao, assignmentDao, executor, null, () -> true);
+    }
+
+    ClassRepository(@NonNull UserClassApiService apiService, @Nullable ClassDao classDao,
+                    @Nullable AssignmentDao assignmentDao, @NonNull Executor executor,
+                    @Nullable UniClassDatabase database, BooleanSupplier currentSession) {
         this.apiService = apiService;
+        this.currentSession = currentSession;
         this.classDao = classDao;
         this.assignmentDao = assignmentDao;
         this.executor = executor != null ? executor : Runnable::run;
-        this.database = null;
+        this.database = database;
+        this.cacheVersions = ClassCacheVersions.forStore(classDao != null ? classDao : assignmentDao);
     }
 
     public Call<ApiResponse<List<CourseClassItem>>> getClasses() {
-        return apiService.getClasses();
+        return getClasses(null);
+    }
+
+    public Call<ApiResponse<List<CourseClassItem>>> getClasses(@Nullable String semesterId) {
+        return apiService.getClasses(semesterId);
+    }
+
+    public Call<ApiResponse<List<SemesterItem>>> getSemesters() {
+        return apiService.getSemesters();
+    }
+
+    public Call<ApiResponse<List<OpenCourseClassItem>>> getOpenClasses(@Nullable String query,
+                                                                     @Nullable String semesterId) {
+        return apiService.getOpenClasses(query, semesterId);
+    }
+
+    public Call<ApiResponse<CourseClassItem>> enrollClass(@NonNull String classId) {
+        Call<ApiResponse<CourseClassItem>> call = apiService.enrollClass(classId);
+        return membershipCall(call, classId, result -> {
+            ClassEntity item = ClassEntity.fromCourseClassItem(result);
+            if (classDao != null && item != null) classDao.insertClass(item);
+        });
+    }
+
+    public Call<ApiResponse<Void>> leaveClass(@NonNull String classId) {
+        String requestId = UUID.randomUUID().toString();
+        Call<ApiResponse<Void>> call = apiService.leaveClass(classId, requestId);
+        return call == null ? null : new MembershipCall<>(call, classId, ignored -> {
+            clearCachedClass(classId);
+            if (assignmentDao != null) assignmentDao.clearUnassigned();
+        }, requestId);
+    }
+
+    private <T> Call<ApiResponse<T>> membershipCall(@Nullable Call<ApiResponse<T>> call, String classId,
+                                                    Consumer<T> updateCache) {
+        return call == null ? null : new MembershipCall<>(call, classId, updateCache, null);
+    }
+
+    private final class MembershipCall<T> implements Call<ApiResponse<T>> {
+        private final Call<ApiResponse<T>> delegate;
+        private final String classId;
+        private final Consumer<T> updateCache;
+        @Nullable private final String leaveRequestId;
+        private final boolean enrolling;
+        private long enrollingVersion;
+
+        MembershipCall(Call<ApiResponse<T>> delegate, String classId, Consumer<T> updateCache,
+                       @Nullable String leaveRequestId) {
+            this.delegate = delegate;
+            this.classId = classId;
+            this.updateCache = updateCache;
+            this.leaveRequestId = leaveRequestId;
+            this.enrolling = leaveRequestId == null;
+        }
+
+        private boolean succeeded(Response<ApiResponse<T>> response) {
+            return response.isSuccessful() && response.body() != null && response.body().isSuccess();
+        }
+
+        private void prepare() throws IOException {
+            if (!currentSession.getAsBoolean()) throw new IOException("Phiên đăng nhập đã thay đổi");
+            if (leaveRequestId != null) {
+                cacheVersions.beginLeave(classId, leaveRequestId);
+            } else {
+                synchronized (cacheVersions) {
+                    if (cacheVersions.hasUnresolvedLeave(classId)) {
+                        throw new IOException("Vui lòng làm mới danh sách lớp trước khi ghi danh lại");
+                    }
+                    enrollingVersion = cacheVersions.snapshot(classId);
+                }
+            }
+        }
+
+        private void settle(@Nullable Response<ApiResponse<T>> response) {
+            synchronized (cacheVersions) {
+                if (!enrolling) cacheVersions.endLeave(classId);
+                if (!currentSession.getAsBoolean()) return;
+                if (enrolling && enrollingVersion != cacheVersions.snapshot(classId)) return;
+                try {
+                    if (response != null && succeeded(response)) {
+                        if (enrolling) {
+                            // Membership is confirmed by the server even if Room is unavailable.
+                            try {
+                                cacheVersions.allow(classId);
+                            } catch (IOException error) {
+                                Log.e("ClassRepository", "Lỗi khi khôi phục lớp học ngoại tuyến", error);
+                            }
+                        } else {
+                            cacheVersions.confirmLeaveApplied(classId);
+                        }
+                        runCacheTransaction(() -> {
+                            if (!currentSession.getAsBoolean()) return;
+                            updateCache.accept(response.body().getData());
+                            if (!currentSession.getAsBoolean()) throw new CancellationException();
+                        });
+                    } else if (!enrolling && response != null && response.code() == 400) {
+                        // An ordinary policy rejection is definitive. 409 includes cancelled/replayed keys.
+                        cacheVersions.allow(classId);
+                    }
+                } catch (CancellationException ignored) {
+                    // Leaving the session rolls back the Room transaction.
+                } catch (Exception e) {
+                    Log.e("ClassRepository", "Lỗi khi cập nhật cache thành viên lớp học", e);
+                } finally {
+                    if (!enrolling || response != null && succeeded(response)) {
+                        cacheVersions.membershipChanged(classId);
+                    }
+                }
+            }
+        }
+
+        @Override
+        public void enqueue(Callback<ApiResponse<T>> callback) {
+            executor.execute(() -> {
+                try {
+                    prepare();
+                } catch (IOException error) {
+                    runOnMain(() -> callback.onFailure(this, error));
+                    return;
+                }
+                delegate.enqueue(new Callback<ApiResponse<T>>() {
+                    @Override
+                    public void onResponse(Call<ApiResponse<T>> ignored, Response<ApiResponse<T>> response) {
+                        executor.execute(() -> {
+                            settle(response);
+                            runOnMain(() -> {
+                                if (!currentSession.getAsBoolean()) return;
+                                if (succeeded(response) && enrolling) refreshCachedRoster();
+                                callback.onResponse(MembershipCall.this, response);
+                            });
+                        });
+                    }
+
+                    @Override
+                    public void onFailure(Call<ApiResponse<T>> ignored, Throwable error) {
+                        executor.execute(() -> {
+                            settle(null);
+                            runOnMain(() -> {
+                                if (currentSession.getAsBoolean()) callback.onFailure(MembershipCall.this, error);
+                            });
+                        });
+                    }
+                });
+            });
+        }
+
+        @Override
+        public Response<ApiResponse<T>> execute() throws IOException {
+            prepare();
+            Response<ApiResponse<T>> response;
+            try {
+                response = delegate.execute();
+            } catch (IOException error) {
+                settle(null);
+                throw error;
+            }
+            settle(response);
+            if (succeeded(response) && enrolling) runOnMain(ClassRepository.this::refreshCachedRoster);
+            return response;
+        }
+
+        @Override public Call<ApiResponse<T>> clone() {
+            return new MembershipCall<>(delegate.clone(), classId, updateCache, leaveRequestId);
+        }
+        @Override public boolean isExecuted() { return delegate.isExecuted(); }
+        @Override public void cancel() { delegate.cancel(); }
+        @Override public boolean isCanceled() { return delegate.isCanceled(); }
+        @Override public Request request() { return delegate.request(); }
+        @Override public Timeout timeout() { return delegate.timeout(); }
     }
 
     public Call<ApiResponse<ClassDetailResponse>> getClassDetail(String classId) {
         return apiService.getClassDetail(classId);
     }
 
-    public Call<ApiResponse<CourseClassItem>> joinClass(JoinClassRequest request) {
-        return apiService.joinClass(request);
-    }
-
-    public Call<ApiResponse<CourseClassItem>> createClass(CreateClassRequest request) {
-        return apiService.createClass(request);
-    }
-
-    public Call<ApiResponse<CourseClassItem>> archiveClass(String classId) {
-        return apiService.archiveClass(classId);
-    }
-
-    public Call<ApiResponse<Void>> deleteClass(String classId) {
-        return apiService.deleteClass(classId);
-    }
-
     public Call<ApiResponse<List<ClassMemberItemResponse>>> getClassMembers(String classId) {
         return apiService.getClassMembers(classId);
     }
 
-    public Call<ApiResponse<Void>> removeClassMember(String classId, String studentId) {
-        return apiService.removeClassMember(classId, studentId);
+    public Call<ApiResponse<Void>> addClassStudent(String classId, AddClassStudentRequest request) {
+        return membershipCall(apiService.addClassStudent(classId, request), classId, ignored -> {
+            if (classDao == null) return;
+            ClassEntity cached = classDao.getClassById(classId);
+            if (cached != null) {
+                // The server's response has no member count. Wait for the authoritative refresh.
+                cached.setEnrolledCount(-1);
+                classDao.insertClass(cached);
+            }
+        });
     }
 
     public Call<ApiResponse<ClassDetailResponse.MaterialItem>> createMaterial(String classId,
@@ -192,29 +373,41 @@ public class ClassRepository extends BaseRepository {
      */
     public void fetchClassesOfflineFirst(@NonNull MutableLiveData<UiState<List<CourseClassItem>>> liveData,
                                          @Nullable Set<Call<?>> activeCalls) {
+        if (!currentSession.getAsBoolean()) return;
+        long version = cacheVersions.snapshot(null);
+        long request = latestClassListRequest.incrementAndGet();
+        BooleanSupplier currentRequest = () -> currentSession.getAsBoolean() && version == cacheVersions.snapshot(null)
+                && request == latestClassListRequest.get();
         final List<CourseClassItem> previousData = liveData.getValue() != null ? liveData.getValue().getData() : null;
         dispatchState(liveData, UiState.loading(classDao == null ? previousData : null));
+
+        Runnable retryInvalidated = () -> runOnMain(() -> {
+            if (currentSession.getAsBoolean() && request == latestClassListRequest.get()
+                    && version != cacheVersions.snapshot(null)) {
+                fetchClassesOfflineFirst(liveData, activeCalls);
+            }
+        });
 
         final AtomicBoolean networkCompleted = new AtomicBoolean(false);
         if (classDao != null) {
             executor.execute(() -> {
-                if (networkCompleted.get()) {
+                if (networkCompleted.get() || !currentRequest.getAsBoolean()) {
                     return;
                 }
                 List<CourseClassItem> cached = getCachedCourseClasses();
                 if (!cached.isEmpty() && !networkCompleted.get()) {
                     UiState<List<CourseClassItem>> current = liveData.getValue();
                     if (current == null || current.isLoading()) {
-                        dispatchState(liveData, UiState.loading(cached));
+                        dispatchIfCurrent(liveData, UiState.loading(cached), currentRequest);
                     }
                 }
             });
         }
 
-        Call<ApiResponse<List<CourseClassItem>>> call = apiService.getClasses();
+        Call<ApiResponse<List<CourseClassItem>>> call = getClasses();
         if (call == null) {
             networkCompleted.set(true);
-            emitCachedClassesOnError(liveData, "Không thể tải danh sách lớp học", null, previousData);
+            emitCachedClassesOnError(liveData, "Không thể tải danh sách lớp học", null, previousData, currentRequest, retryInvalidated, null);
             return;
         }
         if (activeCalls != null) {
@@ -228,7 +421,9 @@ public class ClassRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled()) {
+                if (c.isCanceled()) return;
+                if (!currentRequest.getAsBoolean()) {
+                    retryInvalidated.run();
                     return;
                 }
                 networkCompleted.set(true);
@@ -237,21 +432,41 @@ public class ClassRepository extends BaseRepository {
                         && response.body().getData() != null) {
                     final List<CourseClassItem> freshClasses = response.body().getData();
                     executor.execute(() -> {
-                        if (c.isCanceled()) {
-                            return;
+                        long reconciledVersion;
+                        synchronized (cacheVersions) {
+                            if (c.isCanceled()) return;
+                            if (!currentRequest.getAsBoolean()) {
+                                retryInvalidated.run();
+                                return;
+                            }
+                            try {
+                                runCacheTransaction(() -> replaceCachedClasses(freshClasses));
+                                cacheVersions.reconcileRoster(freshClasses);
+                            } catch (Exception e) {
+                                Log.e("ClassRepository", "Lỗi khi lưu danh sách lớp học vào Room DB", e);
+                            }
+                            reconciledVersion = cacheVersions.snapshot(null);
                         }
-                        try {
-                            runCacheTransaction(() -> replaceCachedClasses(freshClasses));
-                        } catch (Exception e) {
-                            Log.e("ClassRepository", "Lỗi khi lưu danh sách lớp học vào Room DB", e);
-                        }
-                        if (!c.isCanceled()) {
-                            dispatchState(liveData, UiState.success(freshClasses));
-                        }
+                        runOnMain(() -> {
+                            if (c.isCanceled()) return;
+                            if (currentSession.getAsBoolean() && request == latestClassListRequest.get()
+                                    && reconciledVersion == cacheVersions.snapshot(null)) {
+                                dispatchState(liveData, UiState.success(visibleCourses(freshClasses)));
+                            } else {
+                                retryInvalidated.run();
+                            }
+                        });
+                        recoverPendingLeaves(() -> {
+                            if (request == latestClassListRequest.get() && !c.isCanceled()) {
+                                fetchClassesOfflineFirst(liveData, activeCalls);
+                            } else {
+                                refreshCachedRoster();
+                            }
+                        });
                     });
                 } else {
                     String errorMessage = extractErrorMessage(response, "Không thể tải danh sách lớp học");
-                    emitCachedClassesOnError(liveData, errorMessage, null, previousData);
+                    emitCachedClassesOnError(liveData, errorMessage, null, previousData, currentRequest, retryInvalidated, c);
                 }
             }
 
@@ -260,7 +475,9 @@ public class ClassRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled()) {
+                if (c.isCanceled()) return;
+                if (!currentRequest.getAsBoolean()) {
+                    retryInvalidated.run();
                     return;
                 }
                 networkCompleted.set(true);
@@ -268,8 +485,47 @@ public class ClassRepository extends BaseRepository {
                 String errorMessage = (t.getMessage() != null && !t.getMessage().trim().isEmpty())
                         ? t.getMessage()
                         : "Lỗi kết nối máy chủ";
-                emitCachedClassesOnError(liveData, errorMessage, t, previousData);
+                emitCachedClassesOnError(liveData, errorMessage, t, previousData, currentRequest, retryInvalidated, c);
             }
+        });
+    }
+
+    private void refreshCachedRoster() {
+        if (classDao != null && currentSession.getAsBoolean()) {
+            new ClassRepository(apiService, classDao, assignmentDao, executor, database, currentSession)
+                    .fetchClassesOfflineFirst(new MutableLiveData<>(), null);
+        }
+    }
+
+    private void recoverPendingLeaves(Runnable reloadRoster) {
+        if (!currentSession.getAsBoolean()) return;
+        cacheVersions.startLeaveRecovery().forEach((classId, requestId) -> {
+            Call<ApiResponse<String>> resolution = apiService.cancelLeaveRequest(requestId);
+            if (resolution == null) {
+                cacheVersions.finishLeaveRecovery(classId, requestId, null);
+                return;
+            }
+            resolution.enqueue(new Callback<ApiResponse<String>>() {
+                @Override
+                public void onResponse(@NonNull Call<ApiResponse<String>> call,
+                                       @NonNull Response<ApiResponse<String>> response) {
+                    ApiResponse<String> body = response.body();
+                    String outcome = currentSession.getAsBoolean() && response.isSuccessful()
+                            && body != null && body.isSuccess() ? body.getData() : null;
+                    executor.execute(() -> {
+                        if (cacheVersions.finishLeaveRecovery(classId, requestId,
+                                currentSession.getAsBoolean() ? outcome : null)) {
+                            // Only a roster dispatched after the server settles this request may restore the class.
+                            runOnMain(reloadRoster);
+                        }
+                    });
+                }
+
+                @Override
+                public void onFailure(@NonNull Call<ApiResponse<String>> call, @NonNull Throwable failure) {
+                    executor.execute(() -> cacheVersions.finishLeaveRecovery(classId, requestId, null));
+                }
+            });
         });
     }
 
@@ -283,21 +539,37 @@ public class ClassRepository extends BaseRepository {
     public void fetchClassDetailOfflineFirst(@NonNull String classId,
                                              @NonNull MutableLiveData<UiState<ClassDetailResponse>> liveData,
                                              @Nullable Set<Call<?>> activeCalls) {
-        final long request = latestClassDetailRequest.incrementAndGet();
-        final ClassDetailResponse previousData = liveData.getValue() != null ? liveData.getValue().getData() : null;
+        if (!currentSession.getAsBoolean()) return;
+        long version = cacheVersions.snapshot(classId);
+        long request = latestClassDetailRequest.incrementAndGet();
+        BooleanSupplier currentRequest = () -> currentSession.getAsBoolean() && version == cacheVersions.snapshot(classId)
+                && request == latestClassDetailRequest.get();
+        final ClassDetailResponse previousData = liveData.getValue() == null || cacheVersions.excludes(classId)
+                ? null : liveData.getValue().getData();
         dispatchState(liveData, UiState.loading(previousData));
+
+        Runnable finishInvalidated = () -> runOnMain(() -> {
+            if (currentSession.getAsBoolean() && request == latestClassDetailRequest.get()
+                    && version != cacheVersions.snapshot(classId)) {
+                if (cacheVersions.excludes(classId)) {
+                    dispatchState(liveData, UiState.error("Không thể tải lớp học", 403, null));
+                } else {
+                    fetchClassDetailOfflineFirst(classId, liveData, activeCalls);
+                }
+            }
+        });
 
         final AtomicBoolean networkCompleted = new AtomicBoolean(false);
         if (previousData == null && (classDao != null || assignmentDao != null)) {
             executor.execute(() -> {
-                if (networkCompleted.get() || request != latestClassDetailRequest.get()) {
+                if (networkCompleted.get() || !currentRequest.getAsBoolean()) {
                     return;
                 }
                 ClassDetailResponse cachedDetail = buildCachedClassDetail(classId);
-                if (cachedDetail != null && !networkCompleted.get() && request == latestClassDetailRequest.get()) {
+                if (cachedDetail != null && !networkCompleted.get() && currentRequest.getAsBoolean()) {
                     UiState<ClassDetailResponse> current = liveData.getValue();
                     if (current == null || current.isLoading()) {
-                        dispatchState(liveData, UiState.loading(cachedDetail));
+                        dispatchIfCurrent(liveData, UiState.loading(cachedDetail), currentRequest);
                     }
                 }
             });
@@ -306,7 +578,8 @@ public class ClassRepository extends BaseRepository {
         Call<ApiResponse<ClassDetailResponse>> call = apiService.getClassDetail(classId);
         if (call == null) {
             networkCompleted.set(true);
-            emitCachedClassDetailOnError(classId, liveData, "Không thể tải thông tin lớp học", null, previousData, request);
+            emitCachedClassDetailOnError(classId, liveData, "Không thể tải thông tin lớp học", null,
+                    previousData, currentRequest, finishInvalidated);
             return;
         }
         if (activeCalls != null) {
@@ -320,7 +593,9 @@ public class ClassRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled() || request != latestClassDetailRequest.get()) {
+                if (c.isCanceled()) return;
+                if (!currentRequest.getAsBoolean()) {
+                    finishInvalidated.run();
                     return;
                 }
                 networkCompleted.set(true);
@@ -329,91 +604,47 @@ public class ClassRepository extends BaseRepository {
                         && response.body().getData() != null) {
                     final ClassDetailResponse detail = response.body().getData();
                     executor.execute(() -> {
-                        if (c.isCanceled() || request != latestClassDetailRequest.get()) {
-                            return;
-                        }
-                        String effectiveClassId = (detail.getId() != null && !detail.getId().isEmpty())
-                                ? detail.getId()
-                                : classId;
-
-                        if (classDao != null && effectiveClassId != null) {
-                            try {
-                                ClassEntity existing = classDao.getClassById(effectiveClassId);
-                                ClassEntity classEntity = new ClassEntity();
-                                classEntity.setId(effectiveClassId);
-                                classEntity.setCode(detail.getCode() != null ? detail.getCode()
-                                        : (existing != null ? existing.getCode() : null));
-                                classEntity.setName(detail.getName() != null ? detail.getName()
-                                        : (existing != null ? existing.getName() : null));
-                                classEntity.setSemester(detail.getSemester() != null ? detail.getSemester()
-                                        : (existing != null ? existing.getSemester() : null));
-                                classEntity.setRoom(detail.getRoom() != null ? detail.getRoom()
-                                        : (existing != null ? existing.getRoom() : null));
-                                classEntity.setLecturerName(detail.getLecturerName() != null ? detail.getLecturerName()
-                                        : (existing != null ? existing.getLecturerName() : null));
-                                classEntity.setInviteCode(detail.getInviteCode() != null ? detail.getInviteCode()
-                                        : (existing != null ? existing.getInviteCode() : null));
-                                classEntity.setStatus(existing != null && existing.getStatus() != null
-                                        ? existing.getStatus() : "ACTIVE");
-                                classEntity.setProgress(existing != null ? existing.getProgress()
-                                        : detail.getAttendanceRate());
-                                classEntity.setEnrolledCount(detail.getEnrolledCount());
-                                classEntity.setUpdatedAt(System.currentTimeMillis());
-                                classDao.insertClass(classEntity);
-                            } catch (Exception e) {
-                                Log.e("ClassRepository", "Lỗi khi lưu chi tiết lớp học vào Room DB (classId=" + effectiveClassId + ")", e);
+                        synchronized (cacheVersions) {
+                            if (c.isCanceled()) return;
+                            if (!currentRequest.getAsBoolean()) {
+                                finishInvalidated.run();
+                                return;
                             }
+                            if (!cacheVersions.excludes(classId)) cacheClassDetail(classId, detail);
                         }
-
-                        if (assignmentDao != null && effectiveClassId != null) {
-                            try {
-                                assignmentDao.clearByClass(effectiveClassId);
-                                List<ClassDetailResponse.ClassAssignmentItem> items = detail.getAssignments();
-                                if (items != null && !items.isEmpty()) {
-                                    List<AssignmentEntity> assignmentEntities = new ArrayList<>();
-                                    for (ClassDetailResponse.ClassAssignmentItem item : items) {
-                                        AssignmentEntity entity = AssignmentEntity.fromClassAssignmentItem(
-                                                effectiveClassId,
-                                                detail.getName(),
-                                                item
-                                        );
-                                        if (entity != null) {
-                                            assignmentEntities.add(entity);
-                                        }
-                                    }
-                                    if (!assignmentEntities.isEmpty()) {
-                                        assignmentDao.insertAssignments(assignmentEntities);
-                                    }
-                                }
-                            } catch (Exception e) {
-                                Log.e("ClassRepository", "Lỗi khi lưu danh sách bài tập vào Room DB (classId=" + effectiveClassId + ")", e);
+                        runOnMain(() -> {
+                            if (c.isCanceled()) return;
+                            if (currentRequest.getAsBoolean()) {
+                                dispatchState(liveData, UiState.success(detail));
+                            } else {
+                                finishInvalidated.run();
                             }
-                        }
-
-                        if (!c.isCanceled() && request == latestClassDetailRequest.get()) {
-                            dispatchState(liveData, UiState.success(detail));
-                        }
+                        });
                     });
                 } else {
                     String errorMessage = extractErrorMessage(response, "Không thể tải thông tin lớp học");
                     int status = response.code();
                     if (status == 403 || status == 404) {
                         executor.execute(() -> {
-                            if (request != latestClassDetailRequest.get()) {
-                                return;
+                            synchronized (cacheVersions) {
+                                if (!currentRequest.getAsBoolean()) {
+                                    finishInvalidated.run();
+                                    return;
+                                }
+                                try {
+                                    runCacheTransaction(() -> clearCachedClass(classId));
+                                } catch (Exception e) {
+                                    Log.e("ClassRepository", "Lỗi khi xóa cache lớp học", e);
+                                }
                             }
-                            try {
-                                runCacheTransaction(() -> {
-                                    if (classDao != null) classDao.deleteClass(classId);
-                                    if (assignmentDao != null) assignmentDao.clearByClass(classId);
-                                });
-                            } catch (Exception e) {
-                                Log.e("ClassRepository", "Lỗi khi xóa cache lớp học", e);
-                            }
-                            dispatchState(liveData, UiState.error(errorMessage, status, null));
+                            runOnMain(() -> {
+                                if (currentRequest.getAsBoolean()) dispatchState(liveData, UiState.error(errorMessage, status, null));
+                                else finishInvalidated.run();
+                            });
                         });
                     } else {
-                        emitCachedClassDetailOnError(classId, liveData, errorMessage, null, previousData, request);
+                        emitCachedClassDetailOnError(classId, liveData, errorMessage, null,
+                                previousData, currentRequest, finishInvalidated);
                     }
                 }
             }
@@ -423,7 +654,9 @@ public class ClassRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled() || request != latestClassDetailRequest.get()) {
+                if (c.isCanceled()) return;
+                if (!currentRequest.getAsBoolean()) {
+                    finishInvalidated.run();
                     return;
                 }
                 networkCompleted.set(true);
@@ -431,8 +664,82 @@ public class ClassRepository extends BaseRepository {
                 String errorMessage = (t.getMessage() != null && !t.getMessage().trim().isEmpty())
                         ? t.getMessage()
                         : "Lỗi kết nối máy chủ";
-                emitCachedClassDetailOnError(classId, liveData, errorMessage, t, previousData, request);
+                emitCachedClassDetailOnError(classId, liveData, errorMessage, t,
+                        previousData, currentRequest, finishInvalidated);
             }
+        });
+    }
+
+    private void cacheClassDetail(String classId, ClassDetailResponse detail) {
+        String effectiveClassId = (detail.getId() != null && !detail.getId().isEmpty())
+                ? detail.getId()
+                : classId;
+
+        if (classDao != null && effectiveClassId != null) {
+            try {
+                ClassEntity existing = classDao.getClassById(effectiveClassId);
+                ClassEntity classEntity = new ClassEntity();
+                classEntity.setId(effectiveClassId);
+                classEntity.setCode(detail.getCode() != null ? detail.getCode()
+                        : (existing != null ? existing.getCode() : null));
+                classEntity.setName(detail.getName() != null ? detail.getName()
+                        : (existing != null ? existing.getName() : null));
+                classEntity.setSemester(detail.getSemester() != null ? detail.getSemester()
+                        : (existing != null ? existing.getSemester() : null));
+                classEntity.setRoom(detail.getRoom() != null ? detail.getRoom()
+                        : (existing != null ? existing.getRoom() : null));
+                classEntity.setLecturerName(detail.getLecturerName() != null ? detail.getLecturerName()
+                        : (existing != null ? existing.getLecturerName() : null));
+                classEntity.setInviteCode(detail.getInviteCode() != null ? detail.getInviteCode()
+                        : (existing != null ? existing.getInviteCode() : null));
+                classEntity.setStatus(detail.getStatus() != null ? detail.getStatus()
+                        : (existing != null ? existing.getStatus() : "ACTIVE"));
+                classEntity.setProgress(existing != null ? existing.getProgress()
+                        : detail.getAttendanceRate());
+                classEntity.setEnrolledCount(detail.getEnrolledCount());
+                classEntity.setUpdatedAt(System.currentTimeMillis());
+                classDao.insertClass(classEntity);
+            } catch (Exception e) {
+                Log.e("ClassRepository", "Lỗi khi lưu chi tiết lớp học vào Room DB (classId=" + effectiveClassId + ")", e);
+            }
+        }
+
+        if (assignmentDao != null && effectiveClassId != null) {
+            try {
+                assignmentDao.clearByClass(effectiveClassId);
+                List<ClassDetailResponse.ClassAssignmentItem> items = detail.getAssignments();
+                if (items != null && !items.isEmpty()) {
+                    List<AssignmentEntity> assignmentEntities = new ArrayList<>();
+                    for (ClassDetailResponse.ClassAssignmentItem item : items) {
+                        AssignmentEntity entity = AssignmentEntity.fromClassAssignmentItem(
+                                effectiveClassId,
+                                detail.getName(),
+                                item
+                        );
+                        if (entity != null) {
+                            assignmentEntities.add(entity);
+                        }
+                    }
+                    if (!assignmentEntities.isEmpty()) {
+                        assignmentDao.insertAssignments(assignmentEntities);
+                    }
+                }
+            } catch (Exception e) {
+                Log.e("ClassRepository", "Lỗi khi lưu danh sách bài tập vào Room DB (classId=" + effectiveClassId + ")", e);
+            }
+        }
+
+    }
+
+    private void clearCachedClass(String classId) {
+        if (assignmentDao != null) assignmentDao.clearByClass(classId);
+        if (classDao != null) classDao.deleteClass(classId);
+    }
+
+    private <T> void dispatchIfCurrent(MutableLiveData<UiState<T>> liveData, UiState<T> state,
+                                       BooleanSupplier currentRequest) {
+        runOnMain(() -> {
+            if (currentRequest.getAsBoolean()) dispatchState(liveData, state);
         });
     }
 
@@ -472,10 +779,19 @@ public class ClassRepository extends BaseRepository {
     private void emitCachedClassesOnError(@NonNull MutableLiveData<UiState<List<CourseClassItem>>> liveData,
                                           @NonNull String errorMessage,
                                           @Nullable Throwable t,
-                                          @Nullable List<CourseClassItem> previousData) {
+                                          @Nullable List<CourseClassItem> previousData,
+                                          BooleanSupplier currentRequest, Runnable retryInvalidated,
+                                          @Nullable Call<?> call) {
         executor.execute(() -> {
             List<CourseClassItem> fallback = classDao != null ? getCachedCourseClasses() : previousData;
-            dispatchState(liveData, UiState.error(errorMessage, t, fallback));
+            runOnMain(() -> {
+                if (call != null && call.isCanceled()) return;
+                if (currentRequest.getAsBoolean()) {
+                    dispatchState(liveData, UiState.error(errorMessage, t, fallback == null ? null : visibleCourses(fallback)));
+                } else {
+                    retryInvalidated.run();
+                }
+            });
         });
     }
 
@@ -484,21 +800,27 @@ public class ClassRepository extends BaseRepository {
                                               @NonNull String errorMessage,
                                               @Nullable Throwable t,
                                               @Nullable ClassDetailResponse previousData,
-                                              long request) {
+                                              BooleanSupplier currentRequest, Runnable finishInvalidated) {
         executor.execute(() -> {
-            if (request != latestClassDetailRequest.get()) {
+            if (!currentRequest.getAsBoolean()) {
+                finishInvalidated.run();
                 return;
             }
             ClassDetailResponse fallbackDetail = buildCachedClassDetail(classId);
             if (fallbackDetail == null && classDao == null && assignmentDao == null) {
                 fallbackDetail = previousData;
             }
-            dispatchState(liveData, UiState.error(errorMessage, t, fallbackDetail));
+            UiState<ClassDetailResponse> fallback = UiState.error(errorMessage, t, fallbackDetail);
+            runOnMain(() -> {
+                if (currentRequest.getAsBoolean()) dispatchState(liveData, fallback);
+                else finishInvalidated.run();
+            });
         });
     }
 
     @Nullable
     private ClassDetailResponse buildCachedClassDetail(@NonNull String classId) {
+        if (cacheVersions.excludes(classId)) return null;
         ClassEntity cachedClass = null;
         if (classDao != null) {
             try {
@@ -529,6 +851,7 @@ public class ClassRepository extends BaseRepository {
                 fallbackDetail.setRoom(cachedClass.getRoom());
                 fallbackDetail.setLecturerName(cachedClass.getLecturerName());
                 fallbackDetail.setInviteCode(cachedClass.getInviteCode());
+                fallbackDetail.setStatus(cachedClass.getStatus());
                 fallbackDetail.setEnrolledCount(cachedClass.getEnrolledCount());
                 fallbackDetail.setAttendanceRate(cachedClass.getProgress());
             }
@@ -549,6 +872,14 @@ public class ClassRepository extends BaseRepository {
         return null;
     }
 
+    private List<CourseClassItem> visibleCourses(List<CourseClassItem> courses) {
+        List<CourseClassItem> visible = new ArrayList<>();
+        for (CourseClassItem course : courses) {
+            if (course != null && !cacheVersions.excludes(course.getId())) visible.add(course);
+        }
+        return visible;
+    }
+
     @NonNull
     private List<CourseClassItem> getCachedCourseClasses() {
         List<CourseClassItem> result = new ArrayList<>();
@@ -557,7 +888,7 @@ public class ClassRepository extends BaseRepository {
                 List<ClassEntity> entities = classDao.getAllClasses();
                 if (entities != null) {
                     for (ClassEntity entity : entities) {
-                        if (entity != null) {
+                        if (entity != null && !cacheVersions.excludes(entity.getId())) {
                             result.add(entity.toCourseClassItem());
                         }
                     }

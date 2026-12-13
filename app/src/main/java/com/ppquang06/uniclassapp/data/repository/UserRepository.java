@@ -13,6 +13,7 @@ import com.google.gson.JsonObject;
 import com.ppquang06.uniclassapp.data.api.ApiClient;
 import com.ppquang06.uniclassapp.data.api.UserClassApiService;
 import com.ppquang06.uniclassapp.data.local.UniClassDatabase;
+import com.ppquang06.uniclassapp.utils.SessionManager;
 import com.ppquang06.uniclassapp.data.local.dao.AssignmentDao;
 import com.ppquang06.uniclassapp.data.local.dao.ClassDao;
 import com.ppquang06.uniclassapp.data.local.entity.AssignmentEntity;
@@ -32,11 +33,14 @@ import com.ppquang06.uniclassapp.ui.common.UiState;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
@@ -57,16 +61,25 @@ public class UserRepository extends BaseRepository {
     @Nullable
     private final AssignmentDao assignmentDao;
     private final Executor executor;
+    private final BooleanSupplier currentSession;
+    private final ClassCacheVersions cacheVersions;
+    private final AtomicLong newestHomeRequest = new AtomicLong();
+    private long lastHomeVersion;
     @Nullable
     private final UniClassDatabase database;
 
     public UserRepository(@NonNull Context context) {
-        UniClassDatabase db = UniClassDatabase.getInstance(context);
-        this.apiService = ApiClient.getUserClassApiService(context);
-        this.classDao = db.classDao();
-        this.assignmentDao = db.assignmentDao();
+        SessionManager manager = SessionManager.getInstance(context);
+        SessionManager.AuthSnapshot auth = manager.captureAuth();
+        String accountKey = UniClassDatabase.accountKey(auth);
+        UniClassDatabase db = UniClassDatabase.getInstance(context, accountKey);
+        this.apiService = ApiClient.getScopedUserClassApiService(context, auth);
+        this.currentSession = () -> manager.isCurrent(auth);
+        this.classDao = db == null ? null : db.classDao();
+        this.assignmentDao = db == null ? null : db.assignmentDao();
         this.executor = UniClassDatabase.databaseWriteExecutor;
         this.database = db;
+        this.cacheVersions = ClassCacheVersions.forStore(classDao, context.getApplicationContext(), accountKey);
     }
 
     public UserRepository(@NonNull UserClassApiService apiService) {
@@ -78,10 +91,12 @@ public class UserRepository extends BaseRepository {
                           @Nullable AssignmentDao assignmentDao,
                           @NonNull Executor executor) {
         this.apiService = apiService;
+        this.currentSession = () -> true;
         this.classDao = classDao;
         this.assignmentDao = assignmentDao;
         this.executor = executor != null ? executor : Runnable::run;
         this.database = null;
+        this.cacheVersions = ClassCacheVersions.forStore(classDao != null ? classDao : assignmentDao);
     }
 
     public Call<ApiResponse<UserResponse>> getCurrentUser() {
@@ -132,20 +147,34 @@ public class UserRepository extends BaseRepository {
      */
     public void fetchHomeSummaryOfflineFirst(@NonNull MutableLiveData<UiState<HomeSummaryResponse>> liveData,
                                              @Nullable Set<Call<?>> activeCalls) {
-        final HomeSummaryResponse previousData = liveData.getValue() != null ? liveData.getValue().getData() : null;
-        dispatchState(liveData, UiState.loading(previousData));
+        if (!currentSession.getAsBoolean()) return;
+        long version = cacheVersions.homeSnapshot();
+        long request = newestHomeRequest.incrementAndGet();
+        BooleanSupplier current = () -> currentSession.getAsBoolean() && request == newestHomeRequest.get()
+                && version == cacheVersions.homeSnapshot();
+        Runnable retryInvalidated = () -> runOnMain(() -> {
+            if (currentSession.getAsBoolean() && request == newestHomeRequest.get()
+                    && version != cacheVersions.homeSnapshot()) {
+                fetchHomeSummaryOfflineFirst(liveData, activeCalls);
+            }
+        });
+        boolean membershipChanged = version != lastHomeVersion;
+        lastHomeVersion = version;
+        final HomeSummaryResponse previousData = membershipChanged || liveData.getValue() == null
+                ? null : liveData.getValue().getData();
+        dispatchState(liveData, UiState.loading(membershipChanged ? new HomeSummaryResponse() : previousData));
 
         final AtomicBoolean networkCompleted = new AtomicBoolean(false);
         if (previousData == null && (classDao != null || assignmentDao != null)) {
             executor.execute(() -> {
-                if (networkCompleted.get()) {
+                if (networkCompleted.get() || !current.getAsBoolean()) {
                     return;
                 }
                 HomeSummaryResponse cached = buildCachedHomeSummary();
                 if (cached != null && !networkCompleted.get()) {
-                    UiState<HomeSummaryResponse> current = liveData.getValue();
-                    if (current == null || current.isLoading()) {
-                        dispatchState(liveData, UiState.loading(cached));
+                    UiState<HomeSummaryResponse> ui = liveData.getValue();
+                    if (ui == null || ui.isLoading()) {
+                        dispatchHomeIfCurrent(liveData, UiState.loading(cached), current, () -> {});
                     }
                 }
             });
@@ -154,7 +183,7 @@ public class UserRepository extends BaseRepository {
         Call<ApiResponse<HomeSummaryResponse>> call = apiService.getHomeSummary();
         if (call == null) {
             networkCompleted.set(true);
-            emitFallbackHomeSummaryOnError(liveData, "Không thể tải dữ liệu trang chủ", null, previousData);
+            emitFallbackHomeSummaryOnError(liveData, "Không thể tải dữ liệu trang chủ", null, previousData, current, retryInvalidated);
             return;
         }
         if (activeCalls != null) {
@@ -168,7 +197,9 @@ public class UserRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled()) {
+                if (c.isCanceled()) return;
+                if (!current.getAsBoolean()) {
+                    retryInvalidated.run();
                     return;
                 }
                 networkCompleted.set(true);
@@ -177,26 +208,41 @@ public class UserRepository extends BaseRepository {
                         && response.body().getData() != null) {
                     final HomeSummaryResponse data = response.body().getData();
                     executor.execute(() -> {
-                        if (c.isCanceled()) {
-                            return;
-                        }
-                        try {
-                            if (database != null) {
-                                database.runInTransaction(() -> cacheHomeSummary(data));
-                            } else {
-                                cacheHomeSummary(data);
+                        synchronized (cacheVersions) {
+                            if (c.isCanceled()) return;
+                            if (!current.getAsBoolean()) {
+                                retryInvalidated.run();
+                                return;
                             }
-                        } catch (Exception e) {
-                            Log.e("HomeRepository", "Lỗi khi lưu dữ liệu trang chủ vào Room DB", e);
+                            HomeSummaryResponse visible = cacheVersions.visibleHome(data);
+                            // Pending leave only affects what is shown until the server confirms the outcome.
+                            cacheVersions.saveHomeSummary(data);
+                            try {
+                                boolean needsClassSync = cacheVersions.hasUnresolvedLeaves() || hasMissingActiveCourses(visible);
+                                if (database != null) {
+                                    database.runInTransaction(() -> cacheHomeSummary(visible));
+                                } else {
+                                    cacheHomeSummary(visible);
+                                }
+                                if (needsClassSync) {
+                                    runOnMain(() -> {
+                                        if (current.getAsBoolean()) {
+                                            new ClassRepository(apiService, classDao, assignmentDao, executor,
+                                                    database, currentSession)
+                                                    .fetchClassesOfflineFirst(new MutableLiveData<>(), null);
+                                        }
+                                    });
+                                }
+                            } catch (Exception e) {
+                                Log.e("HomeRepository", "Lỗi khi lưu dữ liệu trang chủ vào Room DB", e);
+                            }
                         }
-
-                        if (!c.isCanceled()) {
-                            dispatchState(liveData, UiState.success(data));
-                        }
+                        if (!c.isCanceled()) dispatchHomeIfCurrent(liveData,
+                                UiState.success(cacheVersions.visibleHome(data)), current, retryInvalidated);
                     });
                 } else {
                     String errorMessage = extractErrorMessage(response, "Không thể tải dữ liệu trang chủ");
-                    emitFallbackHomeSummaryOnError(liveData, errorMessage, null, previousData);
+                    emitFallbackHomeSummaryOnError(liveData, errorMessage, null, previousData, current, retryInvalidated);
                 }
             }
 
@@ -205,7 +251,9 @@ public class UserRepository extends BaseRepository {
                 if (activeCalls != null) {
                     activeCalls.remove(c);
                 }
-                if (c.isCanceled()) {
+                if (c.isCanceled()) return;
+                if (!current.getAsBoolean()) {
+                    retryInvalidated.run();
                     return;
                 }
                 networkCompleted.set(true);
@@ -213,7 +261,19 @@ public class UserRepository extends BaseRepository {
                 String errorMessage = (t.getMessage() != null && !t.getMessage().trim().isEmpty())
                         ? t.getMessage()
                         : "Lỗi kết nối máy chủ";
-                emitFallbackHomeSummaryOnError(liveData, errorMessage, t, previousData);
+                emitFallbackHomeSummaryOnError(liveData, errorMessage, t, previousData, current, retryInvalidated);
+            }
+        });
+    }
+
+    private void dispatchHomeIfCurrent(MutableLiveData<UiState<HomeSummaryResponse>> liveData,
+                                       UiState<HomeSummaryResponse> state, BooleanSupplier current,
+                                       Runnable retryInvalidated) {
+        runOnMain(() -> {
+            if (current.getAsBoolean()) {
+                dispatchState(liveData, state);
+            } else {
+                retryInvalidated.run();
             }
         });
     }
@@ -222,30 +282,18 @@ public class UserRepository extends BaseRepository {
         Map<String, String> classIdsByName = new HashMap<>();
         if (summary.getCourses() != null) {
             List<ClassEntity> classes = new ArrayList<>();
-            List<String> classIds = new ArrayList<>();
             for (CourseClassItem item : summary.getCourses()) {
                 ClassEntity entity = ClassEntity.fromCourseClassItem(item);
                 if (entity != null) {
                     classes.add(entity);
-                    classIds.add(entity.getId());
                     if (entity.getName() != null) {
                         classIdsByName.merge(entity.getName(), entity.getId(),
                                 (first, next) -> first.equals(next) ? first : "");
                     }
                 }
             }
-            if (assignmentDao != null) {
-                if (classIds.isEmpty()) {
-                    assignmentDao.clearAll();
-                } else {
-                    assignmentDao.clearMissingClasses(classIds);
-                }
-            }
-            if (classDao != null) {
-                classDao.clearClasses();
-                if (!classes.isEmpty()) {
-                    classDao.insertClasses(classes);
-                }
+            if (classDao != null && !classes.isEmpty()) {
+                classDao.insertClasses(classes);
             }
         }
         if (assignmentDao != null && summary.getDueSoonAssignments() != null) {
@@ -253,11 +301,12 @@ public class UserRepository extends BaseRepository {
             for (AssignmentItem item : summary.getDueSoonAssignments()) {
                 AssignmentEntity entity = AssignmentEntity.fromAssignmentItem(item);
                 if (entity != null) {
-                    String classId = classIdsByName.get(entity.getClassName());
+                    String classId = item.getClassId() != null ? item.getClassId()
+                            : classIdsByName.get(entity.getClassName());
                     if (classId != null && !classId.isEmpty()) {
                         entity.setClassId(classId);
+                        assignments.add(entity);
                     }
-                    assignments.add(entity);
                 }
             }
             if (!assignments.isEmpty()) {
@@ -266,30 +315,51 @@ public class UserRepository extends BaseRepository {
         }
     }
 
+    private boolean hasMissingActiveCourses(HomeSummaryResponse summary) {
+        if (classDao == null || summary.getCourses() == null) return false;
+
+        Set<String> activeIds = new HashSet<>();
+        for (CourseClassItem item : summary.getCourses()) {
+            if (item != null) activeIds.add(item.getId());
+        }
+        // The home response omits archived classes. Use the complete list to reconcile omissions.
+        for (ClassEntity cached : classDao.getAllClasses()) {
+            if (!"ARCHIVED".equalsIgnoreCase(cached.getStatus()) && !activeIds.contains(cached.getId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void emitFallbackHomeSummaryOnError(@NonNull MutableLiveData<UiState<HomeSummaryResponse>> liveData,
                                                 @NonNull String errorMessage,
                                                 @Nullable Throwable t,
-                                                @Nullable HomeSummaryResponse previousData) {
+                                                @Nullable HomeSummaryResponse previousData,
+                                                BooleanSupplier current, Runnable retryInvalidated) {
         executor.execute(() -> {
             HomeSummaryResponse fallback = buildCachedHomeSummary();
             if (fallback == null) {
-                UiState<HomeSummaryResponse> current = liveData.getValue();
-                fallback = (current != null && current.getData() != null) ? current.getData() : previousData;
+                fallback = classDao != null || assignmentDao != null ? new HomeSummaryResponse() : previousData;
             }
-            dispatchState(liveData, UiState.error(errorMessage, t, fallback));
+            dispatchHomeIfCurrent(liveData, UiState.error(errorMessage, t, fallback), current, retryInvalidated);
         });
     }
 
     @Nullable
     private HomeSummaryResponse buildCachedHomeSummary() {
+        HomeSummaryResponse cachedHome = cacheVersions.homeSummary();
+        if (cachedHome != null) return cacheVersions.visibleHome(cachedHome);
         List<CourseClassItem> cachedCourses = new ArrayList<>();
+        Set<String> activeClassIds = new HashSet<>();
         if (classDao != null) {
             try {
                 List<ClassEntity> entities = classDao.getAllClasses();
                 if (entities != null) {
                     for (ClassEntity entity : entities) {
-                        if (entity != null) {
+                        if (entity != null && !cacheVersions.excludes(entity.getId())
+                                && !"ARCHIVED".equalsIgnoreCase(entity.getStatus())) {
                             cachedCourses.add(entity.toCourseClassItem());
+                            activeClassIds.add(entity.getId());
                         }
                     }
                 }
@@ -304,7 +374,9 @@ public class UserRepository extends BaseRepository {
                 List<AssignmentEntity> entities = assignmentDao.getAllAssignments();
                 if (entities != null) {
                     for (AssignmentEntity entity : entities) {
-                        if (entity != null) {
+                        if (entity != null && entity.getClassId() != null
+                                && !cacheVersions.excludes(entity.getClassId())
+                                && (classDao == null || activeClassIds.contains(entity.getClassId()))) {
                             cachedAssignments.add(entity.toAssignmentItem());
                         }
                     }

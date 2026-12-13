@@ -1,16 +1,10 @@
 package com.ppquang06.uniclassapp.ui.lecturer.classes;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
-
-import android.content.res.ColorStateList;
-import androidx.core.content.ContextCompat;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -28,7 +22,6 @@ import com.ppquang06.uniclassapp.data.model.response.ClassScheduleItem;
 import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.ScheduleExceptionItem;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerClassDetailBinding;
-import com.ppquang06.uniclassapp.ui.common.UiState;
 import com.ppquang06.uniclassapp.utils.StoredFileDownloader;
 import com.ppquang06.uniclassapp.ui.common.adapter.AssignmentAdapter;
 import com.ppquang06.uniclassapp.ui.common.adapter.MaterialAdapter;
@@ -55,8 +48,8 @@ public class LecturerClassDetailFragment extends Fragment {
     private String classCode = "";
     private String className = "";
     private String semester = "";
-    private String inviteCode = "";
-    private String status = "ACTIVE";
+    private String semesterStartDate;
+    private String semesterEndDate;
     private String room = "";
     private int enrolledCount = 0;
 
@@ -89,8 +82,6 @@ public class LecturerClassDetailFragment extends Fragment {
             classCode = getArguments().getString("classCode", "");
             className = getArguments().getString("className", "");
             semester = getArguments().getString("semester", "");
-            inviteCode = getArguments().getString("inviteCode", "");
-            status = getArguments().getString("status", "ACTIVE");
         }
     }
 
@@ -121,26 +112,6 @@ public class LecturerClassDetailFragment extends Fragment {
         }
         binding.tvClassCodeSemester.setText(meta.toString());
         binding.tvClassRoom.setText(room);
-
-        String displayInvite = (inviteCode != null && !inviteCode.isEmpty()) ? inviteCode : "";
-        binding.tvInviteCode.setText(displayInvite.isEmpty() ? "" : ("Mã: " + displayInvite));
-
-        binding.btnCopyInviteCode.setOnClickListener(v -> copyInviteCodeToClipboard());
-    }
-
-    private void copyInviteCodeToClipboard() {
-        if (getContext() == null) return;
-        String code = (inviteCode != null && !inviteCode.isEmpty()) ? inviteCode : "";
-        if (code.isEmpty()) {
-            Toast.makeText(requireContext(), "Chưa có mã mời", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        ClipboardManager clipboard = (ClipboardManager) requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) {
-            ClipData clip = ClipData.newPlainText("Class Invite Code", code);
-            clipboard.setPrimaryClip(clip);
-            Toast.makeText(requireContext(), getString(R.string.copied_invite_code) + ": " + code, Toast.LENGTH_SHORT).show();
-        }
     }
 
     private void setupRecyclerViews() {
@@ -334,8 +305,10 @@ public class LecturerClassDetailFragment extends Fragment {
             }
         });
 
+        binding.btnAddSchedule.setEnabled(false);
         binding.btnAddSchedule.setOnClickListener(v -> {
-            CreateScheduleBottomSheetDialogFragment dialog = CreateScheduleBottomSheetDialogFragment.newInstance(classId);
+            CreateScheduleBottomSheetDialogFragment dialog =
+                    CreateScheduleBottomSheetDialogFragment.newInstance(classId, semesterStartDate, semesterEndDate);
             dialog.setOnScheduleSavedListener(() -> viewModel.loadClassSchedules(classId));
             dialog.show(getChildFragmentManager(), "CreateScheduleBottomSheet");
         });
@@ -346,67 +319,6 @@ public class LecturerClassDetailFragment extends Fragment {
             dialog.setOnExceptionSavedListener(() -> viewModel.loadClassExceptions(classId));
             dialog.show(getChildFragmentManager(), "CreateScheduleExceptionBottomSheet");
         });
-
-        setupClassLifecycleButton();
-    }
-
-    private void setupClassLifecycleButton() {
-        updateClassLifecycleButtonUi();
-        binding.rowClassLifecycleAction.setOnClickListener(v -> {
-            if ("ARCHIVED".equalsIgnoreCase(status)) {
-                return;
-            }
-            if (getContext() == null) return;
-            if (enrolledCount == 0) {
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.dialog_delete_class_title)
-                        .setMessage(R.string.dialog_delete_class_msg)
-                        .setNegativeButton(R.string.btn_cancel, null)
-                        .setPositiveButton(R.string.btn_confirm_delete_class, (dialog, which) -> {
-                            viewModel.deleteClass(classId);
-                        })
-                        .show();
-            } else {
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.dialog_archive_class_with_students_title)
-                        .setMessage(getString(R.string.dialog_archive_class_with_students_msg, enrolledCount))
-                        .setNegativeButton(R.string.btn_cancel, null)
-                        .setPositiveButton(R.string.btn_confirm_archive_class, (dialog, which) -> {
-                            viewModel.archiveClass(classId);
-                        })
-                        .show();
-            }
-        });
-    }
-
-    private void updateClassLifecycleButtonUi() {
-        if (binding == null || getContext() == null) return;
-
-        if ("ARCHIVED".equalsIgnoreCase(status)) {
-            int secondaryColor = ContextCompat.getColor(requireContext(), R.color.uc_text_secondary);
-            binding.rowClassLifecycleAction.setEnabled(false);
-            binding.rowClassLifecycleAction.setAlpha(0.5f);
-            binding.ivClassLifecycleIcon.setImageResource(R.drawable.ic_check_circle);
-            binding.ivClassLifecycleIcon.setImageTintList(ColorStateList.valueOf(secondaryColor));
-            binding.tvClassLifecycleText.setText(R.string.status_class_archived_label);
-            binding.tvClassLifecycleText.setTextColor(secondaryColor);
-        } else if (enrolledCount == 0) {
-            int errorColor = ContextCompat.getColor(requireContext(), R.color.color_error);
-            binding.rowClassLifecycleAction.setEnabled(true);
-            binding.rowClassLifecycleAction.setAlpha(1.0f);
-            binding.ivClassLifecycleIcon.setImageResource(R.drawable.ic_delete);
-            binding.ivClassLifecycleIcon.setImageTintList(ColorStateList.valueOf(errorColor));
-            binding.tvClassLifecycleText.setText(R.string.btn_delete_class_permanently);
-            binding.tvClassLifecycleText.setTextColor(errorColor);
-        } else {
-            int tealColor = ContextCompat.getColor(requireContext(), R.color.p2_teal);
-            binding.rowClassLifecycleAction.setEnabled(true);
-            binding.rowClassLifecycleAction.setAlpha(1.0f);
-            binding.ivClassLifecycleIcon.setImageResource(R.drawable.ic_lock);
-            binding.ivClassLifecycleIcon.setImageTintList(ColorStateList.valueOf(tealColor));
-            binding.tvClassLifecycleText.setText(R.string.btn_archive_class);
-            binding.tvClassLifecycleText.setTextColor(tealColor);
-        }
     }
 
     private void setupSwipeRefresh() {
@@ -416,6 +328,7 @@ public class LecturerClassDetailFragment extends Fragment {
     private void observeViewModel() {
         viewModel.getClassDetailState().observe(getViewLifecycleOwner(), state -> {
             if (state == null || binding == null) return;
+            binding.btnAddSchedule.setEnabled(state.isSuccess() || (state.isError() && !state.isAccessUnavailable()));
             switch (state.getStatus()) {
                 case LOADING:
                     if (state.getData() != null) {
@@ -425,17 +338,21 @@ public class LecturerClassDetailFragment extends Fragment {
                     }
                     break;
                 case SUCCESS:
+                    if (state.getData() != null) {
+                        semesterStartDate = state.getData().getSemesterStartDate();
+                        semesterEndDate = state.getData().getSemesterEndDate();
+                    }
                     binding.pbLoading.setVisibility(View.GONE);
                     binding.swipeRefresh.setRefreshing(false);
                     if (state.getData() != null) {
-                        ClassDetailResponse data = state.getData();
-                        enrolledCount = data.getEnrolledCount();
-                        status = data.getStatus() != null ? data.getStatus() : (status != null ? status : "ACTIVE");
-                        bindDetailData(data);
-                        updateClassLifecycleButtonUi();
+                        bindDetailData(state.getData());
                     }
                     break;
                 case ERROR:
+                    if (state.isAccessUnavailable()) {
+                        semesterStartDate = null;
+                        semesterEndDate = null;
+                    }
                     binding.pbLoading.setVisibility(View.GONE);
                     binding.swipeRefresh.setRefreshing(false);
                     if (state.getData() != null) {
@@ -559,65 +476,6 @@ public class LecturerClassDetailFragment extends Fragment {
                     break;
             }
         });
-
-        viewModel.getDeleteClassState().observe(getViewLifecycleOwner(), state -> {
-            if (state == null || binding == null) return;
-            switch (state.getStatus()) {
-                case LOADING:
-                    binding.pbLoading.setVisibility(View.VISIBLE);
-                    break;
-                case SUCCESS:
-                    binding.pbLoading.setVisibility(View.GONE);
-                    if (getContext() != null) {
-                        Toast.makeText(requireContext(), R.string.toast_class_deleted_success, Toast.LENGTH_SHORT).show();
-                    }
-                    viewModel.resetDeleteClassState();
-                    try {
-                        Navigation.findNavController(requireView()).navigateUp();
-                    } catch (Exception ignored) {}
-                    break;
-                case ERROR:
-                    binding.pbLoading.setVisibility(View.GONE);
-                    String msg = (state.getMessage() != null && !state.getMessage().trim().isEmpty())
-                            ? state.getMessage() : "Xóa lớp học thất bại";
-                    if (getContext() != null) {
-                        Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
-                    }
-                    viewModel.resetDeleteClassState();
-                    break;
-                case IDLE:
-                    break;
-            }
-        });
-
-        viewModel.getArchiveClassState().observe(getViewLifecycleOwner(), state -> {
-            if (state == null || binding == null) return;
-            switch (state.getStatus()) {
-                case LOADING:
-                    binding.pbLoading.setVisibility(View.VISIBLE);
-                    break;
-                case SUCCESS:
-                    binding.pbLoading.setVisibility(View.GONE);
-                    if (getContext() != null) {
-                        Toast.makeText(requireContext(), R.string.toast_class_archived_success, Toast.LENGTH_SHORT).show();
-                    }
-                    status = "ARCHIVED";
-                    updateClassLifecycleButtonUi();
-                    viewModel.resetArchiveClassState();
-                    break;
-                case ERROR:
-                    binding.pbLoading.setVisibility(View.GONE);
-                    String msg = (state.getMessage() != null && !state.getMessage().trim().isEmpty())
-                            ? state.getMessage() : "Lưu trữ lớp thất bại";
-                    if (getContext() != null) {
-                        Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
-                    }
-                    viewModel.resetArchiveClassState();
-                    break;
-                case IDLE:
-                    break;
-            }
-        });
     }
 
     private void loadClassDetail() {
@@ -645,21 +503,28 @@ public class LecturerClassDetailFragment extends Fragment {
         } else {
             room = "";
         }
-        if (detail.getInviteCode() != null && !detail.getInviteCode().isEmpty()) {
-            inviteCode = detail.getInviteCode();
-        }
-
         binding.tvClassCodeSemester.setText(classCode + (semester.isEmpty() ? "" : (" · " + semester)));
         binding.tvClassRoom.setText(room);
-        binding.tvInviteCode.setText(inviteCode.isEmpty() ? "" : ("Mã: " + inviteCode));
 
-        // 3 Metric Cards
-        enrolledCount = Math.max(0, detail.getEnrolledCount());
-        if (detail.getStatus() != null && !detail.getStatus().isEmpty()) {
-            status = detail.getStatus();
+        String visibility = detail.getEffectiveVisibility();
+        if ("PUBLIC".equalsIgnoreCase(visibility)) {
+            binding.tvEnrollmentStatus.setText(R.string.lecturer_enrollment_open);
+            binding.tvEnrollmentStatus.setVisibility(View.VISIBLE);
+        } else if ("PRIVATE".equalsIgnoreCase(visibility)) {
+            binding.tvEnrollmentStatus.setText(R.string.lecturer_enrollment_closed);
+            binding.tvEnrollmentStatus.setVisibility(View.VISIBLE);
+        } else {
+            binding.tvEnrollmentStatus.setVisibility(View.GONE);
         }
-        binding.tvEnrolledCount.setText(String.valueOf(enrolledCount));
-        updateClassLifecycleButtonUi();
+
+        // Metric cards
+        int loadedCount = detail.getEnrolledCount();
+        enrolledCount = Math.max(0, loadedCount);
+        int maxStudents = detail.getMaxStudents();
+        binding.tvEnrolledCount.setText(loadedCount < 0
+                ? getString(R.string.lecturer_enrollment_count_pending)
+                : maxStudents > 0 ? getString(R.string.lecturer_enrollment_capacity, enrolledCount, maxStudents)
+                : String.valueOf(enrolledCount));
 
         int assignCount = (detail.getAssignments() != null) ? detail.getAssignments().size() : 0;
         binding.tvAssignmentCount.setText(String.valueOf(assignCount));

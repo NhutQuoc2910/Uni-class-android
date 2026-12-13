@@ -60,54 +60,29 @@
                             android:textSize="13sp"
                             tools:text="NT118.O21 · HK1 (2026-2027)" />
 
-                        <LinearLayout
+                        <TextView
+                            android:id="@+id/tvClassRoom"
+                            style="@style/TextAppearance.EduLens.Caption"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/space_4"
+                            android:textColor="#9BA8AB"
+                            android:textSize="12sp"
+                            tools:text="Phòng B5.12" />
+
+                        <TextView
+                            android:id="@+id/tvEnrollmentStatus"
+                            style="@style/TextAppearance.EduLens.Badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
                             android:layout_marginTop="@dimen/space_8"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:id="@+id/tvClassRoom"
-                                style="@style/TextAppearance.EduLens.Caption"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:textColor="#9BA8AB"
-                                android:textSize="12sp"
-                                tools:text="Phòng B5.12" />
-
-                            <!-- Pill for Invite Code -->
-                            <LinearLayout
-                                android:id="@+id/btnCopyInviteCode"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:background="@drawable/bg_unified_bento_stat_highlight"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:foreground="?attr/selectableItemBackground"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:paddingHorizontal="@dimen/space_12"
-                                android:paddingVertical="@dimen/space_4">
-
-                                <ImageView
-                                    android:layout_width="14dp"
-                                    android:layout_height="14dp"
-                                    android:contentDescription="@null"
-                                    android:src="@drawable/ic_content_copy"
-                                    app:tint="#C5BAC4" />
-
-                                <TextView
-                                    android:id="@+id/tvInviteCode"
-                                    style="@style/TextAppearance.EduLens.Badge"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="@dimen/space_4"
-                                    android:textColor="#C5BAC4"
-                                    tools:text="Mã: K7M-2QX" />
-                            </LinearLayout>
-                        </LinearLayout>
+                            android:background="@drawable/bg_unified_bento_stat_highlight"
+                            android:paddingHorizontal="@dimen/space_12"
+                            android:paddingVertical="@dimen/space_4"
+                            android:textColor="#FFFFFF"
+                            android:visibility="gone"
+                            tools:text="@string/lecturer_enrollment_open"
+                            tools:visibility="visible" />
 
                         <!-- 3 Metric Boxes Row -->
                         <LinearLayout
@@ -136,7 +111,7 @@
                                     android:textColor="#FFFFFF"
                                     android:textSize="18sp"
                                     android:textStyle="bold"
-                                    tools:text="45" />
+                                    tools:text="45 / 60" />
 
                                 <TextView
                                     style="@style/TextAppearance.EduLens.Caption"
@@ -528,38 +503,6 @@
                         android:text="@string/empty_class_exceptions"
                         android:textColor="@color/uc_text_secondary"
                         android:visibility="gone" />
-
-                    <!-- Class Lifecycle Action Button (Delete / Archive) -->
-                    <LinearLayout
-                        android:id="@+id/rowClassLifecycleAction"
-                        android:layout_width="match_parent"
-                        android:layout_height="52dp"
-                        android:layout_marginTop="24dp"
-                        android:layout_marginBottom="32dp"
-                        android:background="@drawable/bg_unified_logout_btn"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:id="@+id/ivClassLifecycleIcon"
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_delete"
-                            app:tint="@color/color_error" />
-
-                        <TextView
-                            android:id="@+id/tvClassLifecycleText"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
-                            android:text="@string/btn_delete_class_permanently"
-                            android:textColor="@color/color_error"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
                 </LinearLayout>
             </androidx.core.widget.NestedScrollView>
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

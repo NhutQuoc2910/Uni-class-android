@@ -216,7 +216,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:gravity="center"
-                        android:text="Bạn chưa tham gia lớp học nào. Nhập mã lớp từ giảng viên để bắt đầu điểm danh và nhận tài liệu."
+                        android:text="@string/student_enrollment_find_classes"
                         android:textColor="@color/uc_text_secondary"
                         android:textSize="12sp" />
 
@@ -227,7 +227,7 @@
                         android:layout_marginTop="12dp"
                         android:backgroundTint="@color/p2_teal"
                         android:paddingHorizontal="16dp"
-                        android:text="+ Tham gia lớp bằng mã"
+                        android:text="@string/student_enrollment_open_action"
                         android:textColor="#FFFFFF"
                         android:textSize="12sp"
                         android:textStyle="bold"

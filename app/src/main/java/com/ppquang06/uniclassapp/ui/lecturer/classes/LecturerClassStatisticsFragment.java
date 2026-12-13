@@ -20,7 +20,6 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
@@ -41,7 +40,6 @@ public class LecturerClassStatisticsFragment extends Fragment {
     private String classCode = "";
     private String className = "";
     private String semester = "";
-    private boolean isArchived = false;
 
     @Nullable
     @Override
@@ -66,7 +64,6 @@ public class LecturerClassStatisticsFragment extends Fragment {
         setupTopBar();
         setupHeader();
         setupSwipeRefresh();
-        setupArchiveButton();
         observeViewModel();
         loadStatistics();
     }
@@ -104,21 +101,6 @@ public class LecturerClassStatisticsFragment extends Fragment {
         binding.swipeRefreshStats.setOnRefreshListener(this::loadStatistics);
     }
 
-    private void setupArchiveButton() {
-        binding.btnArchiveClass.setOnClickListener(v -> showArchiveConfirmDialog());
-    }
-
-    private void showArchiveConfirmDialog() {
-        if (getContext() == null) return;
-
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.dialog_archive_class_title)
-                .setMessage(R.string.dialog_archive_class_msg)
-                .setNegativeButton(R.string.dialog_cancel, null)
-                .setPositiveButton(R.string.btn_archive_confirm, (dialog, which) -> executeArchiveClass())
-                .show();
-    }
-
     private void observeViewModel() {
         viewModel.getStatisticsState().observe(getViewLifecycleOwner(), state -> {
             if (state == null || binding == null) return;
@@ -138,28 +120,6 @@ public class LecturerClassStatisticsFragment extends Fragment {
                     binding.swipeRefreshStats.setRefreshing(false);
                     String msg = (state.getMessage() != null && !state.getMessage().trim().isEmpty())
                             ? state.getMessage() : "Không thể tải thống kê lớp học";
-                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
-                    break;
-                case IDLE:
-                    break;
-            }
-        });
-
-        viewModel.getArchiveClassState().observe(getViewLifecycleOwner(), state -> {
-            if (state == null || binding == null) return;
-            switch (state.getStatus()) {
-                case LOADING:
-                    binding.pbLoadingStats.setVisibility(View.VISIBLE);
-                    break;
-                case SUCCESS:
-                    binding.pbLoadingStats.setVisibility(View.GONE);
-                    markClassArchivedUi();
-                    Toast.makeText(requireContext(), "Đã lưu trữ lớp học thành công", Toast.LENGTH_SHORT).show();
-                    break;
-                case ERROR:
-                    binding.pbLoadingStats.setVisibility(View.GONE);
-                    String msg = (state.getMessage() != null && !state.getMessage().trim().isEmpty())
-                            ? state.getMessage() : "Lưu trữ lớp học thất bại";
                     Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
                     break;
                 case IDLE:
@@ -194,8 +154,10 @@ public class LecturerClassStatisticsFragment extends Fragment {
         }
 
         // Status check
-        if ("ARCHIVED".equalsIgnoreCase(data.getStatus()) || isArchived) {
-            markClassArchivedUi();
+        if ("ARCHIVED".equalsIgnoreCase(data.getStatus())) {
+            binding.tvStatClassStatus.setText(R.string.status_archived_pill);
+            binding.tvStatClassStatus.setBackgroundResource(R.drawable.bg_pill_gray);
+            binding.tvStatClassStatus.setTextColor(requireContext().getColor(R.color.uc_text_secondary));
         } else {
             binding.tvStatClassStatus.setText(R.string.status_active_pill);
             binding.tvStatClassStatus.setBackgroundResource(R.drawable.bg_pill_green);
@@ -372,24 +334,6 @@ public class LecturerClassStatisticsFragment extends Fragment {
         ViewGroup.LayoutParams lp = barView.getLayoutParams();
         lp.height = Math.max(dpToPx(8), heightPx);
         barView.setLayoutParams(lp);
-    }
-
-    private void executeArchiveClass() {
-        if (getContext() == null || binding == null) return;
-        viewModel.archiveClass(classId);
-    }
-
-    private void markClassArchivedUi() {
-        isArchived = true;
-        binding.tvStatClassStatus.setText(R.string.status_archived_pill);
-        binding.tvStatClassStatus.setBackgroundResource(R.drawable.bg_pill_gray);
-        binding.tvStatClassStatus.setTextColor(requireContext().getColor(R.color.uc_text_secondary));
-
-        binding.btnArchiveClass.setEnabled(false);
-        binding.btnArchiveClass.setText(R.string.btn_class_archived);
-        binding.btnArchiveClass.setStrokeColorResource(R.color.uc_border_card);
-        binding.btnArchiveClass.setTextColor(requireContext().getColor(R.color.uc_text_muted));
-        binding.btnArchiveClass.setIconTintResource(R.color.uc_text_muted);
     }
 
     private int dpToPx(float dp) {

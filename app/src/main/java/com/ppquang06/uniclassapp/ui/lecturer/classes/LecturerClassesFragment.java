@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -15,12 +16,14 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.tabs.TabLayout;
 import com.ppquang06.uniclassapp.R;
-import com.ppquang06.uniclassapp.ui.lecturer.LecturerMainActivity;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
+import com.ppquang06.uniclassapp.data.model.response.SemesterItem;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerClassesBinding;
 import com.ppquang06.uniclassapp.ui.common.UiState;
 import com.ppquang06.uniclassapp.ui.common.adapter.CourseClassAdapter;
+import com.ppquang06.uniclassapp.ui.lecturer.LecturerMainActivity;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,8 +32,6 @@ public class LecturerClassesFragment extends Fragment {
     private FragmentLecturerClassesBinding binding;
     private CourseClassAdapter adapter;
     private LecturerManagementViewModel viewModel;
-    private final List<CourseClassItem> allLoadedClasses = new ArrayList<>();
-    private boolean showArchived = false;
 
     @Nullable
     @Override
@@ -48,10 +49,10 @@ public class LecturerClassesFragment extends Fragment {
         setupTopBar();
         setupTabs();
         setupRecyclerView();
-        setupEmptyAndErrorViews();
-        setupListeners();
-        observeViewModel();
-        loadClasses();
+        setupStatusViews();
+        viewModel.getClassesState().observe(getViewLifecycleOwner(), this::renderClasses);
+        viewModel.getSemestersState().observe(getViewLifecycleOwner(), this::renderSemesterFilter);
+        reload();
     }
 
     @Override
@@ -81,11 +82,13 @@ public class LecturerClassesFragment extends Fragment {
     }
 
     private void setupTabs() {
+        binding.tabLayoutClassStatus.selectTab(
+                binding.tabLayoutClassStatus.getTabAt(viewModel.isShowingArchived() ? 1 : 0));
         binding.tabLayoutClassStatus.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
-                showArchived = (tab.getPosition() == 1);
-                applyFilter();
+                viewModel.setShowArchived(tab.getPosition() == 1);
+                renderClasses(viewModel.getClassesState().getValue());
             }
 
             @Override
@@ -108,8 +111,6 @@ public class LecturerClassesFragment extends Fragment {
         args.putString("classCode", item.getCode() != null ? item.getCode() : "");
         args.putString("className", item.getName() != null ? item.getName() : "");
         args.putString("semester", item.getSemester() != null ? item.getSemester() : "");
-        args.putString("inviteCode", item.getInviteCode() != null ? item.getInviteCode() : "");
-        args.putString("status", item.getStatus() != null ? item.getStatus() : "ACTIVE");
 
         try {
             NavHostFragment.findNavController(this)
@@ -121,143 +122,80 @@ public class LecturerClassesFragment extends Fragment {
         }
     }
 
-    private void setupEmptyAndErrorViews() {
-        binding.emptyState.tvEmptyTitle.setText(R.string.empty_courses_message);
-        binding.emptyState.tvEmptyMessage.setText(R.string.overview_semester);
-
+    private void setupStatusViews() {
+        binding.emptyState.tvEmptyMessage.setVisibility(View.GONE);
         binding.bannerError.tvBannerTitle.setText(R.string.classes_load_error);
         binding.bannerError.btnBannerAction.setVisibility(View.VISIBLE);
         binding.bannerError.btnBannerAction.setText(R.string.action_retry);
-        binding.bannerError.btnBannerAction.setOnClickListener(v -> loadClasses());
-    }
+        binding.bannerError.btnBannerAction.setOnClickListener(v -> viewModel.loadClasses());
 
-    private void setupListeners() {
         binding.swipeRefresh.setColorSchemeResources(R.color.color_primary);
-        binding.swipeRefresh.setOnRefreshListener(this::loadClasses);
-
-        binding.fabCreateClass.setOnClickListener(v -> {
-            CreateClassBottomSheetDialogFragment sheet = CreateClassBottomSheetDialogFragment.newInstance();
-            sheet.setOnClassCreatedListener(newClass -> {
-                loadClasses();
-                if (newClass != null && getContext() != null) {
-                    Bundle bundle = new Bundle();
-                    bundle.putString("classId", newClass.getId());
-                    bundle.putString("classCode", newClass.getCode());
-                    bundle.putString("className", newClass.getName());
-                    bundle.putString("inviteCode", newClass.getInviteCode());
-                    try {
-                        NavHostFragment.findNavController(LecturerClassesFragment.this)
-                                .navigate(R.id.nav_lecturer_class_invite, bundle);
-                    } catch (Exception ignored) {}
-                }
-            });
-            sheet.show(getChildFragmentManager(), "CreateClassBottomSheet");
-        });
+        binding.swipeRefresh.setOnRefreshListener(this::reload);
+        binding.btnRetrySemesters.setOnClickListener(v -> viewModel.loadSemesters());
     }
 
-    private void observeViewModel() {
-        viewModel.getClassesState().observe(getViewLifecycleOwner(), state -> {
-            if (state == null || binding == null) return;
-            switch (state.getStatus()) {
-                case LOADING:
-                    if (state.getData() != null && !state.getData().isEmpty()) {
-                        binding.swipeRefresh.setRefreshing(false);
-                        handleClassesResult(state.getData());
-                    } else if (!binding.swipeRefresh.isRefreshing()) {
-                        showLoadingState();
-                    }
-                    break;
-                case SUCCESS:
-                    binding.swipeRefresh.setRefreshing(false);
-                    handleClassesResult(state.getData());
-                    break;
-                case ERROR:
-                    binding.swipeRefresh.setRefreshing(false);
-                    if (state.getData() != null && !state.getData().isEmpty()) {
-                        handleClassesResult(state.getData());
-                    } else {
-                        showErrorState(state.getMessage());
-                    }
-                    break;
-                case IDLE:
-                    break;
-            }
-        });
-    }
-
-    private void loadClasses() {
-        if (getContext() == null || binding == null) return;
+    private void reload() {
+        viewModel.loadSemesters();
         viewModel.loadClasses();
     }
 
-    private void handleClassesResult(List<CourseClassItem> items) {
-        allLoadedClasses.clear();
-        if (items != null) {
-            allLoadedClasses.addAll(items);
-        }
-        applyFilter();
-    }
+    private void renderSemesterFilter(UiState<List<SemesterItem>> state) {
+        List<SemesterItem> semesters = state.getData();
+        List<String> labels = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        String selectedId = viewModel.getSelectedSemesterId();
+        String selectedLabel = getString(selectedId == null
+                ? R.string.lecturer_all_semesters : R.string.lecturer_selected_semester);
 
-    public void applyFilter() {
-        List<CourseClassItem> filtered = new ArrayList<>();
-        for (CourseClassItem item : allLoadedClasses) {
-            boolean isArchived = "ARCHIVED".equalsIgnoreCase(item.getStatus());
-            if (showArchived && isArchived) {
-                filtered.add(item);
-            } else if (!showArchived && !isArchived) {
-                filtered.add(item);
+        labels.add(getString(R.string.lecturer_all_semesters));
+        ids.add(null);
+        Instant now = Instant.now();
+        if (semesters != null) {
+            for (SemesterItem semester : semesters) {
+                if (semester.getId() == null || semester.getName() == null) continue;
+                String label = LecturerManagementViewModel.isCurrentSemester(semester, now)
+                        ? getString(R.string.lecturer_current_semester_format, semester.getName())
+                        : semester.getName();
+                labels.add(label);
+                ids.add(semester.getId());
+                if (semester.getId().equals(selectedId)) selectedLabel = label;
             }
         }
 
-        int count = filtered.size();
-        if (binding != null) {
-            binding.tvClassCount.setText(String.format(getString(R.string.classes_count_format), count));
-            adapter.submitList(filtered);
+        binding.semesterFilter.setAdapter(new ArrayAdapter<>(requireContext(),
+                android.R.layout.simple_dropdown_item_1line, labels));
+        binding.semesterFilter.setText(selectedLabel, false);
+        binding.semesterFilter.setOnItemClickListener((parent, view, position, id) ->
+                viewModel.selectSemester(ids.get(position)));
+        binding.btnRetrySemesters.setVisibility(state.isError() ? View.VISIBLE : View.GONE);
+    }
 
-            if (count > 0) {
-                showContentState();
-            } else {
-                if (showArchived) {
-                    binding.emptyState.tvEmptyTitle.setText("Chưa có lớp đã lưu trữ");
-                    binding.emptyState.tvEmptyMessage.setText("Các lớp học sau khi kết thúc kỳ và lưu trữ sẽ xuất hiện tại đây.");
-                } else {
-                    binding.emptyState.tvEmptyTitle.setText(R.string.empty_courses_message);
-                    binding.emptyState.tvEmptyMessage.setText(R.string.overview_semester);
-                }
-                showEmptyState();
-            }
+    private void renderClasses(@Nullable UiState<List<CourseClassItem>> state) {
+        if (state == null || state.isIdle()) return;
+
+        if (!state.isLoading()) binding.swipeRefresh.setRefreshing(false);
+        List<CourseClassItem> visibleClasses = viewModel.getVisibleClasses();
+        adapter.submitList(visibleClasses);
+
+        List<CourseClassItem> loadedClasses = state.getData();
+        boolean hasData = loadedClasses != null && !loadedClasses.isEmpty();
+        if (state.isError() && hasData) {
+            String message = state.getMessage() == null ? getString(R.string.classes_load_error) : state.getMessage();
+            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
         }
-    }
+        boolean showError = state.isError() && !hasData;
+        boolean showProgress = state.isLoading() && !hasData && !binding.swipeRefresh.isRefreshing();
+        boolean showEmpty = !state.isLoading() && !showError && visibleClasses.isEmpty();
+        binding.swipeRefresh.setVisibility(showError || showProgress ? View.GONE : View.VISIBLE);
+        binding.progressLoading.setVisibility(showProgress ? View.VISIBLE : View.GONE);
+        binding.emptyState.getRoot().setVisibility(showEmpty ? View.VISIBLE : View.GONE);
+        binding.bannerError.getRoot().setVisibility(showError ? View.VISIBLE : View.GONE);
+        binding.tvClassCount.setVisibility(showError || (state.isLoading() && !hasData) ? View.GONE : View.VISIBLE);
 
-    private void showLoadingState() {
-        binding.progressLoading.setVisibility(View.VISIBLE);
-        binding.swipeRefresh.setVisibility(View.GONE);
-        binding.emptyState.getRoot().setVisibility(View.GONE);
-        binding.bannerError.getRoot().setVisibility(View.GONE);
-    }
-
-    private void showContentState() {
-        binding.progressLoading.setVisibility(View.GONE);
-        binding.swipeRefresh.setVisibility(View.VISIBLE);
-        binding.emptyState.getRoot().setVisibility(View.GONE);
-        binding.bannerError.getRoot().setVisibility(View.GONE);
-    }
-
-    private void showEmptyState() {
-        binding.progressLoading.setVisibility(View.GONE);
-        binding.swipeRefresh.setVisibility(View.GONE);
-        binding.emptyState.getRoot().setVisibility(View.VISIBLE);
-        binding.bannerError.getRoot().setVisibility(View.GONE);
-    }
-
-    private void showErrorState(String message) {
-        binding.progressLoading.setVisibility(View.GONE);
-        binding.swipeRefresh.setVisibility(View.GONE);
-        binding.emptyState.getRoot().setVisibility(View.GONE);
-        binding.bannerError.getRoot().setVisibility(View.VISIBLE);
-        if (message != null && !message.isEmpty()) {
-            binding.bannerError.tvBannerSubtitle.setText(message);
-        }
+        binding.tvClassCount.setText(getString(R.string.lecturer_class_count_format, visibleClasses.size()));
+        binding.emptyState.tvEmptyTitle.setText(viewModel.isShowingArchived()
+                ? R.string.lecturer_empty_archived_classes : R.string.lecturer_empty_active_classes);
+        binding.bannerError.tvBannerSubtitle.setText(state.getMessage());
     }
 
     @Override

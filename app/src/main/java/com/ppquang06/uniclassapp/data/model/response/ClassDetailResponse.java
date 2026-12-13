@@ -6,6 +6,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ClassDetailResponse {
+    @SerializedName("semesterId") private String semesterId;
+    @SerializedName("semesterStartDate") private String semesterStartDate;
+    @SerializedName("semesterEndDate") private String semesterEndDate;
+    @SerializedName("maxStudents") private int maxStudents;
+    @SerializedName("effectiveVisibility") private String effectiveVisibility;
+    @SerializedName("enrollmentOpenAt") private String enrollmentOpenAt;
+    @SerializedName("enrollmentCloseAt") private String enrollmentCloseAt;
+    @SerializedName("canLeave") private boolean canLeave;
+
+    public String getSemesterId() { return semesterId; }
+    public String getSemesterStartDate() { return semesterStartDate; }
+    public String getSemesterEndDate() { return semesterEndDate; }
+    public int getMaxStudents() { return maxStudents; }
+    public String getEffectiveVisibility() { return effectiveVisibility; }
+    public String getEnrollmentOpenAt() { return enrollmentOpenAt; }
+    public String getEnrollmentCloseAt() { return enrollmentCloseAt; }
+    public boolean getCanLeave() { return canLeave; }
+
     @SerializedName("id")
     private String id;
 

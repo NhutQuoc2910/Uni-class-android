@@ -24,7 +24,10 @@ public interface AssignmentDao {
     @Query("DELETE FROM assignments WHERE classId = :classId")
     void clearByClass(String classId);
 
-    @Query("DELETE FROM assignments WHERE classId NOT IN (:classIds)")
+    @Query("DELETE FROM assignments WHERE classId IS NULL")
+    void clearUnassigned();
+
+    @Query("DELETE FROM assignments WHERE classId IS NULL OR classId NOT IN (:classIds)")
     void clearMissingClasses(List<String> classIds);
 
     @Query("DELETE FROM assignments")

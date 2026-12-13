@@ -11,6 +11,32 @@
         android:id="@+id/topAppBar"
         layout="@layout/view_top_app_bar" />
 
+    <com.google.android.material.textfield.TextInputLayout
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/space_16"
+        android:layout_marginTop="@dimen/space_8"
+        android:hint="@string/lecturer_semester_filter_label">
+
+        <com.google.android.material.textfield.MaterialAutoCompleteTextView
+            android:id="@+id/semesterFilter"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="none"
+            android:saveEnabled="false"
+            android:text="@string/lecturer_all_semesters" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnRetrySemesters"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_16"
+        android:text="@string/lecturer_semesters_retry"
+        android:visibility="gone" />
+
     <!-- Status Tabs: Đang mở (ACTIVE) vs Đã lưu trữ (ARCHIVED) (Figma 74:1140 & 198:168) -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabLayoutClassStatus"
@@ -37,36 +63,22 @@
             android:text="@string/lecturer_tab_archived" />
     </com.google.android.material.tabs.TabLayout>
 
-    <!-- Semester & Class Count Header -->
-    <LinearLayout
-        android:layout_width="match_parent"
+    <TextView
+        android:id="@+id/tvClassCount"
+        style="@style/TextAppearance.EduLens.Badge"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="@dimen/space_16"
-        android:paddingVertical="@dimen/space_12">
+        android:layout_gravity="end"
+        android:layout_marginHorizontal="@dimen/space_16"
+        android:layout_marginTop="@dimen/space_12"
+        android:background="@drawable/bg_badge_pill"
+        android:paddingHorizontal="@dimen/space_12"
+        android:paddingVertical="4dp"
+        android:textColor="@color/color_primary"
+        android:visibility="gone"
+        tools:text="5 lớp"
+        tools:visibility="visible" />
 
-        <TextView
-            android:id="@+id/tvSemesterHeader"
-            style="@style/TextAppearance.EduLens.Headline"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/classes_semester_header" />
-
-        <TextView
-            android:id="@+id/tvClassCount"
-            style="@style/TextAppearance.EduLens.Badge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_badge_pill"
-            android:paddingHorizontal="@dimen/space_12"
-            android:paddingVertical="4dp"
-            android:text="0 lớp"
-            android:textColor="@color/color_primary" />
-    </LinearLayout>
-
-    <!-- Container for 4 states + FAB -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -85,7 +97,7 @@
                 android:clipToPadding="false"
                 android:paddingHorizontal="@dimen/space_16"
                 android:paddingTop="@dimen/space_4"
-                android:paddingBottom="80dp" />
+                android:paddingBottom="@dimen/space_16" />
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
         <!-- 2. Loading State: ProgressBar -->
@@ -116,20 +128,5 @@
             android:layout_marginHorizontal="@dimen/space_16"
             android:layout_marginTop="@dimen/space_16"
             android:visibility="gone" />
-
-        <!-- Floating Action Button: + Tạo lớp mới -->
-        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-            android:id="@+id/fabCreateClass"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end"
-            android:layout_marginEnd="@dimen/space_16"
-            android:layout_marginBottom="@dimen/space_16"
-            android:text="@string/btn_create_class"
-            android:textColor="@color/uc_btn_primary_text"
-            app:backgroundTint="@color/uc_btn_primary_bg"
-            app:icon="@drawable/ic_add"
-            app:iconTint="@color/uc_btn_primary_text" />
-
     </FrameLayout>
 </LinearLayout>

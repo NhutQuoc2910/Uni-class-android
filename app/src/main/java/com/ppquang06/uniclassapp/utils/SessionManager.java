@@ -15,6 +15,7 @@ public class SessionManager {
     // Dùng cho phiên đăng nhập không chọn "Duy trì đăng nhập" (mất khi kill process)
     private volatile String inMemoryToken;
     private volatile UserResponse inMemoryUser;
+    private AuthSnapshot authSnapshot;
 
     private SessionManager(Context context) {
         pref = context.getApplicationContext().getSharedPreferences(Constants.PREF_NAME, Context.MODE_PRIVATE);
@@ -31,7 +32,8 @@ public class SessionManager {
         saveAuth(token, user, true);
     }
 
-    public void saveAuth(String token, UserResponse user, boolean rememberMe) {
+    public synchronized void saveAuth(String token, UserResponse user, boolean rememberMe) {
+        authSnapshot = null;
         this.inMemoryToken = token;
         this.inMemoryUser = user;
 
@@ -45,10 +47,15 @@ public class SessionManager {
         editor.apply();
     }
 
-    public void saveUser(UserResponse user) {
+    public synchronized void saveUser(UserResponse user) {
         if (user == null) {
             return;
         }
+        AuthSnapshot current = captureAuth();
+        if (current.userId != null && !current.userId.equals(user.getId())) {
+            return;
+        }
+        if (current.userId == null) authSnapshot = null;
         this.inMemoryUser = user;
         // Chỉ ghi xuống SharedPreferences nếu đang có token được lưu bền vững
         String persistedToken = pref.getString(Constants.KEY_TOKEN, null);
@@ -79,7 +86,7 @@ public class SessionManager {
         editor.remove(Constants.KEY_USER_PHONE);
     }
 
-    public String getToken() {
+    public synchronized String getToken() {
         if (inMemoryToken != null && !inMemoryToken.trim().isEmpty()) {
             return inMemoryToken;
         }
@@ -91,7 +98,7 @@ public class SessionManager {
         return token != null && !token.trim().isEmpty();
     }
 
-    public UserResponse getUser() {
+    public synchronized UserResponse getUser() {
         if (!isLoggedIn()) {
             return null;
         }
@@ -116,9 +123,37 @@ public class SessionManager {
         return user;
     }
 
-    public void clearSession() {
+    public synchronized AuthSnapshot captureAuth() {
+        if (authSnapshot == null) {
+            UserResponse user = getUser();
+            authSnapshot = new AuthSnapshot(getToken(), user == null ? null : user.getId());
+        }
+        return authSnapshot;
+    }
+
+    public synchronized boolean isCurrent(AuthSnapshot expected) {
+        return captureAuth() == expected;
+    }
+
+    public synchronized boolean clearSessionIfCurrent(AuthSnapshot expected) {
+        if (!isCurrent(expected) || !isLoggedIn()) return false;
+        clearSession();
+        return true;
+    }
+
+    public synchronized void clearSession() {
+        authSnapshot = null;
         this.inMemoryToken = null;
         this.inMemoryUser = null;
         pref.edit().clear().apply();
+    }
+    public static final class AuthSnapshot {
+        public final String token;
+        public final String userId;
+
+        private AuthSnapshot(String token, String userId) {
+            this.token = token;
+            this.userId = userId;
+        }
     }
 }

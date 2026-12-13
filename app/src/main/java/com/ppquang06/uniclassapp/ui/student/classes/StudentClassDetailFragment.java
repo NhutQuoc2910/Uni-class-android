@@ -8,21 +8,25 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.NavOptions;
 import androidx.navigation.Navigation;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.tabs.TabLayoutMediator;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentStudentClassDetailBinding;
+import com.ppquang06.uniclassapp.ui.common.UiState;
 
 public class StudentClassDetailFragment extends Fragment {
 
     private FragmentStudentClassDetailBinding binding;
     private ClassDetailViewModel viewModel;
+    private AlertDialog leaveConfirmation;
 
     private String classId = "";
     private String classCode = "";
@@ -85,6 +89,7 @@ public class StudentClassDetailFragment extends Fragment {
         }
         binding.tvClassMeta.setText(meta.toString());
 
+        binding.btnLeaveClass.setOnClickListener(v -> confirmLeave());
         binding.btnViewGrades.setOnClickListener(v -> {
             Bundle bundle = new Bundle();
             String cid = classId;
@@ -139,24 +144,68 @@ public class StudentClassDetailFragment extends Fragment {
         });
 
         viewModel.getClassDetailState().observe(getViewLifecycleOwner(), state -> {
+            renderLeaveAction();
             if (state == null || !state.isError() || binding == null) return;
             if (state.isAccessUnavailable()) {
                 binding.viewPager.setVisibility(View.GONE);
                 binding.btnViewGrades.setEnabled(false);
                 Toast.makeText(requireContext(), R.string.class_access_unavailable, Toast.LENGTH_SHORT).show();
-                NavController nav = Navigation.findNavController(binding.getRoot());
-                if (!nav.popBackStack(R.id.nav_student_classes, false)) {
-                    nav.navigate(R.id.nav_student_classes, null, new NavOptions.Builder()
-                            .setPopUpTo(R.id.nav_student_class_detail, true)
-                            .build());
-                }
+                returnToClassList();
             } else if (state.getMessage() != null) {
                 Toast.makeText(requireContext(), state.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
 
-        if (getContext() != null) {
-            viewModel.loadClassDetail(requireContext(), classId, classCode, className, semester);
+        viewModel.getLeaveClassState().observe(getViewLifecycleOwner(), this::renderLeaveResult);
+        if (!viewModel.getLeaveClassState().getValue().isSuccess()) {
+            reload();
+        }
+    }
+
+    private void confirmLeave() {
+        if (!viewModel.canLeave() || leaveConfirmation != null) {
+            return;
+        }
+        leaveConfirmation = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.student_enrollment_leave)
+                .setMessage(R.string.student_enrollment_confirm_leave)
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.student_enrollment_leave, (dialog, which) -> viewModel.leaveClass())
+                .create();
+        leaveConfirmation.setOnDismissListener(dialog -> leaveConfirmation = null);
+        leaveConfirmation.show();
+    }
+
+    private void renderLeaveAction() {
+        boolean leaving = viewModel.getLeaveClassState().getValue().isLoading();
+        boolean canLeave = viewModel.canLeave();
+        binding.btnLeaveClass.setVisibility(canLeave || leaving ? View.VISIBLE : View.GONE);
+        binding.btnLeaveClass.setEnabled(canLeave);
+        binding.btnLeaveClass.setText(leaving ? R.string.student_enrollment_leaving : R.string.student_enrollment_leave);
+        if (!canLeave && leaveConfirmation != null) {
+            leaveConfirmation.dismiss();
+        }
+    }
+
+    private void renderLeaveResult(UiState<Void> state) {
+        renderLeaveAction();
+        if (state.isSuccess()) {
+            Toast.makeText(requireContext(), R.string.student_enrollment_leave_success, Toast.LENGTH_SHORT).show();
+            viewModel.consumeLeaveClassResult();
+            returnToClassList();
+        } else if (state.isError()) {
+            Toast.makeText(requireContext(), StudentEnrollmentMessages.errorMessage(
+                    requireContext(), state, R.string.student_enrollment_error_leave), Toast.LENGTH_LONG).show();
+            viewModel.consumeLeaveClassResult();
+        }
+    }
+
+    private void returnToClassList() {
+        NavController nav = Navigation.findNavController(binding.getRoot());
+        if (!nav.popBackStack(R.id.nav_student_classes, false)) {
+            nav.navigate(R.id.nav_student_classes, null, new NavOptions.Builder()
+                    .setPopUpTo(R.id.nav_student_class_detail, true)
+                    .build());
         }
     }
 
@@ -198,6 +247,9 @@ public class StudentClassDetailFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        if (leaveConfirmation != null) {
+            leaveConfirmation.dismiss();
+        }
         super.onDestroyView();
         binding = null;
     }

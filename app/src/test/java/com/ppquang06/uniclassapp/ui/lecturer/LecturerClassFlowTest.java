@@ -3,11 +3,12 @@ package com.ppquang06.uniclassapp.ui.lecturer;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
+import com.ppquang06.uniclassapp.data.api.UserClassApiService;
 import com.ppquang06.uniclassapp.data.model.request.CreateAssignmentRequest;
-import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
@@ -16,14 +17,17 @@ import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse;
+import com.ppquang06.uniclassapp.data.model.response.SemesterItem;
+import com.ppquang06.uniclassapp.ui.lecturer.classes.LecturerManagementViewModel;
 
 import org.junit.Before;
 import org.junit.Test;
 
-import java.util.ArrayList;
-import java.util.Arrays;
+import java.time.Instant;
 import java.util.Collections;
-import java.util.List;
+
+import retrofit2.Retrofit;
+import retrofit2.converter.gson.GsonConverterFactory;
 
 public class LecturerClassFlowTest {
 
@@ -35,46 +39,41 @@ public class LecturerClassFlowTest {
     }
 
     @Test
-    public void createClassRequest_serializationAndDeserialization() {
-        CreateClassRequest request = new CreateClassRequest("Thiết kế giao diện", "NT118.O21", "HK1 (2026-2027)", "B5.12");
-        String json = gson.toJson(request);
+    public void classListUrlIncludesSemesterOnlyWhenSelected() {
+        UserClassApiService api = new Retrofit.Builder()
+                .baseUrl("https://example.test/api/v1/")
+                .addConverterFactory(GsonConverterFactory.create(gson))
+                .build()
+                .create(UserClassApiService.class);
 
-        assertTrue(json.contains("\"name\":\"Thiết kế giao diện\""));
-        assertTrue(json.contains("\"code\":\"NT118.O21\""));
-        assertTrue(json.contains("\"semester\":\"HK1 (2026-2027)\""));
-        assertTrue(json.contains("\"room\":\"B5.12\""));
+        assertEquals("/api/v1/semesters", api.getSemesters().request().url().encodedPath());
+        assertEquals("/api/v1/classes", api.getClasses(null).request().url().encodedPath());
+        assertNull(api.getClasses(null).request().url().query());
 
-        CreateClassRequest deserialized = gson.fromJson(json, CreateClassRequest.class);
-        assertEquals("Thiết kế giao diện", deserialized.getName());
-        assertEquals("NT118.O21", deserialized.getCode());
-        assertEquals("HK1 (2026-2027)", deserialized.getSemester());
-        assertEquals("B5.12", deserialized.getRoom());
+        String semesterId = "f5f68bce-8242-45e9-bfd6-f5261f8e709a";
+        assertEquals(semesterId,
+                api.getClasses(semesterId).request().url().queryParameter("semesterId"));
     }
 
     @Test
-    public void courseClassItem_withInviteCodeAndStatus() {
-        CourseClassItem item = new CourseClassItem(
-                "class-uuid-001",
-                "NT118.O21",
-                "Thiết kế giao diện",
-                "HK1",
-                "B5.12",
-                "TS. Nguyễn Văn A",
-                "K7M-2QX",
-                "ACTIVE",
-                90,
-                45
-        );
+    public void classListAndDetailReadCapacityAndEnrollmentVisibility() {
+        String json = "{\"semesterId\":\"semester-1\",\"semesterStartDate\":\"2026-09-01\","
+                + "\"semesterEndDate\":\"2026-12-31\",\"status\":\"ACTIVE\","
+                + "\"maxStudents\":50,\"enrolledCount\":43,\"effectiveVisibility\":\"PRIVATE\"}";
 
-        String json = gson.toJson(item);
-        assertTrue(json.contains("\"inviteCode\":\"K7M-2QX\""));
-        assertTrue(json.contains("\"status\":\"ACTIVE\""));
+        CourseClassItem item = gson.fromJson(json, CourseClassItem.class);
+        assertEquals("semester-1", item.getSemesterId());
+        assertEquals(50, item.getMaxStudents());
+        assertEquals(43, item.getEnrolledCount());
+        assertEquals("PRIVATE", item.getEffectiveVisibility());
 
-        CourseClassItem deserialized = gson.fromJson(json, CourseClassItem.class);
-        assertEquals("class-uuid-001", deserialized.getId());
-        assertEquals("K7M-2QX", deserialized.getInviteCode());
-        assertEquals("ACTIVE", deserialized.getStatus());
-        assertEquals(45, deserialized.getEnrolledCount());
+        ClassDetailResponse detail = gson.fromJson(json, ClassDetailResponse.class);
+        assertEquals("semester-1", detail.getSemesterId());
+        assertEquals("2026-09-01", detail.getSemesterStartDate());
+        assertEquals("2026-12-31", detail.getSemesterEndDate());
+        assertEquals(50, detail.getMaxStudents());
+        assertEquals(43, detail.getEnrolledCount());
+        assertEquals("PRIVATE", detail.getEffectiveVisibility());
     }
 
     @Test
@@ -188,49 +187,28 @@ public class LecturerClassFlowTest {
     }
 
     @Test
-    public void classFilter_activeVsArchived() {
-        List<CourseClassItem> classes = Arrays.asList(
-                new CourseClassItem("1", "C1", "Lớp 1", "HK1", "R1", "GV1", "CODE-1", "ACTIVE", 80, 30),
-                new CourseClassItem("2", "C2", "Lớp 2", "HK1", "R2", "GV2", "CODE-2", "ARCHIVED", 75, 40),
-                new CourseClassItem("3", "C3", "Lớp 3", "HK1", "R3", "GV3", "CODE-3", "active", 90, 35),
-                new CourseClassItem("4", "C4", "Lớp 4", "HK1", "R4", "GV4", "CODE-4", null, 60, 25)
-        );
+    public void marksAnActiveSemesterCurrentOnVietnameseStartAndEndDates() {
+        SemesterItem semester = gson.fromJson(
+                "{\"startDate\":\"2026-09-01\",\"endDate\":\"2026-09-30\",\"status\":\"ACTIVE\"}",
+                SemesterItem.class);
+        assertFalse(LecturerManagementViewModel.isCurrentSemester(
+                semester, Instant.parse("2026-08-31T16:59:59Z")));
+        assertTrue(LecturerManagementViewModel.isCurrentSemester(
+                semester, Instant.parse("2026-08-31T17:00:00Z")));
+        assertTrue(LecturerManagementViewModel.isCurrentSemester(
+                semester, Instant.parse("2026-09-30T16:59:59Z")));
+        assertFalse(LecturerManagementViewModel.isCurrentSemester(
+                semester, Instant.parse("2026-09-30T17:00:00Z")));
 
-        // Active filter (showArchived = false)
-        List<CourseClassItem> activeClasses = new ArrayList<>();
-        for (CourseClassItem c : classes) {
-            boolean isArchived = "ARCHIVED".equalsIgnoreCase(c.getStatus());
-            if (!isArchived) {
-                activeClasses.add(c);
-            }
-        }
-        assertEquals(3, activeClasses.size());
-        assertEquals("1", activeClasses.get(0).getId());
-        assertEquals("3", activeClasses.get(1).getId());
-        assertEquals("4", activeClasses.get(2).getId());
+        SemesterItem undatedSemester = gson.fromJson("{\"status\":\"ACTIVE\"}", SemesterItem.class);
+        assertFalse(LecturerManagementViewModel.isCurrentSemester(
+                undatedSemester, Instant.parse("2026-09-15T00:00:00Z")));
 
-        // Archived filter (showArchived = true)
-        List<CourseClassItem> archivedClasses = new ArrayList<>();
-        for (CourseClassItem c : classes) {
-            boolean isArchived = "ARCHIVED".equalsIgnoreCase(c.getStatus());
-            if (isArchived) {
-                archivedClasses.add(c);
-            }
-        }
-        assertEquals(1, archivedClasses.size());
-        assertEquals("2", archivedClasses.get(0).getId());
-    }
-
-    @Test
-    public void inviteCodeFormat_andShareMessageFormat() {
-        String inviteCode = "K7M-2QX";
-        assertTrue(inviteCode.matches("^[A-Z0-9]{3}-[A-Z0-9]{3}$"));
-
-        String className = "Thiết kế giao diện người dùng";
-        String shareFormat = "Mã tham gia lớp học %1$s trên EduLens: %2$s";
-        String formatted = String.format(shareFormat, className, inviteCode);
-
-        assertEquals("Mã tham gia lớp học Thiết kế giao diện người dùng trên EduLens: K7M-2QX", formatted);
+        SemesterItem archivedSemester = gson.fromJson(
+                "{\"startDate\":\"2026-09-01\",\"endDate\":\"2026-09-30\",\"status\":\"ARCHIVED\"}",
+                SemesterItem.class);
+        assertFalse(LecturerManagementViewModel.isCurrentSemester(
+                archivedSemester, Instant.parse("2026-09-15T00:00:00Z")));
     }
 
     @Test
@@ -242,7 +220,6 @@ public class LecturerClassFlowTest {
         response.setSemester("HK1 (2026-2027)");
         response.setRoom("B1.01");
         response.setLecturerName("TS. Nguyễn Văn A");
-        response.setInviteCode("NEW-123");
         response.setEnrolledCount(0);
         response.setAttendanceRate(0);
         response.setPresentCount(0);
@@ -270,33 +247,5 @@ public class LecturerClassFlowTest {
         assertTrue(deserialized.getMaterials().isEmpty());
         assertNotNull(deserialized.getAssignments());
         assertTrue(deserialized.getAssignments().isEmpty());
-    }
-
-    @Test
-    public void createClassBottomSheet_instantiationAndListenerCallback() {
-        com.ppquang06.uniclassapp.ui.lecturer.classes.CreateClassBottomSheetDialogFragment sheet =
-                com.ppquang06.uniclassapp.ui.lecturer.classes.CreateClassBottomSheetDialogFragment.newInstance();
-        assertNotNull(sheet);
-
-        final boolean[] callbackInvoked = {false};
-        sheet.setOnClassCreatedListener(newClass -> {
-            callbackInvoked[0] = true;
-            assertNotNull(newClass);
-            assertEquals("TEST-101", newClass.getCode());
-        });
-
-        // Test callback invocation directly
-        CourseClassItem dummyClass = new CourseClassItem("c-101", "TEST-101", "Lập trình Web", "HK1", "Phòng 102", "TS. A", "INV-101", "ACTIVE", 90, 45);
-        com.ppquang06.uniclassapp.ui.lecturer.classes.CreateClassBottomSheetDialogFragment.OnClassCreatedListener listener =
-                new com.ppquang06.uniclassapp.ui.lecturer.classes.CreateClassBottomSheetDialogFragment.OnClassCreatedListener() {
-                    @Override
-                    public void onClassCreated(CourseClassItem newClass) {
-                        callbackInvoked[0] = true;
-                        assertEquals("TEST-101", newClass.getCode());
-                    }
-                };
-        sheet.setOnClassCreatedListener(listener);
-        listener.onClassCreated(dummyClass);
-        assertTrue(callbackInvoked[0]);
     }
 }

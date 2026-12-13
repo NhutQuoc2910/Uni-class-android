@@ -156,8 +156,6 @@ public class LecturerHomeFragment extends Fragment {
         args.putString("classCode", item.getCode() != null ? item.getCode() : "");
         args.putString("className", item.getName() != null ? item.getName() : "");
         args.putString("semester", item.getSemester() != null ? item.getSemester() : "");
-        args.putString("inviteCode", item.getInviteCode() != null ? item.getInviteCode() : "");
-        args.putString("status", item.getStatus() != null ? item.getStatus() : "ACTIVE");
 
         try {
             NavHostFragment.findNavController(this)
@@ -174,7 +172,6 @@ public class LecturerHomeFragment extends Fragment {
         args.putString("classId", classId != null ? classId : "");
         args.putString("classCode", classCode != null ? classCode : "");
         args.putString("className", className != null ? className : "");
-        args.putString("status", "ACTIVE");
         try {
             NavHostFragment.findNavController(this)
                     .navigate(R.id.nav_lecturer_class_detail, args);
@@ -243,12 +240,6 @@ public class LecturerHomeFragment extends Fragment {
 
         binding.metricPending.cardMetric.setOnClickListener(v -> {
             if (binding.tvSeeAllAssignments != null) binding.tvSeeAllAssignments.performClick();
-        });
-
-        binding.btnEmptyCreateCourse.setOnClickListener(v -> {
-            com.ppquang06.uniclassapp.ui.lecturer.classes.CreateClassBottomSheetDialogFragment sheet =
-                    com.ppquang06.uniclassapp.ui.lecturer.classes.CreateClassBottomSheetDialogFragment.newInstance();
-            sheet.show(getChildFragmentManager(), "CreateClassBottomSheet");
         });
     }
 
