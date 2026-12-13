@@ -76,13 +76,8 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
             }
         }
 
-        binding.tilFaculty.setVisibility(isLecturer ? View.VISIBLE : View.GONE);
         binding.layoutLecturerFields.setVisibility(isLecturer ? View.VISIBLE : View.GONE);
         if (isLecturer) {
-            ArrayAdapter<String> facultyAdapter = new ArrayAdapter<>(requireContext(),
-                    android.R.layout.simple_dropdown_item_1line, AcademicProfileHelper.FACULTY_OPTIONS);
-            binding.actvFaculty.setAdapter(facultyAdapter);
-            if (user != null) binding.actvFaculty.setText(user.getFaculty(), false);
             ArrayAdapter<String> degreeAdapter = new ArrayAdapter<>(
                     requireContext(),
                     android.R.layout.simple_dropdown_item_1line,
@@ -188,7 +183,6 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
             String rank = AcademicProfileHelper.NO_ACADEMIC_RANK.equals(rawRank) ? "" : rawRank;
             String position = binding.actvPosition.getText() != null ? binding.actvPosition.getText().toString().trim() : "";
 
-            request.setFaculty(binding.actvFaculty.getText().toString().trim());
             request.setAcademicDegree(degree);
             request.setAcademicRank(rank);
             request.setPosition(position);
@@ -204,7 +198,6 @@ public class EditProfileBottomSheetDialogFragment extends BaseBottomSheetDialogF
         binding.btnCancel.setEnabled(!loading);
         binding.etFullName.setEnabled(!loading);
         binding.etPhone.setEnabled(!loading);
-        binding.actvFaculty.setEnabled(!loading);
         binding.actvAcademicDegree.setEnabled(!loading);
         binding.actvAcademicRank.setEnabled(!loading);
         binding.actvPosition.setEnabled(!loading);
