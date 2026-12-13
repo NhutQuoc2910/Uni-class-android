@@ -337,7 +337,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:paddingVertical="4dp"
-                        android:text="Gửi lại (60s)"
+                        android:text="@string/nordic_otp_resend_now"
                         android:textColor="@color/nordic_midnight_slate"
                         android:textSize="12sp"
                         android:textStyle="bold" />

@@ -13,7 +13,7 @@ public final class AuthUiHelper {
     private static final Pattern PATTERN_DIGIT = Pattern.compile(".*[0-9].*");
     private static final Pattern PATTERN_SPECIAL = Pattern.compile(".*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>\\/?].*");
 
-    public static final long OTP_COOLDOWN_MS = 60_000L;
+    public static final long OTP_COOLDOWN_MS = 30_000L;
 
     private AuthUiHelper() {}
 

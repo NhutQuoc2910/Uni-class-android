@@ -67,9 +67,9 @@ public class AuthUiHelperTest {
 
     @Test
     public void testOtpCooldownReuseWithRegistrationSignature() {
-        long now = 100_000L;
         long sentAt = 70_000L;
-        long cooldown = 60_000L;
+        long now = sentAt + 29_000L;
+        long cooldown = AuthUiHelper.OTP_COOLDOWN_MS;
 
         String sig1 = AuthUiHelper.buildRegistrationSignature(
                 "user@uniclass.app", "Nguyen Van A", "0901234567", "Pass@1234", "ROLE_STUDENT", "major-a");
@@ -83,6 +83,9 @@ public class AuthUiHelperTest {
         assertFalse(AuthUiHelper.shouldReuseActiveOtpCooldownForSignature(changedUnit, sig1, now, sentAt, cooldown));
 
         assertTrue(AuthUiHelper.shouldReuseActiveOtpCooldownForSignature(sigSame, sig1, now, sentAt, cooldown));
+        assertEquals(1, AuthUiHelper.getRemainingCooldownSeconds(now, sentAt, cooldown));
+        assertFalse(AuthUiHelper.shouldReuseActiveOtpCooldownForSignature(
+                sigSame, sig1, sentAt + 30_000L, sentAt, cooldown));
         assertFalse(AuthUiHelper.shouldReuseActiveOtpCooldownForSignature(sigPasswordChanged, sig1, now, sentAt, cooldown));
     }
 }

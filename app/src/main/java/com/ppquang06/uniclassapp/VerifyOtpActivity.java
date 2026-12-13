@@ -32,8 +32,6 @@ public class VerifyOtpActivity extends AppCompatActivity {
 
     private boolean isResending = false;
 
-    private static final long RESEND_INTERVAL = 60_000L;
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         ThemeHelper.applySavedTheme(this);
@@ -60,7 +58,7 @@ public class VerifyOtpActivity extends AppCompatActivity {
 
         long remainingSec = getIntent().getLongExtra(
                 Constants.EXTRA_REMAINING_COOLDOWN,
-                getIntent().getLongExtra("remaining_cooldown", 60)
+                getIntent().getLongExtra("remaining_cooldown", AuthUiHelper.OTP_COOLDOWN_MS / 1000)
         );
         otpInputController.startResendCountdown(Math.max(1, remainingSec) * 1000L);
     }
@@ -135,7 +133,7 @@ public class VerifyOtpActivity extends AppCompatActivity {
                 authViewModel.resetSendOtpState();
                 Toast.makeText(this, "Mã OTP mới đã được gửi đến email.", Toast.LENGTH_SHORT).show();
                 otpInputController.clearOtpInputs();
-                otpInputController.startResendCountdown(RESEND_INTERVAL);
+                otpInputController.startResendCountdown(AuthUiHelper.OTP_COOLDOWN_MS);
             } else if (state.isError()) {
                 isResending = false;
                 String error = state.getMessage() != null ? state.getMessage() : "Không thể gửi lại OTP";
