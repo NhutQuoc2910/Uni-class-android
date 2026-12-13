@@ -18,7 +18,6 @@ import com.ppquang06.uniclassapp.data.local.dao.ClassDao;
 import com.ppquang06.uniclassapp.data.local.entity.AssignmentEntity;
 import com.ppquang06.uniclassapp.data.local.entity.ClassEntity;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
-import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
@@ -29,6 +28,7 @@ import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassScheduleItem;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
+import com.ppquang06.uniclassapp.data.model.response.SemesterItem;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.data.model.response.ScheduleExceptionItem;
 import com.ppquang06.uniclassapp.ui.common.UiState;
@@ -94,7 +94,15 @@ public class ClassRepository extends BaseRepository {
     }
 
     public Call<ApiResponse<List<CourseClassItem>>> getClasses() {
-        return apiService.getClasses();
+        return getClasses(null);
+    }
+
+    public Call<ApiResponse<List<CourseClassItem>>> getClasses(@Nullable String semesterId) {
+        return apiService.getClasses(semesterId);
+    }
+
+    public Call<ApiResponse<List<SemesterItem>>> getSemesters() {
+        return apiService.getSemesters();
     }
 
     public Call<ApiResponse<ClassDetailResponse>> getClassDetail(String classId) {
@@ -105,24 +113,8 @@ public class ClassRepository extends BaseRepository {
         return apiService.joinClass(request);
     }
 
-    public Call<ApiResponse<CourseClassItem>> createClass(CreateClassRequest request) {
-        return apiService.createClass(request);
-    }
-
-    public Call<ApiResponse<CourseClassItem>> archiveClass(String classId) {
-        return apiService.archiveClass(classId);
-    }
-
-    public Call<ApiResponse<Void>> deleteClass(String classId) {
-        return apiService.deleteClass(classId);
-    }
-
     public Call<ApiResponse<List<ClassMemberItemResponse>>> getClassMembers(String classId) {
         return apiService.getClassMembers(classId);
-    }
-
-    public Call<ApiResponse<Void>> removeClassMember(String classId, String studentId) {
-        return apiService.removeClassMember(classId, studentId);
     }
 
     public Call<ApiResponse<ClassDetailResponse.MaterialItem>> createMaterial(String classId,
@@ -211,7 +203,7 @@ public class ClassRepository extends BaseRepository {
             });
         }
 
-        Call<ApiResponse<List<CourseClassItem>>> call = apiService.getClasses();
+        Call<ApiResponse<List<CourseClassItem>>> call = getClasses();
         if (call == null) {
             networkCompleted.set(true);
             emitCachedClassesOnError(liveData, "Không thể tải danh sách lớp học", null, previousData);

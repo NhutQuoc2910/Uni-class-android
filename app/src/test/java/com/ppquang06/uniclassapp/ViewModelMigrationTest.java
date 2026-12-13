@@ -17,7 +17,6 @@ import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.AttendanceCheckInRequest;
 import com.ppquang06.uniclassapp.data.model.request.AttendanceLocationRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateAssignmentRequest;
-import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
 import com.ppquang06.uniclassapp.data.model.request.LoginRequest;
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
@@ -402,26 +401,28 @@ public class ViewModelMigrationTest {
     }
 
     @Test
-    public void testLecturerManagementViewModel_CreateClassSuccess() {
+    public void testLecturerManagementViewModel_LoadsClassesForSelectedSemester() {
         CourseClassItem item = new CourseClassItem();
-        item.setId("class_new");
+        item.setId("class_current");
         item.setName("Lập trình Java");
-
         UserClassApiService mockApi = createMockUserClassApi((proxy, method, args) -> {
-            if ("createClass".equals(method.getName())) {
-                return new FakeCall<>(createSuccess(item));
+            if ("getClasses".equals(method.getName())) {
+                assertEquals("term-current", args[0]);
+                return new FakeCall<>(createSuccess(Collections.singletonList(item)));
             }
             return null;
         });
 
-        ClassRepository repo = new ClassRepository(mockApi);
-        LecturerManagementViewModel viewModel = new LecturerManagementViewModel(repo);
-        viewModel.createClass(new CreateClassRequest("Lập trình Java", "CS101", "HK1-2026", "A101"));
+        LecturerManagementViewModel viewModel = new LecturerManagementViewModel(new ClassRepository(mockApi));
+        androidx.lifecycle.Observer<UiState<List<CourseClassItem>>> observer = ignored -> {};
+        viewModel.getClassesState().observeForever(observer);
+        viewModel.selectSemester("term-current");
 
-        UiState<CourseClassItem> state = viewModel.getCreateClassState().getValue();
+        UiState<List<CourseClassItem>> state = viewModel.getClassesState().getValue();
         assertNotNull(state);
-        assertEquals(UiState.Status.SUCCESS, state.getStatus());
-        assertEquals("Lập trình Java", state.getData().getName());
+        assertTrue(state.isSuccess());
+        assertEquals("Lập trình Java", state.getData().get(0).getName());
+        viewModel.getClassesState().removeObserver(observer);
     }
 
     @Test

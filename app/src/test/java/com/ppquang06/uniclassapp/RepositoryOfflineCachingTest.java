@@ -19,7 +19,6 @@ import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.AttendanceCheckInRequest;
 import com.ppquang06.uniclassapp.data.model.request.ChangePasswordRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateAssignmentRequest;
-import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
@@ -39,6 +38,7 @@ import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassScheduleItem;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
+import com.ppquang06.uniclassapp.data.model.response.SemesterItem;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse;
@@ -254,7 +254,10 @@ public class RepositoryOfflineCachingTest {
         public Call<ApiResponse<List<TodayScheduleItem>>> getTodaySchedule() { return null; }
 
         @Override
-        public Call<ApiResponse<List<CourseClassItem>>> getClasses() { return classesCall; }
+        public Call<ApiResponse<List<CourseClassItem>>> getClasses(String semesterId) { return classesCall; }
+
+        @Override
+        public Call<ApiResponse<List<SemesterItem>>> getSemesters() { return null; }
 
         @Override
         public Call<ApiResponse<CourseClassItem>> joinClass(JoinClassRequest request) { return null; }
@@ -281,19 +284,7 @@ public class RepositoryOfflineCachingTest {
         public Call<ApiResponse<ClassGradesResponse>> getClassGrades(String classId) { return null; }
 
         @Override
-        public Call<ApiResponse<CourseClassItem>> createClass(CreateClassRequest request) { return null; }
-
-        @Override
-        public Call<ApiResponse<CourseClassItem>> archiveClass(String classId) { return null; }
-
-        @Override
-        public Call<ApiResponse<Void>> deleteClass(String classId) { return null; }
-
-        @Override
         public Call<ApiResponse<List<ClassMemberItemResponse>>> getClassMembers(String classId) { return null; }
-
-        @Override
-        public Call<ApiResponse<Void>> removeClassMember(String classId, String studentId) { return null; }
 
         @Override
         public Call<ApiResponse<ClassDetailResponse.MaterialItem>> createMaterial(String classId, CreateMaterialRequest request) { return null; }

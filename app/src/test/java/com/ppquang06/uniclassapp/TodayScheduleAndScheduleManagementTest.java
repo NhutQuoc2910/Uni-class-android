@@ -16,6 +16,7 @@ import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
 import com.ppquang06.uniclassapp.data.model.response.ClassScheduleItem;
+import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.ScheduleExceptionItem;
 import com.ppquang06.uniclassapp.data.model.response.SemesterScheduleResponse;
 import com.ppquang06.uniclassapp.data.model.response.TodayScheduleItem;
@@ -23,6 +24,7 @@ import com.ppquang06.uniclassapp.data.repository.ClassRepository;
 import com.ppquang06.uniclassapp.data.repository.UserRepository;
 import com.ppquang06.uniclassapp.ui.common.HomeViewModel;
 import com.ppquang06.uniclassapp.ui.common.UiState;
+import com.ppquang06.uniclassapp.ui.lecturer.classes.CreateScheduleBottomSheetDialogFragment;
 import com.ppquang06.uniclassapp.ui.lecturer.classes.LecturerManagementViewModel;
 
 import org.junit.After;
@@ -32,6 +34,7 @@ import org.junit.Test;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -80,6 +83,27 @@ public class TodayScheduleAndScheduleManagementTest {
         @Override
         public Timeout timeout() {
             return Timeout.NONE;
+        }
+    }
+
+    private static class DeferredCall<T> extends ImmediateCall<T> {
+        private Callback<ApiResponse<T>> callback;
+
+        DeferredCall(T result) {
+            super(createSuccess(result));
+        }
+
+        @Override
+        public void enqueue(Callback<ApiResponse<T>> callback) {
+            this.callback = callback;
+        }
+
+        void respond() {
+            callback.onResponse(this, execute());
+        }
+
+        void fail() {
+            callback.onFailure(this, new java.io.IOException("Offline"));
         }
     }
 
@@ -461,25 +485,85 @@ public class TodayScheduleAndScheduleManagementTest {
     }
 
     @Test
-    public void deleteClass_dispatchesSuccessState() {
-        UserClassApiService mockApi = createMockUserClassApi((proxy, method, args) -> {
-            String name = method.getName();
-            if ("deleteClass".equals(name)) {
-                return new ImmediateCall<>(createSuccess(null));
-            }
-            return null;
+    public void lecturerStartsWithAllSemestersAndKeepsTabWhenSelectingSemester() {
+        CourseClassItem active = classItem("class-active", "ACTIVE");
+        CourseClassItem archived = classItem("class-archived", "ARCHIVED");
+        CourseClassItem other = classItem("other-term", "ARCHIVED");
+        UserClassApiService api = createMockUserClassApi((proxy, method, args) ->
+                new ImmediateCall<>(createSuccess(args == null || args[0] == null
+                        ? Arrays.asList(active, archived, other)
+                        : Arrays.asList(active, archived))));
+        LecturerManagementViewModel viewModel = new LecturerManagementViewModel(new ClassRepository(api));
+        viewModel.getClassesState().observeForever(state -> {});
+
+        assertNull(viewModel.getSelectedSemesterId());
+        viewModel.loadClasses();
+        assertEquals(Collections.singletonList(active), viewModel.getVisibleClasses());
+
+        viewModel.setShowArchived(true);
+        assertEquals(Arrays.asList(archived, other), viewModel.getVisibleClasses());
+        viewModel.selectSemester("semester-1");
+        assertEquals("semester-1", viewModel.getSelectedSemesterId());
+        assertEquals(Collections.singletonList(archived), viewModel.getVisibleClasses());
+
+        viewModel.setShowArchived(false);
+        assertEquals(Collections.singletonList(active), viewModel.getVisibleClasses());
+        assertEquals("semester-1", viewModel.getSelectedSemesterId());
+    }
+
+    @Test
+    public void lateSemesterResponsesCannotReplaceCurrentClassesOrFailure() {
+        CourseClassItem allClass = classItem("class-all", "ACTIVE");
+        CourseClassItem staleClass = classItem("class-stale", "ACTIVE");
+        CourseClassItem currentClass = classItem("class-current", "ACTIVE");
+        DeferredCall<List<CourseClassItem>> all = new DeferredCall<>(Collections.singletonList(allClass));
+        DeferredCall<List<CourseClassItem>> previous = new DeferredCall<>(Collections.singletonList(staleClass));
+        DeferredCall<List<CourseClassItem>> current = new DeferredCall<>(Collections.singletonList(currentClass));
+        DeferredCall<List<CourseClassItem>> failed = new DeferredCall<>(Collections.emptyList());
+        UserClassApiService api = createMockUserClassApi((proxy, method, args) -> {
+            String semesterId = args != null ? (String) args[0] : null;
+            if (semesterId == null) return all;
+            if (semesterId.equals("semester-1")) return previous;
+            if (semesterId.equals("semester-2")) return current;
+            if (semesterId.equals("semester-3")) return failed;
+            throw new AssertionError("Unexpected semester " + semesterId);
         });
+        LecturerManagementViewModel viewModel = new LecturerManagementViewModel(new ClassRepository(api));
+        viewModel.getClassesState().observeForever(state -> {});
 
-        ClassRepository classRepository = new ClassRepository(mockApi);
-        LecturerManagementViewModel viewModel = new LecturerManagementViewModel(classRepository);
+        viewModel.loadClasses();
+        viewModel.selectSemester("semester-1");
+        viewModel.selectSemester("semester-2");
+        current.respond();
+        all.respond();
+        assertEquals(Collections.singletonList(currentClass), viewModel.getVisibleClasses());
 
-        viewModel.deleteClass("class-123");
-        UiState<Void> state = viewModel.getDeleteClassState().getValue();
-        assertNotNull(state);
-        assertTrue(state.isSuccess());
+        viewModel.selectSemester("semester-3");
+        failed.fail();
+        previous.respond();
+        assertEquals("semester-3", viewModel.getSelectedSemesterId());
+        assertTrue(viewModel.getClassesState().getValue().isError());
+        assertTrue(viewModel.getVisibleClasses().isEmpty());
+    }
 
-        viewModel.resetDeleteClassState();
-        assertTrue(viewModel.getDeleteClassState().getValue().isIdle());
+    private static CourseClassItem classItem(String id, String status) {
+        return new CourseClassItem(id, "NT118", "Lớp " + id, "HK1", "B5.12", "GV",
+                null, status, 90, 45);
+    }
+
+    @Test
+    public void newScheduleSuggestsEachKnownSemesterDate() {
+        assertEquals("2026-09-01", CreateScheduleBottomSheetDialogFragment.prefillScheduleDate(
+                "", "2026-09-01"));
+        assertEquals("2026-12-31", CreateScheduleBottomSheetDialogFragment.prefillScheduleDate(
+                null, "2026-12-31"));
+        assertEquals("", CreateScheduleBottomSheetDialogFragment.prefillScheduleDate("", null));
+    }
+
+    @Test
+    public void scheduleDateSuggestionPreservesTheLecturersEdit() {
+        assertEquals("2026-09-08", CreateScheduleBottomSheetDialogFragment.prefillScheduleDate(
+                "2026-09-08", "2026-09-01"));
     }
 
     @Test

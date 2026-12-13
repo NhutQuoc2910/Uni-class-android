@@ -624,28 +624,6 @@
                             </LinearLayout>
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
-
-                    <!-- Bottom CTA: Lưu trữ lớp cuối kỳ -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnArchiveClass"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginBottom="@dimen/space_16"
-                        android:text="@string/btn_archive_class"
-                        android:textAllCaps="false"
-                        android:textColor="@color/uc_text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        app:backgroundTint="@color/uc_surface_elevated"
-                        app:cornerRadius="16dp"
-                        app:icon="@drawable/ic_check_circle"
-                        app:iconGravity="textStart"
-                        app:iconPadding="8dp"
-                        app:iconTint="@color/uc_text_primary"
-                        app:strokeColor="@color/uc_border_card"
-                        app:strokeWidth="1dp" />
-
                 </LinearLayout>
             </androidx.core.widget.NestedScrollView>
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

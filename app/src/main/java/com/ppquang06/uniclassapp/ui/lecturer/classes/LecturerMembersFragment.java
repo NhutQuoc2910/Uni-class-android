@@ -15,24 +15,21 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.Gson;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerMembersBinding;
-import com.ppquang06.uniclassapp.ui.common.UiState;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class LecturerMembersFragment extends Fragment implements ClassMemberAdapter.OnMemberActionListener {
+public class LecturerMembersFragment extends Fragment {
 
     private FragmentLecturerMembersBinding binding;
     private LecturerManagementViewModel viewModel;
     private ClassMemberAdapter adapter;
     private final List<ClassMemberItemResponse> allMembers = new ArrayList<>();
     private final List<ClassMemberItemResponse> displayedMembers = new ArrayList<>();
-    private ClassMemberItemResponse pendingRemoveMember;
 
     private String classId = "";
     private String classCode = "";
@@ -100,7 +97,7 @@ public class LecturerMembersFragment extends Fragment implements ClassMemberAdap
     }
 
     private void setupRecyclerView() {
-        adapter = new ClassMemberAdapter(this);
+        adapter = new ClassMemberAdapter(this::onMemberClick);
         binding.rvMembers.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvMembers.setAdapter(adapter);
     }
@@ -153,26 +150,6 @@ public class LecturerMembersFragment extends Fragment implements ClassMemberAdap
                     break;
             }
         });
-
-        viewModel.getRemoveMemberState().observe(getViewLifecycleOwner(), state -> {
-            if (state == null) return;
-            switch (state.getStatus()) {
-                case LOADING:
-                    break;
-                case SUCCESS:
-                    if (pendingRemoveMember != null) {
-                        handleRemoveSuccess(pendingRemoveMember);
-                        pendingRemoveMember = null;
-                    }
-                    break;
-                case ERROR:
-                    pendingRemoveMember = null;
-                    Toast.makeText(requireContext(), "Xóa sinh viên thất bại", Toast.LENGTH_SHORT).show();
-                    break;
-                case IDLE:
-                    break;
-            }
-        });
     }
 
     private void loadMembers() {
@@ -219,8 +196,7 @@ public class LecturerMembersFragment extends Fragment implements ClassMemberAdap
         }
     }
 
-    @Override
-    public void onMemberClick(ClassMemberItemResponse member) {
+    private void onMemberClick(ClassMemberItemResponse member) {
         if (member == null) return;
         Bundle bundle = new Bundle();
         bundle.putString("classId", classId);
@@ -234,34 +210,6 @@ public class LecturerMembersFragment extends Fragment implements ClassMemberAdap
             if (getContext() != null) {
                 Toast.makeText(requireContext(), member.getFullName(), Toast.LENGTH_SHORT).show();
             }
-        }
-    }
-
-    @Override
-    public void onRemoveClick(ClassMemberItemResponse member) {
-        if (member == null || getContext() == null) return;
-
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.dialog_remove_member_title)
-                .setMessage(String.format(getString(R.string.dialog_remove_member_message), member.getFullName()))
-                .setPositiveButton(R.string.btn_confirm_remove, (dialog, which) -> executeRemoveMember(member))
-                .setNegativeButton(R.string.btn_cancel, (dialog, which) -> dialog.dismiss())
-                .show();
-    }
-
-    private void executeRemoveMember(ClassMemberItemResponse member) {
-        if (getContext() == null) return;
-        pendingRemoveMember = member;
-        viewModel.removeClassMember(classId, member.getStudentId());
-    }
-
-    private void handleRemoveSuccess(ClassMemberItemResponse member) {
-        allMembers.remove(member);
-        if (enrolledCount > 0) enrolledCount--;
-        updateEnrolledBadge(enrolledCount > 0 ? enrolledCount : allMembers.size());
-        filterMembers(binding != null && binding.etSearchMember != null ? binding.etSearchMember.getText().toString().trim() : "");
-        if (getContext() != null) {
-            Toast.makeText(requireContext(), "Đã xóa " + member.getFullName() + " khỏi lớp học", Toast.LENGTH_SHORT).show();
         }
     }
 

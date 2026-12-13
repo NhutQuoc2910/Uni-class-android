@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lecturer_semester_filter_label">Học kỳ</string>
+    <string name="lecturer_all_semesters">Tất cả học kỳ</string>
+    <string name="lecturer_selected_semester">Học kỳ đã chọn</string>
+    <string name="lecturer_current_semester_format">%1$s (Hiện tại)</string>
+    <string name="lecturer_semesters_retry">Tải lại danh sách học kỳ</string>
+    <string name="lecturer_class_count_format">%1$d lớp</string>
+    <string name="lecturer_empty_active_classes">Chưa có lớp đang dạy</string>
+    <string name="lecturer_empty_archived_classes">Chưa có lớp đã lưu trữ</string>
+    <string name="lecturer_enrollment_capacity">%1$d / %2$d</string>
+    <string name="lecturer_enrollment_open">Đang mở đăng ký</string>
+    <string name="lecturer_enrollment_closed">Đã chốt danh sách</string>
+</resources>

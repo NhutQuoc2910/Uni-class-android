@@ -4,7 +4,6 @@ import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.AttendanceCheckInRequest;
 import com.ppquang06.uniclassapp.data.model.request.ChangePasswordRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateAssignmentRequest;
-import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
@@ -24,6 +23,7 @@ import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassScheduleItem;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
+import com.ppquang06.uniclassapp.data.model.response.SemesterItem;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse;
@@ -47,6 +47,7 @@ import retrofit2.http.POST;
 import retrofit2.http.PUT;
 import retrofit2.http.Part;
 import retrofit2.http.Path;
+import retrofit2.http.Query;
 
 public interface UserClassApiService {
     @GET("users/me")
@@ -74,7 +75,10 @@ public interface UserClassApiService {
     Call<ApiResponse<SemesterScheduleResponse>> getSemesterSchedule();
 
     @GET("classes")
-    Call<ApiResponse<List<CourseClassItem>>> getClasses();
+    Call<ApiResponse<List<CourseClassItem>>> getClasses(@Query("semesterId") String semesterId);
+
+    @GET("semesters")
+    Call<ApiResponse<List<SemesterItem>>> getSemesters();
 
     @POST("classes/join")
     Call<ApiResponse<CourseClassItem>> joinClass(@Body JoinClassRequest request);
@@ -106,20 +110,8 @@ public interface UserClassApiService {
 
     // Lecturer Management Endpoints
 
-    @POST("classes")
-    Call<ApiResponse<CourseClassItem>> createClass(@Body CreateClassRequest request);
-
-    @PUT("classes/{classId}/archive")
-    Call<ApiResponse<CourseClassItem>> archiveClass(@Path("classId") String classId);
-
-    @DELETE("classes/{classId}")
-    Call<ApiResponse<Void>> deleteClass(@Path("classId") String classId);
-
     @GET("classes/{classId}/members")
     Call<ApiResponse<List<ClassMemberItemResponse>>> getClassMembers(@Path("classId") String classId);
-
-    @DELETE("classes/{classId}/members/{studentId}")
-    Call<ApiResponse<Void>> removeClassMember(@Path("classId") String classId, @Path("studentId") String studentId);
 
     @POST("classes/{classId}/materials")
     Call<ApiResponse<ClassDetailResponse.MaterialItem>> createMaterial(@Path("classId") String classId, @Body CreateMaterialRequest request);

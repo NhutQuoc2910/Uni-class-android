@@ -17,15 +17,14 @@ import java.util.List;
 
 public class ClassMemberAdapter extends RecyclerView.Adapter<ClassMemberAdapter.MemberViewHolder> {
 
-    public interface OnMemberActionListener {
+    public interface OnMemberClickListener {
         void onMemberClick(ClassMemberItemResponse member);
-        void onRemoveClick(ClassMemberItemResponse member);
     }
 
     private final List<ClassMemberItemResponse> memberList = new ArrayList<>();
-    private final OnMemberActionListener listener;
+    private final OnMemberClickListener listener;
 
-    public ClassMemberAdapter(OnMemberActionListener listener) {
+    public ClassMemberAdapter(@NonNull OnMemberClickListener listener) {
         this.listener = listener;
     }
 
@@ -117,14 +116,7 @@ public class ClassMemberAdapter extends RecyclerView.Adapter<ClassMemberAdapter.
             int total = member.getTotalSessions() > 0 ? member.getTotalSessions() : 15;
             binding.tvAbsentCount.setText(absent + "/" + total + " buổi");
 
-            // Listeners
-            binding.getRoot().setOnClickListener(v -> {
-                if (listener != null) listener.onMemberClick(member);
-            });
-
-            binding.btnRemoveMember.setOnClickListener(v -> {
-                if (listener != null) listener.onRemoveClick(member);
-            });
+            binding.getRoot().setOnClickListener(v -> listener.onMemberClick(member));
         }
     }
 }
