@@ -5,13 +5,6 @@ import androidx.annotation.Nullable;
 
 import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-/**
- * Helper managing real academic/faculty profile attributes, Vietnamese academic
- * dropdown catalogs, formatting, and digital ID QR payload construction.
- */
 public final class AcademicProfileHelper {
 
     public static final String NOT_SET_LABEL = "Chưa cập nhật";
@@ -59,8 +52,6 @@ public final class AcademicProfileHelper {
             "Trợ giảng"
     };
 
-    private static final Pattern STUDENT_ID_PATTERN = Pattern.compile("^(\\d{2})\\d+");
-
     private AcademicProfileHelper() {
         // Utility class
     }
@@ -74,12 +65,6 @@ public final class AcademicProfileHelper {
         if (user == null) return NOT_SET_LABEL;
         if (!isEmpty(user.getStudentId())) {
             return user.getStudentId().trim();
-        }
-        if (!isEmpty(user.getEmail())) {
-            String emailPrefix = user.getEmail().split("@")[0].trim();
-            if (emailPrefix.matches("^\\d{7,10}$")) {
-                return emailPrefix;
-            }
         }
         return NOT_SET_LABEL;
     }
@@ -103,24 +88,14 @@ public final class AcademicProfileHelper {
 
     @NonNull
     public static String resolveCohort(@Nullable UserResponse user) {
-        if (user != null && !isEmpty(user.getCohort())) {
-            return user.getCohort().trim();
-        }
-        String studentId = resolveStudentId(user);
-        if (!NOT_SET_LABEL.equals(studentId)) {
-            Matcher m = STUDENT_ID_PATTERN.matcher(studentId);
-            if (m.find()) {
-                try {
-                    int prefix = Integer.parseInt(m.group(1));
-                    int startYear = 2000 + prefix;
-                    int endYear = startYear + 4;
-                    return "Khóa K" + prefix + " (" + startYear + " - " + endYear + ")";
-                } catch (NumberFormatException ignored) {
-                    // Ignore and return NOT_SET_LABEL
-                }
-            }
-        }
-        return NOT_SET_LABEL;
+        return user != null && user.getAcademicIssueYear() != null
+                ? user.getAcademicIssueYear().toString() : NOT_SET_LABEL;
+    }
+
+    @NonNull
+    public static String resolveAcademicUnit(@Nullable UserResponse user) {
+        return user != null && !isEmpty(user.getAcademicUnitName())
+                ? user.getAcademicUnitName().trim() : NOT_SET_LABEL;
     }
 
     @NonNull
@@ -198,26 +173,12 @@ public final class AcademicProfileHelper {
         return "Đang công tác";
     }
 
-    @NonNull
-    public static String buildDigitalIdQrPayload(@NonNull UserResponse user, boolean isLecturer) {
-        String id = isLecturer ? resolveLecturerId(user) : resolveStudentId(user);
-        if (NOT_SET_LABEL.equals(id)) {
-            id = !isEmpty(user.getId()) ? user.getId() : (!isEmpty(user.getEmail()) ? user.getEmail() : "UNKNOWN");
-        }
-        String email = user.getEmail() != null ? user.getEmail() : "";
-        String role = isLecturer ? "LECTURER" : "STUDENT";
-        return "UNICLASS:" + role + ":" + id + ":" + email;
-    }
-
     public static void mergeCachedAcademicFieldsIfNull(@Nullable UserResponse cached, @NonNull UserResponse live) {
         if (cached == null) return;
         if (cached.getId() != null && live.getId() != null && !cached.getId().equals(live.getId())) {
             return;
         }
-        if (live.getStudentId() == null && cached.getStudentId() != null) live.setStudentId(cached.getStudentId());
-        if (live.getLecturerId() == null && cached.getLecturerId() != null) live.setLecturerId(cached.getLecturerId());
         if (live.getFaculty() == null && cached.getFaculty() != null) live.setFaculty(cached.getFaculty());
-        if (live.getCohort() == null && cached.getCohort() != null) live.setCohort(cached.getCohort());
         if (live.getEducationProgram() == null && cached.getEducationProgram() != null) live.setEducationProgram(cached.getEducationProgram());
         if (live.getAcademicDegree() == null && cached.getAcademicDegree() != null) live.setAcademicDegree(cached.getAcademicDegree());
         if (live.getAcademicRank() == null && cached.getAcademicRank() != null) live.setAcademicRank(cached.getAcademicRank());

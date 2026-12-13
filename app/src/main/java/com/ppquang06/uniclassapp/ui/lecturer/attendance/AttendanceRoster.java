@@ -5,29 +5,26 @@ import androidx.annotation.Nullable;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse.AttendeeItem;
 import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceStatus;
+import com.ppquang06.uniclassapp.utils.VietnameseSearch;
 
 import java.text.Collator;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 public final class AttendanceRoster {
-    private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
-
     private AttendanceRoster() {}
 
     public static List<AttendeeItem> filter(List<AttendeeItem> attendees, String query,
                                              @Nullable String status, boolean sortByStatus) {
-        String term = normalized(query).trim();
+        String term = VietnameseSearch.normalize(query).trim();
         List<AttendeeItem> result = new ArrayList<>();
         for (AttendeeItem attendee : attendees) {
             if (attendee == null || attendee.getStudentId() == null) continue;
             if (status != null && AttendanceStatus.from(attendee.getStatus()) != AttendanceStatus.from(status)) continue;
-            if (!normalized(attendee.getStudentName()).contains(term)
-                    && !normalized(attendee.getStudentCode()).contains(term)) continue;
+            if (!VietnameseSearch.normalize(attendee.getStudentName()).contains(term)
+                    && !VietnameseSearch.normalize(attendee.getStudentCode()).contains(term)) continue;
             result.add(attendee);
         }
 
@@ -50,11 +47,6 @@ public final class AttendanceRoster {
         if ("CLOSED".equals(current.getStatus()) && !"CLOSED".equals(incoming.getStatus())) return false;
         return incoming.getRevision() > current.getRevision()
                 || fromRest && incoming.getRevision() == current.getRevision();
-    }
-
-    private static String normalized(String text) {
-        String lowercase = emptyIfNull(text).toLowerCase(Locale.ROOT).replace('đ', 'd');
-        return DIACRITICS.matcher(Normalizer.normalize(lowercase, Normalizer.Form.NFD)).replaceAll("");
     }
 
     private static String emptyIfNull(String value) {

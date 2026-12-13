@@ -18,6 +18,7 @@ import com.ppquang06.uniclassapp.data.model.response.AuthResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse;
 import com.ppquang06.uniclassapp.data.model.response.TodayScheduleItem;
+import com.ppquang06.uniclassapp.ui.lecturer.attendance.AttendanceRoster;
 
 import org.junit.Test;
 
@@ -27,6 +28,7 @@ import java.net.NetworkInterface;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Locale;
 import java.util.UUID;
 
 import okhttp3.OkHttpClient;
@@ -56,6 +58,12 @@ public class AttendanceLocalBackendTest {
         AuthApiService auth = retrofit.create(AuthApiService.class);
         AuthResponse lecturerLogin = data(auth.login(new LoginRequest("lecturer@uit.edu.vn", password)));
         AuthResponse studentLogin = data(auth.login(new LoginRequest("student1@uit.edu.vn", password)));
+        String lecturerCode = lecturerLogin.getUser().getLecturerId();
+        String studentCode = studentLogin.getUser().getStudentId();
+        assertNotNull(lecturerCode);
+        assertNotNull(studentCode);
+        assertTrue(lecturerCode.matches("GV[0-9]{7}"));
+        assertTrue(studentCode.matches("SV[0-9]{7}"));
         UserClassApiService lecturer = signedIn(retrofit, lecturerLogin);
         UserClassApiService student = signedIn(retrofit, studentLogin);
 
@@ -95,10 +103,18 @@ public class AttendanceLocalBackendTest {
                 assertEquals(1, roster.getAttendees().size());
                 LiveAttendanceSessionResponse.AttendeeItem attendee = roster.getAttendees().get(0);
                 assertEquals(studentLogin.getUser().getId(), attendee.getStudentId());
+                assertEquals(studentCode, attendee.getStudentCode());
                 assertEquals("PRESENT", attendee.getStatus());
+                assertEquals(attendee.getStudentId(),
+                        AttendanceRoster.filter(roster.getAttendees(), studentCode.toLowerCase(Locale.ROOT),
+                                "PRESENT", false).get(0).getStudentId());
             } finally {
-                data(lecturer.closeAttendanceSession(sessionId));
+                assertEquals("CLOSED", data(lecturer.closeAttendanceSession(sessionId)).getStatus());
             }
+            var history = data(student.getClassDetail(course.getId())).getAttendanceRecords();
+            assertTrue("Student history contains the closed session and the recorded status",
+                    history.stream().anyMatch(record -> sessionId.equals(record.getSessionId())
+                            && "PRESENT".equals(record.getStatus())));
         } finally {
             data(lecturer.archiveClass(course.getId()));
         }

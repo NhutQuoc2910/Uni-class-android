@@ -3,7 +3,11 @@ package com.ppquang06.uniclassapp.data.model.request;
 
 import com.google.gson.annotations.SerializedName;
 
-public class RegisterRequest {
+public class RegisterRequest implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
+    @SerializedName("academicUnitKey")
+    private String academicUnitKey;
     @SerializedName("email")
     private String email;
 
@@ -25,13 +29,18 @@ public class RegisterRequest {
     public RegisterRequest() {}
 
     public RegisterRequest(String email, String password,
-                           String fullName, String phone, String role) {
+                           String fullName, String phone, String role, String academicUnitKey) {
+        this.academicUnitKey = academicUnitKey;
         this.email = email;
         this.password = password;
         this.fullName = fullName;
         this.phone = phone;
         this.role = role;
         this.purpose = "REGISTER";
+    }
+
+    public String getAcademicUnitKey() {
+        return academicUnitKey;
     }
 
     public String getEmail() {

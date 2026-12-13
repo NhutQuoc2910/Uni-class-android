@@ -2,6 +2,11 @@ package com.ppquang06.uniclassapp.utils;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
 
 import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 
@@ -52,27 +57,35 @@ public class AcademicProfileHelperTest {
         assertEquals(AcademicProfileHelper.NOT_SET_LABEL, AcademicProfileHelper.resolveCohort(emptyUser));
         assertEquals(AcademicProfileHelper.NOT_SET_LABEL, AcademicProfileHelper.resolveEducationProgram(emptyUser));
 
-        UserResponse realStudent = new UserResponse();
-        realStudent.setStudentId("22521190");
-        realStudent.setFaculty("Mạng máy tính và Truyền thông");
-        realStudent.setEducationProgram("Đại học Chương trình tài năng");
-
-        assertEquals("22521190", AcademicProfileHelper.resolveStudentId(realStudent));
-        assertEquals("Mạng máy tính và Truyền thông", AcademicProfileHelper.resolveFaculty(realStudent));
-        assertEquals("Khóa K22 (2022 - 2026)", AcademicProfileHelper.resolveCohort(realStudent));
-        assertEquals("Đại học Chương trình tài năng", AcademicProfileHelper.resolveEducationProgram(realStudent));
-
-        realStudent.setCohort("K2022 (2022-2026)");
-        assertEquals("K2022 (2022-2026)", AcademicProfileHelper.resolveCohort(realStudent));
+        UserResponse realStudent = new Gson().fromJson(
+                "{\"studentId\":\"SV2603041\",\"academicIssueYear\":2026,\"academicUnitName\":\"Toán tin\",\"cohort\":\"K99\"}",
+                UserResponse.class);
+        assertEquals("SV2603041", AcademicProfileHelper.resolveStudentId(realStudent));
+        assertEquals("Toán tin", AcademicProfileHelper.resolveAcademicUnit(realStudent));
+        assertEquals("2026", AcademicProfileHelper.resolveCohort(realStudent));
     }
 
     @Test
-    public void resolveStudentId_extractsFromNumericEmailIfStudentIdUnset() {
+    public void missingCodeAndYear_areNeverInferredFromEmailOrInternalId() {
         UserResponse user = new UserResponse();
+        user.setId("23520001");
         user.setEmail("23520001@gm.uit.edu.vn");
 
-        assertEquals("23520001", AcademicProfileHelper.resolveStudentId(user));
-        assertEquals("Khóa K23 (2023 - 2027)", AcademicProfileHelper.resolveCohort(user));
+        assertEquals(AcademicProfileHelper.NOT_SET_LABEL, AcademicProfileHelper.resolveStudentId(user));
+        assertEquals(AcademicProfileHelper.NOT_SET_LABEL, AcademicProfileHelper.resolveLecturerId(user));
+        assertEquals(AcademicProfileHelper.NOT_SET_LABEL, AcademicProfileHelper.resolveCohort(user));
+    }
+
+    @Test
+    public void profileUpdateOnlyCarriesEditableFields() {
+        Gson gson = new Gson();
+        UpdateProfileRequest request = gson.fromJson(
+                "{\"fullName\":\"An\",\"studentId\":\"SV2603000\",\"lecturerId\":\"GV2603000\"}",
+                UpdateProfileRequest.class);
+        JsonObject payload = gson.toJsonTree(request).getAsJsonObject();
+        assertEquals("An", payload.get("fullName").getAsString());
+        assertFalse(payload.has("studentId"));
+        assertFalse(payload.has("lecturerId"));
     }
 
     @Test
@@ -95,21 +108,6 @@ public class AcademicProfileHelperTest {
         assertEquals("Công nghệ phần mềm", AcademicProfileHelper.resolveFaculty(lecturer));
         assertEquals("PGS.TS", AcademicProfileHelper.formatAcademicTitle(lecturer));
         assertEquals("Trưởng bộ môn", AcademicProfileHelper.resolvePosition(lecturer));
-    }
-
-    @Test
-    public void buildDigitalIdQrPayload_formatsCorrectlyWithOrWithoutStudentId() {
-        UserResponse student = new UserResponse();
-        student.setStudentId("22521190");
-        student.setEmail("22521190@gm.uit.edu.vn");
-        assertEquals("UNICLASS:STUDENT:22521190:22521190@gm.uit.edu.vn",
-                AcademicProfileHelper.buildDigitalIdQrPayload(student, false));
-
-        UserResponse unsetStudent = new UserResponse();
-        unsetStudent.setId("uuid-123");
-        unsetStudent.setEmail("student@gmail.com");
-        assertEquals("UNICLASS:STUDENT:uuid-123:student@gmail.com",
-                AcademicProfileHelper.buildDigitalIdQrPayload(unsetStudent, false));
     }
 
     @Test

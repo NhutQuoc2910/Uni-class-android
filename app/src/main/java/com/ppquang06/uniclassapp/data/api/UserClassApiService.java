@@ -55,9 +55,6 @@ public interface UserClassApiService {
     @PUT("users/me")
     Call<ApiResponse<UserResponse>> updateCurrentUser(@Body UpdateProfileRequest request);
 
-    @PUT("users/me")
-    Call<ApiResponse<UserResponse>> updateCurrentUser(@Body UserResponse request);
-
     @PUT("users/me/password")
     Call<ApiResponse<Void>> changePassword(@Body ChangePasswordRequest request);
 

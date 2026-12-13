@@ -3,9 +3,12 @@ package com.ppquang06.uniclassapp.utils;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.google.gson.Gson;
 import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 
 public class SessionManager {
+    private static final String PROFILE_KEY = "user_profile";
+    private static final Gson GSON = new Gson();
     private static volatile SessionManager instance;
     private final SharedPreferences pref;
 
@@ -57,23 +60,17 @@ public class SessionManager {
     }
 
     private void writeUserToEditor(SharedPreferences.Editor editor, UserResponse user) {
-        if (user == null) {
-            return;
-        }
-        if (user.getId() != null) {
-            editor.putString(Constants.KEY_USER_ID, user.getId());
-        } else {
-            editor.remove(Constants.KEY_USER_ID);
-        }
-        editor.putString(Constants.KEY_USER_NAME, user.getFullName());
-        editor.putString(Constants.KEY_USER_EMAIL, user.getEmail());
-        editor.putString(Constants.KEY_USER_ROLE, user.getRole());
-        editor.putString(Constants.KEY_USER_AVATAR, user.getAvatarUrl());
-        editor.putString(Constants.KEY_USER_PHONE, user.getPhone());
+        editor.putString(PROFILE_KEY, user == null ? null : GSON.toJson(user));
+        removeLegacyUserKeys(editor);
     }
 
     private void removePersistedAuthKeys(SharedPreferences.Editor editor) {
         editor.remove(Constants.KEY_TOKEN);
+        editor.remove(PROFILE_KEY);
+        removeLegacyUserKeys(editor);
+    }
+
+    private void removeLegacyUserKeys(SharedPreferences.Editor editor) {
         editor.remove(Constants.KEY_USER_ID);
         editor.remove(Constants.KEY_USER_NAME);
         editor.remove(Constants.KEY_USER_EMAIL);
@@ -101,6 +98,11 @@ public class SessionManager {
         if (inMemoryUser != null) {
             return inMemoryUser;
         }
+        String profileJson = pref.getString(PROFILE_KEY, null);
+        if (profileJson != null) {
+            return GSON.fromJson(profileJson, UserResponse.class);
+        }
+        // Restore sessions saved before full profiles were persisted.
         UserResponse user = new UserResponse();
         String id = pref.getString(Constants.KEY_USER_ID, null);
         if (id != null) {

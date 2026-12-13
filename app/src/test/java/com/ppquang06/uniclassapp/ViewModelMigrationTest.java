@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import androidx.annotation.NonNull;
 import androidx.arch.core.executor.ArchTaskExecutor;
 import androidx.arch.core.executor.TaskExecutor;
+import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.ppquang06.uniclassapp.data.api.AuthApiService;
@@ -20,6 +21,7 @@ import com.ppquang06.uniclassapp.data.model.request.CreateClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
 import com.ppquang06.uniclassapp.data.model.request.LoginRequest;
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
+import com.ppquang06.uniclassapp.data.model.response.AcademicUnit;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
 import com.ppquang06.uniclassapp.data.model.response.AttendanceCheckInResponse;
@@ -49,6 +51,9 @@ import org.junit.Test;
 import java.io.IOException;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import okhttp3.MediaType;
 import okhttp3.Request;
@@ -176,6 +181,38 @@ public class ViewModelMigrationTest {
         public Timeout timeout() {
             return Timeout.NONE;
         }
+    }
+
+    @Test
+    public void lateMajorResponseCannotReplaceLecturerCatalogAfterRetryOrRecreation() {
+        class DeferredCatalog extends FakeCall<List<AcademicUnit>> {
+            Callback<ApiResponse<List<AcademicUnit>>> pending;
+
+            DeferredCatalog() { super(createSuccess(Collections.emptyList())); }
+
+            @Override
+            public void enqueue(Callback<ApiResponse<List<AcademicUnit>>> callback) {
+                pending = callback;
+            }
+        }
+        DeferredCatalog student = new DeferredCatalog();
+        AcademicUnit faculty = new com.google.gson.Gson().fromJson(
+                "{\"key\":\"faculty-math\",\"name\":\"Bộ môn Toán - Lý\"}", AcademicUnit.class);
+        AtomicInteger facultyCalls = new AtomicInteger();
+        AuthViewModel vm = new AuthViewModel(new AuthRepository(createMockAuthApi((proxy, method, args) -> {
+            if ("ROLE_STUDENT".equals(args[0])) return student;
+            return facultyCalls.incrementAndGet() == 1 ? new FakeCall<>(503, "{}")
+                    : new FakeCall<>(createSuccess(Collections.singletonList(faculty)));
+        })));
+
+        vm.academicUnits("ROLE_STUDENT", false);
+        assertTrue(vm.academicUnits("ROLE_LECTURER", false).getValue().isError());
+        LiveData<UiState<List<AcademicUnit>>> current = vm.academicUnits("ROLE_LECTURER", true);
+        student.pending.onResponse(student, Response.success(createSuccess(Collections.emptyList())));
+
+        assertEquals("faculty-math", current.getValue().getData().get(0).getKey());
+        assertEquals("faculty-math", vm.academicUnits("ROLE_LECTURER", false).getValue().getData().get(0).getKey());
+        assertEquals(2, facultyCalls.get());
     }
 
     @Test

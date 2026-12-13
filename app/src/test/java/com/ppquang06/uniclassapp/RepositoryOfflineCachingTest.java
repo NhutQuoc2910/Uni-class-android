@@ -239,9 +239,6 @@ public class RepositoryOfflineCachingTest {
         public Call<ApiResponse<UserResponse>> updateCurrentUser(UpdateProfileRequest request) { return null; }
 
         @Override
-        public Call<ApiResponse<UserResponse>> updateCurrentUser(UserResponse request) { return null; }
-
-        @Override
         public Call<ApiResponse<Void>> changePassword(ChangePasswordRequest request) { return null; }
 
         @Override

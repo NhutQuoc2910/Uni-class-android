@@ -12,17 +12,9 @@ public class UpdateProfileRequest {
     @SerializedName("avatarUrl")
     private String avatarUrl;
 
-    @SerializedName("studentId")
-    private String studentId;
-
-    @SerializedName("lecturerId")
-    private String lecturerId;
 
     @SerializedName("faculty")
     private String faculty;
-
-    @SerializedName("cohort")
-    private String cohort;
 
     @SerializedName("educationProgram")
     private String educationProgram;
@@ -73,36 +65,12 @@ public class UpdateProfileRequest {
         this.avatarUrl = avatarUrl;
     }
 
-    public String getStudentId() {
-        return studentId;
-    }
-
-    public void setStudentId(String studentId) {
-        this.studentId = studentId;
-    }
-
-    public String getLecturerId() {
-        return lecturerId;
-    }
-
-    public void setLecturerId(String lecturerId) {
-        this.lecturerId = lecturerId;
-    }
-
     public String getFaculty() {
         return faculty;
     }
 
     public void setFaculty(String faculty) {
         this.faculty = faculty;
-    }
-
-    public String getCohort() {
-        return cohort;
-    }
-
-    public void setCohort(String cohort) {
-        this.cohort = cohort;
     }
 
     public String getEducationProgram() {

@@ -1,13 +1,10 @@
 package com.ppquang06.uniclassapp.ui.common.profile;
 
-import android.graphics.Bitmap;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -18,8 +15,6 @@ import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 import com.ppquang06.uniclassapp.databinding.DialogDigitalIdCardBottomSheetBinding;
 import com.ppquang06.uniclassapp.ui.common.BaseBottomSheetDialogFragment;
 import com.ppquang06.uniclassapp.utils.AcademicProfileHelper;
-import com.ppquang06.uniclassapp.utils.QrCodeGenerator;
-import com.ppquang06.uniclassapp.utils.QrImageStorageHelper;
 import com.ppquang06.uniclassapp.utils.SessionManager;
 import com.ppquang06.uniclassapp.utils.UriFileMultipartHelper;
 
@@ -29,7 +24,6 @@ public class DigitalIdCardBottomSheetDialogFragment extends BaseBottomSheetDialo
 
     private DialogDigitalIdCardBottomSheetBinding binding;
     private boolean isLecturer = false;
-    private Bitmap currentQrBitmap;
 
     public static DigitalIdCardBottomSheetDialogFragment newInstance(boolean isLecturer) {
         DigitalIdCardBottomSheetDialogFragment fragment = new DigitalIdCardBottomSheetDialogFragment();
@@ -58,7 +52,7 @@ public class DigitalIdCardBottomSheetDialogFragment extends BaseBottomSheetDialo
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         bindData();
-        setupListeners();
+        binding.ivClose.setOnClickListener(v -> dismiss());
     }
 
     private void bindData() {
@@ -72,11 +66,11 @@ public class DigitalIdCardBottomSheetDialogFragment extends BaseBottomSheetDialo
 
         // Header and Title
         if (isLecturer) {
-            binding.tvSheetTitle.setText("THẺ GIẢNG VIÊN SỐ");
+            binding.tvSheetTitle.setText(R.string.profile_lecturer_card_title);
             binding.ivHeaderIcon.setImageResource(R.drawable.ic_shield_check);
             binding.tvCardRoleBadge.setText(R.string.role_badge_lecturer);
         } else {
-            binding.tvSheetTitle.setText("THẺ SINH VIÊN SỐ");
+            binding.tvSheetTitle.setText(R.string.profile_student_card_title);
             binding.ivHeaderIcon.setImageResource(R.drawable.ic_graduation_cap);
             binding.tvCardRoleBadge.setText(R.string.role_badge_student);
         }
@@ -84,20 +78,15 @@ public class DigitalIdCardBottomSheetDialogFragment extends BaseBottomSheetDialo
         // Full Name
         String fullName = !TextUtils.isEmpty(user.getFullName())
                 ? user.getFullName()
-                : (isLecturer ? "Giảng viên UniClass" : "Sinh viên UniClass");
+                : getString(isLecturer ? R.string.role_badge_lecturer : R.string.role_badge_student);
         binding.tvCardFullName.setText(fullName);
 
         // ID Number
         String idNumber = isLecturer
                 ? AcademicProfileHelper.resolveLecturerId(user)
                 : AcademicProfileHelper.resolveStudentId(user);
-        String idLabel;
-        if (!AcademicProfileHelper.NOT_SET_LABEL.equals(idNumber)) {
-            idLabel = (isLecturer ? "MSGV: " : "MSSV: ") + idNumber;
-        } else {
-            idLabel = !TextUtils.isEmpty(user.getEmail()) ? user.getEmail() : idNumber;
-        }
-        binding.tvCardIdNumber.setText(idLabel);
+        AcademicCodeBadge.bind(binding.tvCardIdNumber,
+                isLecturer ? R.string.profile_lecturer_code : R.string.profile_student_code, idNumber);
 
         // Avatar
         String initial = !TextUtils.isEmpty(fullName) ? fullName.trim().substring(0, 1).toUpperCase() : (isLecturer ? "G" : "S");
@@ -117,53 +106,10 @@ public class DigitalIdCardBottomSheetDialogFragment extends BaseBottomSheetDialo
             binding.tvCardAvatarInitial.setVisibility(View.VISIBLE);
         }
 
-        // Academic details
-        if (isLecturer) {
-            binding.tvLabelField1.setText("KHOA / BỘ MÔN");
-            binding.tvCardField1.setText(AcademicProfileHelper.resolveFaculty(user));
-            binding.tvLabelField2.setText("HỌC VỊ / HỌC HÀM");
-            binding.tvCardField2.setText(AcademicProfileHelper.formatAcademicTitle(user));
-        } else {
-            binding.tvLabelField1.setText("KHOA / BỘ MÔN");
-            binding.tvCardField1.setText(AcademicProfileHelper.resolveFaculty(user));
-            binding.tvLabelField2.setText("HỆ ĐÀO TẠO");
-            binding.tvCardField2.setText(AcademicProfileHelper.resolveEducationProgram(user));
-        }
-
-        // Generate Digital ID QR Bitmap
-        String payload = AcademicProfileHelper.buildDigitalIdQrPayload(user, isLecturer);
-        binding.tvQrPayloadHint.setText(payload);
-
-        try {
-            currentQrBitmap = QrCodeGenerator.generateQrBitmap(payload, 512);
-            binding.ivCardQrCode.setImageBitmap(currentQrBitmap);
-        } catch (Exception e) {
-            binding.tvQrPayloadHint.setText("Lỗi tạo mã QR: " + e.getMessage());
-        }
-    }
-
-    private void setupListeners() {
-        if (binding == null) return;
-
-        binding.ivClose.setOnClickListener(v -> dismiss());
-        binding.btnCloseCard.setOnClickListener(v -> dismiss());
-
-        binding.btnSaveQrCode.setOnClickListener(v -> {
-            if (currentQrBitmap != null && getContext() != null) {
-                UserResponse user = SessionManager.getInstance(requireContext()).getUser();
-                String id = isLecturer ? AcademicProfileHelper.resolveLecturerId(user) : AcademicProfileHelper.resolveStudentId(user);
-                if (AcademicProfileHelper.NOT_SET_LABEL.equals(id)) {
-                    id = "UniClass";
-                }
-                String title = (isLecturer ? "The_Giang_Vien_" : "The_Sinh_Vien_") + id;
-                Uri saved = QrImageStorageHelper.saveQrBitmapToGallery(requireContext(), currentQrBitmap, title);
-                if (saved != null) {
-                    Toast.makeText(requireContext(), "Đã lưu mã QR thẻ vào thư viện ảnh!", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(requireContext(), "Không thể lưu ảnh vào bộ sưu tập", Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
+        binding.tvLabelField1.setText(isLecturer ? R.string.profile_issuing_unit : R.string.profile_major);
+        binding.tvCardField1.setText(AcademicProfileHelper.resolveAcademicUnit(user));
+        binding.tvLabelField2.setText(isLecturer ? R.string.profile_current_unit : R.string.profile_faculty);
+        binding.tvCardField2.setText(AcademicProfileHelper.resolveFaculty(user));
     }
 
     @Override

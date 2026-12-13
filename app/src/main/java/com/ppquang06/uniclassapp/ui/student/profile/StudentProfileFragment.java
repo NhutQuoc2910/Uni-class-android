@@ -22,6 +22,7 @@ import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentStudentProfileBinding;
+import com.ppquang06.uniclassapp.ui.common.profile.AcademicCodeBadge;
 import com.ppquang06.uniclassapp.ui.common.profile.ChangePasswordBottomSheetDialogFragment;
 import com.ppquang06.uniclassapp.ui.common.profile.DigitalIdCardBottomSheetDialogFragment;
 import com.ppquang06.uniclassapp.ui.common.profile.EditProfileBottomSheetDialogFragment;
@@ -181,11 +182,9 @@ public class StudentProfileFragment extends Fragment {
                 binding.tvAvatarInitial.setText(initial);
             }
 
-            String studentId = AcademicProfileHelper.resolveStudentId(user);
-            String idStr = !AcademicProfileHelper.NOT_SET_LABEL.equals(studentId)
-                    ? ("MSSV: " + studentId)
-                    : (!TextUtils.isEmpty(user.getEmail()) ? user.getEmail() : getString(R.string.role_badge_student));
-            binding.tvUserSubtitle.setText(idStr);
+            AcademicCodeBadge.bind(binding.btnCopyAcademicCode, R.string.profile_student_code,
+                    AcademicProfileHelper.resolveStudentId(user));
+            binding.tvAcademicUnit.setText(AcademicProfileHelper.resolveAcademicUnit(user));
 
             binding.tvRoleBadge.setText(R.string.role_badge_student);
             binding.tvFaculty.setText(AcademicProfileHelper.resolveFaculty(user));
@@ -217,8 +216,7 @@ public class StudentProfileFragment extends Fragment {
 
     private void setupActions() {
         binding.layoutAvatarContainer.setOnClickListener(v -> pickAvatarLauncher.launch("image/*"));
-        binding.btnViewCardQr.setOnClickListener(v -> openDigitalIdCard());
-        binding.btnTapCardForQrPrompt.setOnClickListener(v -> openDigitalIdCard());
+        binding.btnOpenCard.setOnClickListener(v -> openDigitalIdCard());
         binding.cardDigitalStudentId.setOnClickListener(v -> openDigitalIdCard());
         binding.rowEditProfile.setOnClickListener(v -> openEditProfile());
         binding.rowChangePassword.setOnClickListener(v -> openChangePassword());

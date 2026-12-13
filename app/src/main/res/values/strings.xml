@@ -27,6 +27,17 @@
     <string name="register_title">Tạo tài khoản</string>
     <string name="register_subtitle">Chọn vai trò của bạn, sau đó điền thông tin để bắt đầu.</string>
     <string name="role_label">Bạn là</string>
+    <string name="registration_unit_major">Ngành/chương trình</string>
+    <string name="registration_unit_department">Khoa/bộ môn</string>
+    <string name="registration_unit_select">Chọn từ danh sách</string>
+    <string name="registration_unit_search">Tìm theo tên</string>
+    <string name="registration_unit_faculty">Khoa phụ trách: %1$s</string>
+    <string name="registration_unit_loading">Đang tải danh sách…</string>
+    <string name="registration_unit_retry">Tải lại danh sách</string>
+    <string name="registration_unit_empty">Không tìm thấy kết quả</string>
+    <string name="registration_unit_required">Vui lòng chọn một mục trong danh sách.</string>
+    <string name="registration_unit_unavailable">Chưa tải được danh sách.</string>
+    <string name="registration_unit_missing_request">Vui lòng chọn lại ngành hoặc khoa và gửi mã OTP mới.</string>
     <string name="role_student">Sinh viên</string>
     <string name="role_student_desc">Điểm danh, nộp bài, xem điểm</string>
     <string name="role_lecturer">Giảng viên</string>
@@ -163,6 +174,20 @@
     <string name="edit_profile_success">Cập nhật hồ sơ thành công!</string>
     <string name="edit_profile_error_generic">Không thể cập nhật hồ sơ, vui lòng thử lại</string>
     <string name="edit_profile_error_name_empty">Họ và tên không được để trống</string>
+    <string name="profile_student_card_title">Thẻ sinh viên số</string>
+    <string name="profile_lecturer_card_title">Thẻ giảng viên số</string>
+    <string name="profile_view_card">Xem thẻ chi tiết</string>
+    <string name="profile_major">Ngành / chương trình</string>
+    <string name="profile_faculty">Khoa phụ trách</string>
+    <string name="profile_issuing_unit">Đơn vị khi cấp mã</string>
+    <string name="profile_current_unit">Đơn vị công tác</string>
+    <string name="profile_student_code">MSSV</string>
+    <string name="profile_lecturer_code">MSGV</string>
+    <string name="profile_code_value">%1$s: %2$s</string>
+    <string name="profile_copy_code_description">Sao chép %1$s</string>
+    <string name="profile_code_copied">Đã sao chép %1$s</string>
+    <string name="profile_student_edit_fields">Họ tên, số điện thoại, hệ đào tạo</string>
+    <string name="profile_lecturer_edit_fields">Họ tên, số điện thoại, đơn vị công tác, học vị, học hàm, chức vụ</string>
     <string name="profile_not_set">Chưa cập nhật</string>
 
     <!-- Join Class Dialog -->
