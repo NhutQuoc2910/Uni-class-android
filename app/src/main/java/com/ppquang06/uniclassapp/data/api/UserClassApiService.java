@@ -8,7 +8,6 @@ import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
-import com.ppquang06.uniclassapp.data.model.request.JoinClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.OpenAttendanceSessionRequest;
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
@@ -24,6 +23,7 @@ import com.ppquang06.uniclassapp.data.model.response.ClassScheduleItem;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.SemesterItem;
+import com.ppquang06.uniclassapp.data.model.response.OpenCourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse;
@@ -80,8 +80,15 @@ public interface UserClassApiService {
     @GET("semesters")
     Call<ApiResponse<List<SemesterItem>>> getSemesters();
 
-    @POST("classes/join")
-    Call<ApiResponse<CourseClassItem>> joinClass(@Body JoinClassRequest request);
+    @GET("classes/open")
+    Call<ApiResponse<List<OpenCourseClassItem>>> getOpenClasses(@Query("q") String query,
+                                                                @Query("semesterId") String semesterId);
+
+    @POST("classes/{classId}/enroll")
+    Call<ApiResponse<CourseClassItem>> enrollClass(@Path("classId") String classId);
+
+    @DELETE("classes/{classId}/leave")
+    Call<ApiResponse<Void>> leaveClass(@Path("classId") String classId);
 
     @GET("classes/{id}")
     Call<ApiResponse<ClassDetailResponse>> getClassDetail(@Path("id") String classId);

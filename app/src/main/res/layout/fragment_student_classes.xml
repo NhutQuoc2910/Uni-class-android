@@ -102,7 +102,7 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- Extended FAB for joining class (Adaptive Primary CTA token) -->
+    <!-- Opens the student enrollment catalog -->
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/fabJoinClass"
         android:layout_width="wrap_content"
@@ -110,8 +110,8 @@
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="24dp"
-        android:contentDescription="@string/fab_join_class"
-        android:text="+ Tham gia lớp"
+        android:contentDescription="@string/student_enrollment_title"
+        android:text="@string/student_enrollment_open_action"
         android:textAllCaps="false"
         android:textColor="@color/uc_btn_primary_text"
         android:textSize="14sp"

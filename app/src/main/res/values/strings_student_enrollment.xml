@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="student_enrollment_title">Đăng ký lớp học</string>
+    <string name="student_enrollment_open_action">+ Đăng ký lớp</string>
+    <string name="student_enrollment_find_classes">Xem danh sách lớp đang mở đăng ký.</string>
+    <string name="student_enrollment_search">Mã lớp, tên môn hoặc giảng viên</string>
+    <string name="student_enrollment_all_semesters">Tất cả học kỳ</string>
+    <string name="student_enrollment_empty">Không có lớp phù hợp đang mở đăng ký</string>
+    <string name="student_enrollment_empty_help">Thử đổi từ khóa, bộ lọc hoặc kéo xuống để làm mới.</string>
+    <string name="student_enrollment_load_error">Không thể tải danh sách lớp đang mở</string>
+    <string name="student_enrollment_room">Phòng %1$s</string>
+    <string name="student_enrollment_seats">Sĩ số %1$d/%2$d</string>
+    <string name="student_enrollment_closes_at">Hạn đăng ký: %1$s (giờ Việt Nam)</string>
+    <string name="student_enrollment_force_public">Đang mở theo quyết định của quản trị viên</string>
+    <string name="student_enrollment_register">Đăng ký</string>
+    <string name="student_enrollment_registered">Đã đăng ký</string>
+    <string name="student_enrollment_full">Đã đủ sĩ số</string>
+    <string name="student_enrollment_success">Đã đăng ký lớp thành công.</string>
+    <string name="student_enrollment_error_full">Lớp vừa đủ sĩ số. Danh sách lớp đang được cập nhật.</string>
+    <string name="student_enrollment_error_closed">Lớp đã hết thời gian đăng ký hoặc đã được đóng đăng ký.</string>
+    <string name="student_enrollment_error_archived">Lớp đã được lưu trữ. Bạn chỉ có thể xem lớp nếu đã đăng ký.</string>
+    <string name="student_enrollment_error_already_registered">Bạn đã đăng ký lớp này.</string>
+    <string name="student_enrollment_error_register">Không thể đăng ký lớp.</string>
+    <string name="student_enrollment_leave">Rời lớp</string>
+    <string name="student_enrollment_leaving">Đang rời lớp</string>
+    <string name="student_enrollment_confirm_leave">Bạn sẽ mất quyền truy cập lớp này sau khi rời lớp.</string>
+    <string name="student_enrollment_leave_success">Đã rời lớp.</string>
+    <string name="student_enrollment_error_leave">Không thể rời lớp.</string>
+</resources>

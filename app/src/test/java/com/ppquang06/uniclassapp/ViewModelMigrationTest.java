@@ -26,6 +26,7 @@ import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListRes
 import com.ppquang06.uniclassapp.data.model.response.AttendanceCheckInResponse;
 import com.ppquang06.uniclassapp.data.model.response.AuthResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
+import com.ppquang06.uniclassapp.data.model.response.OpenCourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.TodayScheduleItem;
 import com.ppquang06.uniclassapp.data.repository.AssignmentRepository;
@@ -40,7 +41,7 @@ import com.ppquang06.uniclassapp.ui.common.profile.ProfileViewModel;
 import com.ppquang06.uniclassapp.ui.lecturer.assignments.GradingViewModel;
 import com.ppquang06.uniclassapp.ui.lecturer.attendance.AttendanceViewModel;
 import com.ppquang06.uniclassapp.ui.lecturer.classes.LecturerManagementViewModel;
-import com.ppquang06.uniclassapp.ui.student.classes.ClassDetailViewModel;
+import com.ppquang06.uniclassapp.ui.student.classes.StudentOpenClassesViewModel;
 import com.ppquang06.uniclassapp.ui.student.classes.StudentAssignmentViewModel;
 
 import org.junit.After;
@@ -336,22 +337,27 @@ public class ViewModelMigrationTest {
     }
 
     @Test
-    public void testClassDetailViewModel_JoinClassAlreadyJoined() {
+    public void testPublicEnrollmentReportsTheNumericCodeWithoutAMessage() {
+        var openClass = new com.google.gson.Gson().fromJson("{\"id\":\"class-open\"}", OpenCourseClassItem.class);
         UserClassApiService mockApi = createMockUserClassApi((proxy, method, args) -> {
-            if ("joinClass".equals(method.getName())) {
-                return new FakeCall<>(400, "{\"code\":40008,\"message\":\"Already joined\"}");
+            if ("getOpenClasses".equals(method.getName())) {
+                return new FakeCall<>(createSuccess(Collections.singletonList(openClass)));
+            }
+            if ("enrollClass".equals(method.getName())) {
+                return new FakeCall<>(400, "{\"code\":40034}");
             }
             return null;
         });
 
-        ClassRepository repo = new ClassRepository(mockApi);
-        ClassDetailViewModel viewModel = new ClassDetailViewModel(repo);
-        viewModel.joinClass("CLASS123");
+        StudentOpenClassesViewModel viewModel = new StudentOpenClassesViewModel(
+                new android.app.Application(), new ClassRepository(mockApi));
+        viewModel.refresh();
+        viewModel.enroll("class-open");
 
-        UiState<CourseClassItem> state = viewModel.getJoinClassState().getValue();
+        UiState<CourseClassItem> state = viewModel.getEnrollmentState().getValue();
         assertNotNull(state);
-        assertEquals(UiState.Status.ERROR, state.getStatus());
-        assertEquals("ALREADY_JOINED", state.getMessage());
+        assertTrue(state.isError());
+        assertEquals(40034, state.getErrorCode());
     }
 
     @Test

@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -238,10 +239,11 @@ public class StudentHomeFragment extends Fragment {
         });
 
         binding.btnEmptyJoinClass.setOnClickListener(v -> {
-            com.ppquang06.uniclassapp.ui.student.classes.JoinClassBottomSheetDialogFragment sheet =
-                    com.ppquang06.uniclassapp.ui.student.classes.JoinClassBottomSheetDialogFragment.newInstance();
-            sheet.setOnClassJoinedListener(course -> loadHomeSummary());
-            sheet.show(getChildFragmentManager(), "JoinClassBottomSheet");
+            NavController nav = NavHostFragment.findNavController(this);
+            if (nav.getCurrentDestination() != null
+                    && nav.getCurrentDestination().getId() == R.id.nav_student_home) {
+                nav.navigate(R.id.nav_student_open_classes);
+            }
         });
 
         binding.tvViewSemesterSchedule.setOnClickListener(v -> {

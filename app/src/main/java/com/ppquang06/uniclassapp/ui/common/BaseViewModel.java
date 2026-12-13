@@ -64,11 +64,25 @@ public abstract class BaseViewModel extends AndroidViewModel {
                                    @NonNull MutableLiveData<UiState<T>> liveData,
                                    @Nullable String defaultErrorMessage,
                                    boolean discardUnavailableData) {
+        executeCall(call, liveData, defaultErrorMessage, discardUnavailableData, true);
+    }
+
+    protected <T> void executeMembershipChange(@NonNull Call<ApiResponse<T>> call,
+                                               @NonNull MutableLiveData<UiState<T>> liveData) {
+        // The repository still needs the response to update Room if the screen closes.
+        executeCall(call, liveData, null, false, false);
+    }
+
+    private <T> void executeCall(@NonNull Call<ApiResponse<T>> call,
+                                 @NonNull MutableLiveData<UiState<T>> liveData,
+                                 @Nullable String defaultErrorMessage,
+                                 boolean discardUnavailableData,
+                                 boolean cancelOnClear) {
         if (call == null || liveData == null) {
             return;
         }
 
-        activeCalls.add(call);
+        if (cancelOnClear) activeCalls.add(call);
         final T previousData = liveData.getValue() != null ? liveData.getValue().getData() : null;
         dispatchState(liveData, UiState.loading(previousData));
 

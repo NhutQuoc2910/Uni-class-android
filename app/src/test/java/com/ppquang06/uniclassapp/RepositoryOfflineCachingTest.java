@@ -1,6 +1,7 @@
 package com.ppquang06.uniclassapp;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -23,7 +24,6 @@ import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
-import com.ppquang06.uniclassapp.data.model.request.JoinClassRequest;
 import com.ppquang06.uniclassapp.data.model.request.OpenAttendanceSessionRequest;
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
@@ -39,6 +39,7 @@ import com.ppquang06.uniclassapp.data.model.response.ClassScheduleItem;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.SemesterItem;
+import com.ppquang06.uniclassapp.data.model.response.OpenCourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse;
@@ -65,6 +66,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
@@ -217,6 +219,11 @@ public class RepositoryOfflineCachingTest {
         }
 
         @Override
+        public void clearUnassigned() {
+            store.entrySet().removeIf(entry -> entry.getValue().getClassId() == null);
+        }
+
+        @Override
         public void clearMissingClasses(List<String> classIds) {
             store.entrySet().removeIf(entry -> !classIds.contains(entry.getValue().getClassId()));
         }
@@ -228,6 +235,8 @@ public class RepositoryOfflineCachingTest {
     }
 
     private static class StubUserClassApiService implements UserClassApiService {
+        FakeCall<CourseClassItem> enrollCall = new FakeCall<>();
+        FakeCall<Void> leaveCall = new FakeCall<>();
         FakeCall<List<CourseClassItem>> classesCall = new FakeCall<>();
         FakeCall<ClassDetailResponse> classDetailCall = new FakeCall<>();
         FakeCall<HomeSummaryResponse> homeSummaryCall = new FakeCall<>();
@@ -260,7 +269,13 @@ public class RepositoryOfflineCachingTest {
         public Call<ApiResponse<List<SemesterItem>>> getSemesters() { return null; }
 
         @Override
-        public Call<ApiResponse<CourseClassItem>> joinClass(JoinClassRequest request) { return null; }
+        public Call<ApiResponse<List<OpenCourseClassItem>>> getOpenClasses(String query, String semesterId) { return null; }
+
+        @Override
+        public Call<ApiResponse<CourseClassItem>> enrollClass(String classId) { return enrollCall; }
+
+        @Override
+        public Call<ApiResponse<Void>> leaveClass(String classId) { return leaveCall; }
 
         @Override
         public Call<ApiResponse<ClassDetailResponse>> getClassDetail(String classId) { return classDetailCall; }
@@ -679,10 +694,11 @@ public class RepositoryOfflineCachingTest {
     }
 
     @Test
-    public void successfulHomeSyncRemovesRevokedCoursesFromOfflineCache() {
+    public void successfulHomeSyncReconcilesArchivedAndRevokedCoursesWithTheFullList() {
         UserRepository userRepository = new UserRepository(apiService, classDao, assignmentDao, directExecutor);
         MutableLiveData<UiState<HomeSummaryResponse>> state = new MutableLiveData<>();
         addCachedClassWithAssignment("removed");
+        addCachedClassWithAssignment("archived");
         HomeSummaryResponse freshSummary = new HomeSummaryResponse();
         freshSummary.setCourses(Collections.emptyList());
         freshSummary.setDueSoonAssignments(Collections.emptyList());
@@ -691,8 +707,143 @@ public class RepositoryOfflineCachingTest {
         apiService.homeSummaryCall.succeed(freshSummary);
 
         assertTrue(state.getValue().isSuccess());
-        assertTrue(classDao.getAllClasses().isEmpty());
+        assertNotNull(classDao.getClassById("archived"));
+        assertNotNull(classDao.getClassById("removed"));
+
+        CourseClassItem archived = new CourseClassItem();
+        archived.setId("archived");
+        archived.setStatus("ARCHIVED");
+        apiService.classesCall.succeed(Collections.singletonList(archived));
+
+        assertEquals("ARCHIVED", classDao.getClassById("archived").getStatus());
+        assertEquals(1, assignmentDao.getAssignmentsByClass("archived").size());
+        assertNull(classDao.getClassById("removed"));
+        assertTrue(assignmentDao.getAssignmentsByClass("removed").isEmpty());
+    }
+
+    @Test
+    public void leaveClearsBothCachesAndIgnoresInFlightSnapshotsAcrossRepositories() {
+        ClassRepository mutation = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        ClassRepository reads = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        UserRepository home = new UserRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<ClassDetailResponse>> detailState = new MutableLiveData<>();
+        MutableLiveData<UiState<List<CourseClassItem>>> listState = new MutableLiveData<>();
+        MutableLiveData<UiState<HomeSummaryResponse>> homeState = new MutableLiveData<>();
+        addCachedClassWithAssignment("leaving");
+        AssignmentItem legacy = new AssignmentItem();
+        legacy.setId("legacy");
+        assignmentDao.insertAssignments(Collections.singletonList(AssignmentEntity.fromAssignmentItem(legacy)));
+        reads.fetchClassDetailOfflineFirst("leaving", detailState, null);
+        reads.fetchClassesOfflineFirst(listState, null);
+        home.fetchHomeSummaryOfflineFirst(homeState, null);
+        AtomicBoolean completed = new AtomicBoolean(false);
+        mutation.leaveClass("leaving").enqueue(new Callback<ApiResponse<Void>>() {
+            @Override public void onResponse(Call<ApiResponse<Void>> call, Response<ApiResponse<Void>> response) {
+                assertNull(classDao.getClassById("leaving"));
+                assertTrue(assignmentDao.getAssignmentsByClass("leaving").isEmpty());
+                completed.set(true);
+            }
+            @Override public void onFailure(Call<ApiResponse<Void>> call, Throwable error) { throw new AssertionError(error); }
+        });
+        apiService.leaveCall.succeed(null);
+
+        ClassDetailResponse stale = new ClassDetailResponse();
+        stale.setId("leaving");
+        apiService.classDetailCall.succeed(stale);
+        CourseClassItem oldCourse = new CourseClassItem();
+        oldCourse.setId("leaving");
+        apiService.classesCall.succeed(Collections.singletonList(oldCourse));
+        HomeSummaryResponse oldHome = new HomeSummaryResponse();
+        oldHome.setCourses(Collections.singletonList(oldCourse));
+        apiService.homeSummaryCall.succeed(oldHome);
+        assertTrue(completed.get());
+        assertNull(classDao.getClassById("leaving"));
+        assertTrue(assignmentDao.getAssignmentsByClass("leaving").isEmpty());
+        assertFalse(detailState.getValue().isSuccess());
+        assertFalse(listState.getValue().isSuccess());
+        assertFalse(homeState.getValue().isSuccess());
         assertTrue(assignmentDao.getAllAssignments().isEmpty());
+
+        apiService.classesCall = new FakeCall<>();
+        reads.fetchClassesOfflineFirst(listState, null);
+        apiService.classesCall.fail(new IOException("offline"));
+        assertTrue(listState.getValue().isError());
+        assertTrue(listState.getValue().getData().isEmpty());
+    }
+
+    @Test
+    public void homeDoesNotReusePreviousSummaryAfterLeavingTheLastClass() {
+        ClassRepository membership = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        UserRepository home = new UserRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<HomeSummaryResponse>> state = new MutableLiveData<>();
+        CourseClassItem item = new CourseClassItem();
+        item.setId("last-course");
+        item.setName("Lập trình Java");
+        HomeSummaryResponse summary = new HomeSummaryResponse();
+        summary.setCourses(Collections.singletonList(item));
+        home.fetchHomeSummaryOfflineFirst(state, null);
+        apiService.homeSummaryCall.succeed(summary);
+        assertEquals(1, state.getValue().getData().getCourses().size());
+
+        membership.leaveClass("last-course").enqueue(new Callback<ApiResponse<Void>>() {
+            @Override public void onResponse(Call<ApiResponse<Void>> call, Response<ApiResponse<Void>> response) {}
+            @Override public void onFailure(Call<ApiResponse<Void>> call, Throwable error) { throw new AssertionError(error); }
+        });
+        apiService.leaveCall.succeed(null);
+        apiService.homeSummaryCall = new FakeCall<>();
+        home.fetchHomeSummaryOfflineFirst(state, null);
+        assertTrue(state.getValue().getData().getCourses().isEmpty());
+        apiService.homeSummaryCall.fail(new IOException("offline"));
+        assertTrue(state.getValue().isError());
+        assertTrue(state.getValue().getData().getCourses().isEmpty());
+    }
+
+    @Test
+    public void homeDoesNotReplaceKeyedAssignmentsWhenClassNameIsAmbiguous() {
+        UserRepository home = new UserRepository(apiService, classDao, assignmentDao, directExecutor);
+        CourseClassItem first = new CourseClassItem();
+        first.setId("group-one");
+        first.setName("Mạng máy tính");
+        CourseClassItem second = new CourseClassItem();
+        second.setId("group-two");
+        second.setName(first.getName());
+        AssignmentItem assignment = new AssignmentItem();
+        assignment.setId("due-soon");
+        assignment.setClassName(first.getName());
+        AssignmentEntity keyed = AssignmentEntity.fromAssignmentItem(assignment);
+        keyed.setClassId(first.getId());
+        assignmentDao.insertAssignments(Collections.singletonList(keyed));
+        HomeSummaryResponse summary = new HomeSummaryResponse();
+        summary.setCourses(java.util.Arrays.asList(first, second));
+        summary.setDueSoonAssignments(Collections.singletonList(assignment));
+
+        home.fetchHomeSummaryOfflineFirst(new MutableLiveData<>(), null);
+        apiService.homeSummaryCall.succeed(summary);
+        assertEquals(1, assignmentDao.getAssignmentsByClass(first.getId()).size());
+    }
+
+    @Test
+    public void homeKeepsArchivedHistoryInRoomButOmitsItFromOfflineSummary() {
+        UserRepository home = new UserRepository(apiService, classDao, assignmentDao, directExecutor);
+        addCachedClassWithAssignment("archived");
+        ClassEntity archived = classDao.getClassById("archived");
+        archived.setStatus("ARCHIVED");
+        classDao.insertClass(archived);
+
+        HomeSummaryResponse fresh = new HomeSummaryResponse();
+        fresh.setCourses(Collections.emptyList());
+        fresh.setDueSoonAssignments(Collections.emptyList());
+        MutableLiveData<UiState<HomeSummaryResponse>> state = new MutableLiveData<>();
+        home.fetchHomeSummaryOfflineFirst(state, null);
+        apiService.homeSummaryCall.succeed(fresh);
+        assertEquals("ARCHIVED", classDao.getClassById("archived").getStatus());
+        assertEquals(1, assignmentDao.getAssignmentsByClass("archived").size());
+
+        apiService.homeSummaryCall = new FakeCall<>();
+        home.fetchHomeSummaryOfflineFirst(state, null);
+        apiService.homeSummaryCall.fail(new IOException("offline"));
+        assertTrue(state.getValue().getData().getCourses().isEmpty());
+        assertTrue(state.getValue().getData().getDueSoonAssignments().isEmpty());
     }
 
     @Test
@@ -729,7 +880,9 @@ public class RepositoryOfflineCachingTest {
         cachedItem.setClassName("NT118");
         cachedItem.setDueDate("2026-11-25T23:59:00Z");
         cachedItem.setSubmitted(false);
-        assignmentDao.insertAssignments(Collections.singletonList(AssignmentEntity.fromAssignmentItem(cachedItem)));
+        AssignmentEntity cachedAssignment = AssignmentEntity.fromAssignmentItem(cachedItem);
+        cachedAssignment.setClassId("cls-home-cached");
+        assignmentDao.insertAssignments(Collections.singletonList(cachedAssignment));
 
         userRepository.fetchHomeSummaryOfflineFirst(liveData, null);
         IOException ioException = new IOException("Timeout");

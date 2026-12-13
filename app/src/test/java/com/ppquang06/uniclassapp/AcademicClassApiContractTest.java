@@ -30,6 +30,28 @@ public class AcademicClassApiContractTest {
     }
 
     @Test
+    public void publicEnrollmentUsesNoInvitePayload() throws Exception {
+        UserClassApiService service = new Retrofit.Builder()
+                .baseUrl("http://localhost/api/v1/")
+                .addConverterFactory(GsonConverterFactory.create())
+                .build().create(UserClassApiService.class);
+        var query = service.getOpenClasses("Mạng máy tính", "term").request();
+        var enroll = service.enrollClass("class-id").request();
+        var leave = service.leaveClass("class-id").request();
+
+        assertEquals("/api/v1/classes/open", query.url().encodedPath());
+        assertEquals("Mạng máy tính", query.url().queryParameter("q"));
+        assertEquals("term", query.url().queryParameter("semesterId"));
+        assertNull(service.getOpenClasses(null, null).request().url().query());
+        assertEquals("POST", enroll.method());
+        assertEquals("/api/v1/classes/class-id/enroll", enroll.url().encodedPath());
+        assertNotNull(enroll.body());
+        assertEquals(0L, enroll.body().contentLength());
+        assertEquals("DELETE", leave.method());
+        assertEquals("/api/v1/classes/class-id/leave", leave.url().encodedPath());
+    }
+
+    @Test
     public void gsonReadsFlatSemesterFieldsAndDefaultsToReadOnlyForOldData() throws Exception {
         String payload = "{\"semesterId\":\"term\",\"semesterStartDate\":\"2026-12-01\","
                 + "\"semesterEndDate\":\"2027-01-01\",\"maxStudents\":42,\"effectiveVisibility\":\"PUBLIC\","
