@@ -18,13 +18,14 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.ppquang06.uniclassapp.R;
-import com.ppquang06.uniclassapp.utils.StoredFileDownloader;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse.SubmissionItem;
 import com.ppquang06.uniclassapp.databinding.DialogPublishGradeBinding;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerGradingBinding;
+import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
 import com.ppquang06.uniclassapp.ui.common.UiState;
+import com.ppquang06.uniclassapp.utils.StoredFileDownloader;
 
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -204,7 +205,6 @@ public class LecturerGradingFragment extends Fragment {
         binding.tvStudentName.setText(item.getStudentName() != null ? item.getStudentName() : "");
         String code = item.getStudentCode() != null ? "MSSV: " + item.getStudentCode() : "";
         binding.tvStudentCode.setText(code);
-        binding.tvCurrentStudentInfo.setText(item.getStudentName() + " - " + item.getStudentCode());
         if (binding.tvStudentPositionIndicator != null && !submissions.isEmpty()) {
             binding.tvStudentPositionIndicator.setText(String.format(Locale.getDefault(), "%d / %d", (index + 1), submissions.size()));
         }
@@ -217,8 +217,9 @@ public class LecturerGradingFragment extends Fragment {
             binding.btnOpenFile.setEnabled(true);
 
             if (item.isSubmitted()) {
-                String subDate = item.getSubmittedAt() != null ? item.getSubmittedAt() : "";
-                binding.tvSubmissionDate.setText("Nộp lúc: " + subDate);
+                String submittedAt = UiBadgeHelper.formatIsoDateShort(item.getSubmittedAt());
+                binding.tvSubmissionDate.setText(submittedAt.isEmpty() ? getString(R.string.status_submitted)
+                        : getString(R.string.assignment_submission_time_prefix, submittedAt));
                 if (item.isLate()) {
                     binding.tvFileStatusBadge.setText(R.string.status_late);
                     binding.tvFileStatusBadge.setBackgroundResource(R.drawable.bg_pill_warning);

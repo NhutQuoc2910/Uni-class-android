@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
 import com.ppquang06.uniclassapp.utils.StoredFileDownloader;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse.SubmissionItem;
 import com.ppquang06.uniclassapp.databinding.ItemLecturerSubmissionRowBinding;
@@ -93,8 +94,9 @@ public class SubmissionListAdapter extends RecyclerView.Adapter<SubmissionListAd
 
             // Submission timestamp
             if (item.isSubmitted()) {
-                String submittedAt = item.getSubmittedAt() != null ? item.getSubmittedAt() : "";
-                binding.tvSubmittedAt.setText("Nộp lúc: " + submittedAt);
+                String submittedAt = UiBadgeHelper.formatIsoDateShort(item.getSubmittedAt());
+                binding.tvSubmittedAt.setText(submittedAt.isEmpty() ? context.getString(R.string.status_submitted)
+                        : context.getString(R.string.assignment_submission_time_prefix, submittedAt));
             } else {
                 binding.tvSubmittedAt.setText("Chưa nộp bài");
             }

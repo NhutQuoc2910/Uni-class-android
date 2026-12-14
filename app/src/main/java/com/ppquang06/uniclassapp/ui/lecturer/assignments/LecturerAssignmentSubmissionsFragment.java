@@ -20,6 +20,7 @@ import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse.SubmissionItem;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerAssignmentSubmissionsBinding;
+import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
 import com.ppquang06.uniclassapp.ui.common.UiState;
 
 import java.util.ArrayList;
@@ -84,9 +85,12 @@ public class LecturerAssignmentSubmissionsFragment extends Fragment {
         if (!TextUtils.isEmpty(classCode)) {
             binding.tvClassCode.setText(classCode);
         }
-        if (!TextUtils.isEmpty(dueDate)) {
-            binding.tvDueDate.setText("Hạn nộp: " + dueDate);
-        }
+        bindDeadline(dueDate);
+    }
+
+    private void bindDeadline(String isoDeadline) {
+        String deadline = UiBadgeHelper.formatIsoDateShort(isoDeadline);
+        binding.tvDueDate.setText(deadline.isEmpty() ? "" : getString(R.string.assignment_due_prefix, deadline));
     }
 
     private void setupRecyclerView() {
@@ -176,8 +180,7 @@ public class LecturerAssignmentSubmissionsFragment extends Fragment {
             binding.tvClassCode.setText(classCode);
         }
         if (!TextUtils.isEmpty(data.getDeadline())) {
-            dueDate = data.getDeadline();
-            binding.tvDueDate.setText("Hạn nộp: " + dueDate);
+            bindDeadline(data.getDeadline());
         }
 
         int total = Math.max(0, data.getTotalStudents());
