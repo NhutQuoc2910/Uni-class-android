@@ -15,8 +15,10 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.gson.Gson;
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerMemberProfileBinding;
+import com.ppquang06.uniclassapp.utils.AttendanceSummaryFormatter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -120,7 +122,9 @@ public class LecturerMemberProfileFragment extends Fragment {
         binding.tvProfileStudentEmail.setText(member.getEmail() != null ? member.getEmail() : "---");
 
         // 3 Metric Cards
-        binding.tvProfileAttendanceRate.setText(member.getAttendanceRate() + "%");
+        AttendanceSummaryResponse summary = member.getAttendanceSummary();
+        binding.tvProfileAttendanceRate.setText(AttendanceSummaryFormatter.formatRate(
+                summary == null ? null : summary.getRate()));
         int sub = member.getSubmittedAssignments();
         int totalAssign = member.getTotalAssignments() > 0 ? member.getTotalAssignments() : 4;
         binding.tvProfileSubmittedAssignments.setText(sub + "/" + totalAssign);
@@ -131,25 +135,21 @@ public class LecturerMemberProfileFragment extends Fragment {
             binding.tvProfileAverageScore.setText("--");
         }
 
-        // Absence Progress Bar Card
-        int absent = member.getAbsentSessions();
-        int totalSessions = member.getTotalSessions() > 0 ? member.getTotalSessions() : 15;
-        binding.tvAbsentSessionsText.setText(String.format(getString(R.string.format_absence_sessions), absent, totalSessions));
+        Long absent = summary == null ? null : summary.getRecordedAbsentCount();
+        Long planned = summary == null ? null : summary.getPlannedExpectedCount();
+        Double absenceRate = summary == null ? null : summary.getAbsenceRate();
+        String absence = absenceRate == null ? AttendanceSummaryFormatter.formatFraction(absent, planned)
+                : getString(R.string.attendance_summary_absence_ratio,
+                        AttendanceSummaryFormatter.formatFraction(absent, planned),
+                        AttendanceSummaryFormatter.formatRate(absenceRate));
+        binding.tvAbsentSessionsText.setText(getString(R.string.attendance_summary_recorded_absence_format, absence));
 
-        binding.pbAbsenceProgress.setMax(totalSessions);
-        binding.pbAbsenceProgress.setProgress(absent);
-
-        double absentRate = (absent * 100.0) / totalSessions;
-        if (absent <= 3 && absentRate <= 20.0) {
-            binding.pbAbsenceProgress.setIndicatorColor(ContextCompat.getColor(requireContext(), R.color.color_success));
-            binding.tvAbsenceWarning.setVisibility(View.GONE);
-        } else if (absent <= 5) {
-            binding.pbAbsenceProgress.setIndicatorColor(ContextCompat.getColor(requireContext(), R.color.color_warning));
-            binding.tvAbsenceWarning.setVisibility(View.VISIBLE);
-        } else {
-            binding.pbAbsenceProgress.setIndicatorColor(ContextCompat.getColor(requireContext(), R.color.color_error));
-            binding.tvAbsenceWarning.setVisibility(View.VISIBLE);
-        }
+        boolean exceedsThreshold = summary != null && summary.exceedsAbsenceThreshold();
+        binding.pbAbsenceProgress.setProgress(absenceRate == null ? 0 : (int) Math.round(absenceRate));
+        binding.pbAbsenceProgress.setVisibility(absenceRate == null ? View.GONE : View.VISIBLE);
+        binding.pbAbsenceProgress.setIndicatorColor(ContextCompat.getColor(requireContext(),
+                exceedsThreshold ? R.color.color_error : R.color.color_success));
+        binding.tvAbsenceWarning.setVisibility(exceedsThreshold ? View.VISIBLE : View.GONE);
 
         // Recent Assignments
         List<ClassMemberItemResponse.MemberAssignmentSummary> assignments = member.getRecentAssignments();

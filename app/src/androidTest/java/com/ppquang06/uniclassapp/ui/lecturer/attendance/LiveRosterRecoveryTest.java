@@ -3,6 +3,7 @@ package com.ppquang06.uniclassapp.ui.lecturer.attendance;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.GONE;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.VISIBLE;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
@@ -145,7 +146,7 @@ public class LiveRosterRecoveryTest {
                 model.lockByServer();
                 model.acceptSnapshot("demo", fragment.snapshot("OPEN"), true);
             });
-            onView(withId(android.R.id.button1)).perform(click());
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
             assertEquals("demo", fragment.closedId);
         }
     }
@@ -168,7 +169,7 @@ public class LiveRosterRecoveryTest {
             assertEquals(View.GONE, row.itemView.findViewById(R.id.btnEditAttendee).getVisibility());
         });
         requestClose(host, fragment);
-        onView(withId(android.R.id.button1)).perform(click());
+        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
         assertEquals("demo", fragment.closedId);
         onView(withId(R.id.btnCloseSessionLive)).check(matches(withEffectiveVisibility(GONE)));
     }

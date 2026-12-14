@@ -99,6 +99,15 @@
             android:textSize="13sp"
             tools:text="GV: TS. Lê Hoàng Nam" />
 
+        <TextView
+            android:id="@+id/tvAttendanceRate"
+            style="@style/TextAppearance.EduLens.Caption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:textColor="@color/uc_text_secondary"
+            tools:text="Chuyên cần: 57,1%" />
+
         <!-- Status & Semester Badges Row -->
         <LinearLayout
             android:id="@+id/layoutBadgesRow"

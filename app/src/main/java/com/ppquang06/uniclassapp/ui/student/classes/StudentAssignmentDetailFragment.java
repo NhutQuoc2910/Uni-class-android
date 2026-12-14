@@ -92,11 +92,21 @@ public class StudentAssignmentDetailFragment extends Fragment {
 
         viewModel = new ViewModelProvider(this).get(StudentAssignmentViewModel.class);
 
+        if (savedInstanceState != null) {
+            selectedFileName = savedInstanceState.getString("selectedFileName");
+            selectedFileUrl = savedInstanceState.getString("selectedFileUrl");
+        }
         readArguments();
         setupTopAppBar();
         setupListeners();
         observeViewModel();
         loadAssignmentDetail();
+    }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("selectedFileName", selectedFileName);
+        out.putString("selectedFileUrl", selectedFileUrl);
     }
 
     private void readArguments() {
@@ -184,19 +194,23 @@ public class StudentAssignmentDetailFragment extends Fragment {
                 case SUCCESS:
                     isUploadingFile = false;
                     FileUploadResponse data = state.getData();
-                    if (data != null) {
+                    if (data != null && StoredFileDownloader.hasFile(data.getFileUrl())) {
                         selectedFileUrl = data.getFileUrl();
-                        if (data.getFileName() != null && !data.getFileName().trim().isEmpty()) {
+                        if (data.getFileName() != null && !data.getFileName().isBlank()) {
                             selectedFileName = data.getFileName();
                         }
+                        Toast.makeText(requireContext(), R.string.material_upload_success, Toast.LENGTH_SHORT).show();
+                    } else {
+                        selectedFileUrl = null;
+                        selectedFileName = null;
+                        Toast.makeText(requireContext(), R.string.material_upload_failed, Toast.LENGTH_SHORT).show();
                     }
+                    viewModel.resetUploadFileState();
                     renderState();
-                    if (getContext() != null) {
-                        Toast.makeText(requireContext(), "Tải tệp lên thành công", Toast.LENGTH_SHORT).show();
-                    }
                     break;
                 case ERROR:
                     isUploadingFile = false;
+                    viewModel.resetUploadFileState();
                     selectedFileName = null;
                     selectedFileUrl = null;
                     renderState();
@@ -231,6 +245,7 @@ public class StudentAssignmentDetailFragment extends Fragment {
                     selectedFileName = null;
                     selectedFileUrl = null;
                     isUploadingFile = false;
+                    viewModel.resetSubmitAssignmentState();
                     renderState();
                     break;
                 case ERROR:
@@ -255,14 +270,15 @@ public class StudentAssignmentDetailFragment extends Fragment {
 
     private void handleFilePicked(@NonNull Uri uri, @NonNull String fileName) {
         if (getContext() == null) return;
+        viewModel.resetUploadFileState();
         selectedFileName = fileName;
         selectedFileUrl = null;
         isUploadingFile = true;
         renderState();
-        uploadSelectedFile(uri, fileName);
+        uploadSelectedFile(uri);
     }
 
-    private void uploadSelectedFile(@NonNull Uri uri, @NonNull String fileName) {
+    private void uploadSelectedFile(@NonNull Uri uri) {
         if (getContext() == null) return;
         try {
             MultipartBody.Part filePart = UriFileMultipartHelper.createMultipartPart(requireContext(), uri, "file");
@@ -280,6 +296,7 @@ public class StudentAssignmentDetailFragment extends Fragment {
     }
 
     private void leaveUnavailableAssignment() {
+        viewModel.resetUploadFileState();
         currentDetail = null;
         selectedFileName = null;
         selectedFileUrl = null;
@@ -366,7 +383,7 @@ public class StudentAssignmentDetailFragment extends Fragment {
         boolean hasSubmittedFile = isSubmitted && StoredFileDownloader.hasFile(submittedUrl);
         binding.layoutSubmittedFile.setVisibility(hasSubmittedFile ? View.VISIBLE : View.GONE);
         if (hasSubmittedFile) {
-            String submittedName = extractFileNameFromUrl(submittedUrl);
+            String submittedName = (currentDetail.getSubmittedFileName() != null ? currentDetail.getSubmittedFileName() : extractFileNameFromUrl(submittedUrl));
             binding.tvSubmittedFileName.setText(submittedName);
             binding.ivSubmittedFileIcon.setImageResource(getFileIconRes(submittedName));
             binding.layoutSubmittedFile.setOnClickListener(v ->
@@ -456,7 +473,7 @@ public class StudentAssignmentDetailFragment extends Fragment {
         String attachmentUrl = currentDetail.getAttachmentUrl();
         if (attachmentUrl != null && !attachmentUrl.trim().isEmpty()) {
             binding.layoutAttachment.setVisibility(View.VISIBLE);
-            String attName = extractFileNameFromUrl(attachmentUrl);
+            String attName = (currentDetail.getAttachmentFileName() != null ? currentDetail.getAttachmentFileName() : extractFileNameFromUrl(attachmentUrl));
             binding.tvAttachmentName.setText(attName != null && !attName.isEmpty() ? attName : getString(R.string.assignment_attachment_title));
             binding.layoutAttachment.setOnClickListener(v ->
                     StoredFileDownloader.open(this, attachmentUrl, this::loadAssignmentDetail));

@@ -15,7 +15,13 @@ import com.ppquang06.uniclassapp.data.model.request.UpdateAttendanceStatusReques
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.AttendanceCheckInResponse;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
+import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse.MaterialItem;
+import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
+import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
+import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
+import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassGradesResponse;
 import com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment;
 import com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment.MaterialFilter;
@@ -35,6 +41,39 @@ public class AssignmentAndAttendanceDtoTest {
     @Before
     public void setUp() {
         gson = new Gson();
+    }
+
+    @Test
+    public void attendanceSummaryMatchesSpringAcrossAllResponseScopes() {
+        String json = "{\"attendanceSummary\":{\"plannedLessonCount\":10,\"completedLessonCount\":7,"
+                + "\"closedSessionCount\":5,\"presentCount\":80,\"expectedCount\":140,"
+                + "\"recordedAbsentCount\":20,\"plannedExpectedCount\":200,\"rate\":57.1}}";
+        List<AttendanceSummaryResponse> summaries = Arrays.asList(
+                gson.fromJson(json, ClassDetailResponse.class).getAttendanceSummary(),
+                gson.fromJson(json, ClassMemberItemResponse.class).getAttendanceSummary(),
+                gson.fromJson(json, ClassStatisticsResponse.class).getAttendanceSummary(),
+                gson.fromJson(json, CourseClassItem.class).getAttendanceSummary(),
+                gson.fromJson(json, HomeSummaryResponse.class).getAttendanceSummary());
+        for (AttendanceSummaryResponse summary : summaries) {
+            assertEquals(Long.valueOf(10), summary.getPlannedLessonCount());
+            assertEquals(Long.valueOf(7), summary.getCompletedLessonCount());
+            assertEquals(Long.valueOf(5), summary.getClosedSessionCount());
+            assertEquals(Long.valueOf(80), summary.getPresentCount());
+            assertEquals(Long.valueOf(140), summary.getExpectedCount());
+            assertEquals(Long.valueOf(20), summary.getRecordedAbsentCount());
+            assertEquals(Long.valueOf(200), summary.getPlannedExpectedCount());
+            assertEquals(Double.valueOf(57.1), summary.getRate());
+        }
+    }
+
+    @Test
+    public void attendanceSummaryDistinguishesZeroFromUnknown() {
+        String zero = "{\"attendanceSummary\":{\"expectedCount\":7,\"presentCount\":0,\"rate\":0}}";
+        String unknown = "{\"attendanceSummary\":{\"expectedCount\":0,\"rate\":null}}";
+        assertEquals(Double.valueOf(0), gson.fromJson(zero, HomeSummaryResponse.class).getAttendanceSummary().getRate());
+        assertNull(gson.fromJson(unknown, ClassDetailResponse.class).getAttendanceSummary().getRate());
+        assertNull(gson.fromJson(unknown, ClassDetailResponse.class).getAttendanceSummary().getPresentCount());
+        assertNull(gson.fromJson("{\"attendanceRate\":100}", HomeSummaryResponse.class).getAttendanceSummary());
     }
 
     @Test
@@ -271,5 +310,37 @@ public class AssignmentAndAttendanceDtoTest {
         List<MaterialItem> filtered = ClassMaterialsTabFragment.filterMaterials(itemsWithNulls, MaterialFilter.PDF);
         assertEquals(1, filtered.size());
         assertEquals("2", filtered.get(0).getId());
+    }
+    @org.junit.Test public void materialsExcludeBothAnnouncementKinds() {
+        com.google.gson.Gson gson = new com.google.gson.Gson();
+        MaterialItem regular = gson.fromJson("{\"fileType\":\"XLSX\"}", MaterialItem.class);
+        MaterialItem notice = gson.fromJson("{\"fileType\":\"ANNOUNCEMENT\"}", MaterialItem.class);
+        MaterialItem urgent = gson.fromJson("{\"fileType\":\"URGENT_ANNOUNCEMENT\"}", MaterialItem.class);
+        assertEquals(1, ClassMaterialsTabFragment.filterMaterials(java.util.Arrays.asList(regular, notice, urgent), MaterialFilter.ALL).size());
+    }
+    @org.junit.Test public void draftCapabilityMustBeExplicit() {
+        com.google.gson.Gson gson = new com.google.gson.Gson();
+        assertFalse(gson.fromJson("{}", com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse.class).isDraftActionsSupported());
+        assertTrue(gson.fromJson("{\"draftActionsSupported\":true}", com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse.class).isDraftActionsSupported());
+    }
+    @Test
+    public void gradeReviewVersionsFollowBackendContract() {
+        var row = gson.fromJson("{\"submissionVersion\":\"s1\",\"draftVersion\":\"d1\",\"draftBatchVersion\":\"b1\",\"draftScore\":8.5}",
+                com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse.SubmissionItem.class);
+        var one = new com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest(8.5, "draft", false, "SAVE_DRAFT")
+                .withReviewVersions(row.getSubmissionVersion(), row.getDraftVersion(), null);
+        JsonObject saved = gson.toJsonTree(one).getAsJsonObject();
+        assertEquals("SAVE_DRAFT", saved.get("action").getAsString());
+        assertEquals("s1", saved.get("submissionVersion").getAsString());
+        assertEquals("d1", saved.get("draftVersion").getAsString());
+        assertFalse(saved.has("draftBatchVersion"));
+        var all = new com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest(8.5, "official", true, "PUBLISH_ALL")
+                .withReviewVersions(row.getSubmissionVersion(), null, row.getDraftBatchVersion());
+        JsonObject published = gson.toJsonTree(all).getAsJsonObject();
+        assertEquals("PUBLISH_ALL", published.get("action").getAsString());
+        assertEquals("b1", published.get("draftBatchVersion").getAsString());
+        assertFalse(published.has("draftVersion"));
+        assertEquals(Double.valueOf(8.5), row.getDraftScore());
+        assertNull(row.getScore());
     }
 }

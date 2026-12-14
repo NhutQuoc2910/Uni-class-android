@@ -311,6 +311,43 @@ public final class UriFileMultipartHelper {
         }
     }
 
+    public static String[] pickerMimeTypes(@NonNull String type) {
+        switch (type.toLowerCase(Locale.ROOT)) {
+            case "application/zip":
+                return new String[]{"application/zip", "application/x-zip-compressed", "application/x-zip"};
+            case "application/vnd.rar":
+                return new String[]{"application/vnd.rar", "application/x-rar-compressed", "application/x-rar"};
+            case "image/jpeg":
+                return new String[]{"image/jpeg", "image/jpg"};
+            default:
+                return new String[]{type};
+        }
+    }
+
+    public static String materialType(@NonNull String name, @Nullable String mime) {
+        int dot = name.lastIndexOf('.');
+        String extension = dot > 0 ? name.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
+        if (mime == null || mime.isBlank() || "application/octet-stream".equalsIgnoreCase(mime)) {
+            if (extension.isEmpty()) return null;
+            mime = inferMimeTypeFromExtension(extension);
+        }
+        switch (mime.split(";", 2)[0].trim().toLowerCase(Locale.ROOT)) {
+            case "application/pdf":
+                return "PDF";
+            case "application/msword":
+            case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+                return "DOCX";
+            case "application/vnd.ms-powerpoint":
+            case "application/vnd.openxmlformats-officedocument.presentationml.presentation":
+                return "PPTX";
+            case "application/vnd.ms-excel":
+            case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+                return "XLSX";
+            default:
+                return "OTHER";
+        }
+    }
+
     /**
      * Creates a MultipartBody.Part from a file Uri for uploading.
      */
@@ -322,7 +359,7 @@ public final class UriFileMultipartHelper {
     ) throws IOException {
         String rawFileName = getFileName(context, uri);
         String mimeType = getMimeType(context, uri);
-        String fileName = ensureFileExtension(rawFileName, mimeType);
+        String fileName = rawFileName;
         byte[] bytes = readBytesFromUri(context, uri);
 
         MediaType mediaType = MediaType.parse(mimeType);

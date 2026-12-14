@@ -5,6 +5,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HomeSummaryResponse {
+    @SerializedName("attendanceSummary")
+    private AttendanceSummaryResponse attendanceSummary;
+
     @SerializedName("activeCoursesCount")
     private int activeCoursesCount;
 
@@ -19,6 +22,14 @@ public class HomeSummaryResponse {
 
     @SerializedName("dueSoonAssignments")
     private List<AssignmentItem> dueSoonAssignments = new ArrayList<>();
+
+    public AttendanceSummaryResponse getAttendanceSummary() {
+        return attendanceSummary;
+    }
+
+    public void setAttendanceSummary(AttendanceSummaryResponse attendanceSummary) {
+        this.attendanceSummary = attendanceSummary;
+    }
 
     public HomeSummaryResponse() {}
 

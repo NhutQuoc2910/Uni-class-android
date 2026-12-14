@@ -137,7 +137,8 @@ public class CreateScheduleBottomSheetDialogFragment extends BaseBottomSheetDial
                 selectedDayOfWeek = 1;
             }
 
-            if (scheduleId != null && !scheduleId.trim().isEmpty()) {
+            if (isEditing()) {
+                binding.tilRoom.setVisibility(View.VISIBLE);
                 binding.tvScheduleTitleHeader.setText(R.string.bottom_sheet_edit_schedule_title);
                 binding.btnSubmitSchedule.setText(R.string.btn_save_schedule);
 
@@ -256,10 +257,18 @@ public class CreateScheduleBottomSheetDialogFragment extends BaseBottomSheetDial
         binding.btnSubmitSchedule.setOnClickListener(v -> submitSchedule());
     }
 
+    private boolean isEditing() {
+        return scheduleId != null && !scheduleId.trim().isEmpty();
+    }
+
+    public static String roomForRequest(boolean editing, CharSequence room) {
+        return !editing ? null : room == null ? "" : room.toString().trim();
+    }
+
     private void submitSchedule() {
         String startTime = binding.edtStartTime.getText() != null ? binding.edtStartTime.getText().toString().trim() : "";
         String endTime = binding.edtEndTime.getText() != null ? binding.edtEndTime.getText().toString().trim() : "";
-        String room = binding.edtRoom.getText() != null ? binding.edtRoom.getText().toString().trim() : "";
+        String room = roomForRequest(isEditing(), binding.edtRoom.getText());
         String startDate = binding.edtStartDate.getText() != null ? binding.edtStartDate.getText().toString().trim() : "";
         String endDate = binding.edtEndDate.getText() != null ? binding.edtEndDate.getText().toString().trim() : "";
 
@@ -278,7 +287,7 @@ public class CreateScheduleBottomSheetDialogFragment extends BaseBottomSheetDial
             binding.tilEndTime.setError(null);
         }
 
-        if (room.isEmpty()) {
+        if (isEditing() && room.isEmpty()) {
             binding.tilRoom.setError(getString(R.string.err_required_field));
             hasError = true;
         } else {
@@ -310,7 +319,7 @@ public class CreateScheduleBottomSheetDialogFragment extends BaseBottomSheetDial
                 endDate
         );
 
-        if (scheduleId != null && !scheduleId.trim().isEmpty()) {
+        if (isEditing()) {
             viewModel.updateClassSchedule(classId, scheduleId, request);
         } else {
             viewModel.createClassSchedule(classId, request);

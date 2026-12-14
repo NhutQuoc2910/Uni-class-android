@@ -23,6 +23,16 @@ import java.util.List;
 
 public class LecturerGradingFlowTest {
 
+    @Test
+    public void keepsUnsavedGradeSeparateFromAnotherStudentAndAssignment() {
+        var edits = new com.ppquang06.uniclassapp.ui.lecturer.assignments.GradingEdits();
+        edits.put("bt-1", "sv-1", "0", "Đã xem lại");
+        assertEquals("0", edits.get("bt-1", "sv-1").score);
+        assertEquals("Đã xem lại", edits.get("bt-1", "sv-1").feedback);
+        assertNull(edits.get("bt-1", "sv-2"));
+        assertNull(edits.get("bt-2", "sv-1"));
+    }
+
     private Gson gson;
     private List<SubmissionItem> sampleSubmissions;
 

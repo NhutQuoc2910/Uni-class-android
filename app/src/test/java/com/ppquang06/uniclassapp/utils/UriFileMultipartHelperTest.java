@@ -2,6 +2,9 @@ package com.ppquang06.uniclassapp.utils;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -11,6 +14,20 @@ import okhttp3.RequestBody;
 import okio.Buffer;
 
 public class UriFileMultipartHelperTest {
+    @Test public void pickerIncludesEquivalentMimeTypesAndRejectsUnrelatedType() {
+        java.util.List<String> accepted = java.util.Arrays.asList(UriFileMultipartHelper.pickerMimeTypes("application/zip"));
+        assertTrue(accepted.contains("application/x-zip-compressed"));
+        assertTrue(accepted.contains("application/x-zip"));
+        assertFalse(accepted.contains("application/pdf"));
+    }
+
+    @Test public void extensionlessMaterialsUseTheDetectedTypeOrKeepTheChosenType() {
+        assertEquals("XLSX", UriFileMultipartHelper.materialType("Bảng bài tập",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+        assertEquals("OTHER", UriFileMultipartHelper.materialType("Hình minh hoạ", "image/jpeg"));
+        assertNull(UriFileMultipartHelper.materialType("Tên tệp", "application/octet-stream"));
+    }
+
 
     @Test
     public void maxFileSize_isConfiguredTo25MB() {

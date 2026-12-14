@@ -90,11 +90,12 @@ public class AttendanceLocalBackendTest {
             Response<ApiResponse<Void>> added = admin.addMember(course.getId(), Map.of("studentId", studentLogin.getUser().getId())).execute();
             assertTrue("Admin adds the student to a private class", added.isSuccessful() && added.body() != null && added.body().isSuccess());
             data(lecturer.createClassSchedule(course.getId(), new CreateClassScheduleRequest(
-                    today.getDayOfWeek().getValue(), "00:00:00", "23:59:59", "GPS test",
+                    today.getDayOfWeek().getValue(), "00:00:00", "23:59:59", null,
                     today.toString(), today.toString())));
 
             TodayScheduleItem lesson = lessonFor(lecturer, course.getId());
             assertNotNull(lesson.getOccurrenceKey());
+            assertEquals("GPS test", lesson.getRoom());
             AttendanceLocationRequest location = new AttendanceLocationRequest(10.87, 106.8031, 5, false, 0);
             LiveAttendanceSessionResponse opened = data(lecturer.openAttendanceSession(course.getId(),
                     new OpenAttendanceSessionRequest(lesson.getOccurrenceKey(), location)));

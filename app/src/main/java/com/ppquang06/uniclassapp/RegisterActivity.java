@@ -68,7 +68,10 @@ public class RegisterActivity extends AppCompatActivity {
         }
         unitSelection = new RegistrationUnitSelection(savedInstanceState == null
                 ? null : savedInstanceState.getString("selectedUnit"));
-        binding.selectUnit.setOnClickListener(v -> openUnitDialog(""));
+        if (savedInstanceState != null) unitSelection.setError(savedInstanceState.getString("unitError"));
+        binding.selectUnit.setOnClickListener(v -> {
+            if (catalog != null && catalog.getValue() != null && catalog.getValue().isSuccess() && unitSelection.hasCatalog()) openUnitDialog(""); else loadUnits(true);
+        });
         binding.retryUnits.setOnClickListener(v -> loadUnits(true));
         setupBackNavigation();
         setupRoleSelection();
@@ -87,6 +90,7 @@ public class RegisterActivity extends AppCompatActivity {
         out.putString("role", selectedRole);
         out.putInt("step", currentStep);
         out.putString("selectedUnit", unitSelection.savedKey());
+        out.putString("unitError", unitSelection.error());
         out.putString("unitQuery", pickerQuery);
         out.putString("otpSignature", lastRegistrationSignature);
         out.putLong("otpSentAt", lastOtpSentTimestampMs);
@@ -191,17 +195,17 @@ public class RegisterActivity extends AppCompatActivity {
         catalog = authViewModel.academicUnits(selectedRole, reload);
         catalog.observe(this, state -> {
             boolean available = state.isSuccess() && state.getData() != null && !state.getData().isEmpty();
-            binding.selectUnit.setEnabled(available);
+            binding.selectUnit.setEnabled(!state.isLoading());
+            binding.btnRegister.setEnabled(available && unitSelection.selected() != null && !authViewModel.getSendOtpState().getValue().isLoading());
             binding.retryUnits.setVisibility(!available && !state.isLoading() ? View.VISIBLE : View.GONE);
             if (available) {
                 unitSelection.setCatalog(state.getData());
                 showSelectedUnit();
                 if (pickerQuery != null && unitDialog == null) openUnitDialog(pickerQuery);
             } else {
-                binding.selectUnit.setText(R.string.registration_unit_select);
-                binding.unitInfo.setVisibility(View.VISIBLE);
-                binding.unitInfo.setText(state.isLoading() ? R.string.registration_unit_loading
-                        : R.string.registration_unit_unavailable);
+                binding.selectUnit.setText(state.isLoading() ? R.string.registration_unit_loading : R.string.registration_unit_retry);
+                showUnitInfo(state.isLoading() ? getString(R.string.registration_unit_loading)
+                        : getString(R.string.registration_unit_unavailable) + " " + (state.getMessage() == null ? "" : state.getMessage()));
             }
         });
     }
@@ -210,9 +214,16 @@ public class RegisterActivity extends AppCompatActivity {
         AcademicUnit unit = unitSelection.selected();
         binding.selectUnit.setError(null);
         binding.selectUnit.setText(unit == null ? getString(R.string.registration_unit_select) : unit.getName());
+        binding.btnRegister.setEnabled(unit != null && !authViewModel.getSendOtpState().getValue().isLoading());
         boolean hasFaculty = STUDENT.equals(selectedRole) && unit != null && !TextUtils.isEmpty(unit.getFacultyName());
-        binding.unitInfo.setVisibility(hasFaculty ? View.VISIBLE : View.GONE);
-        if (hasFaculty) binding.unitInfo.setText(getString(R.string.registration_unit_faculty, unit.getFacultyName()));
+        showUnitInfo(hasFaculty ? getString(R.string.registration_unit_faculty, unit.getFacultyName())
+                : unit == null ? getString(R.string.registration_unit_required)
+                : getString(R.string.registration_unit_selected));
+    }
+
+    private void showUnitInfo(String fallback) {
+        binding.unitInfo.setVisibility(View.VISIBLE);
+        binding.unitInfo.setText(unitSelection.error() == null ? fallback : unitSelection.error());
     }
 
     private void openUnitDialog(String initialQuery) {
@@ -314,7 +325,13 @@ public class RegisterActivity extends AppCompatActivity {
                 int errorCode = state.getErrorCode();
                 authViewModel.resetSendOtpState();
 
-                if (errorCode == 40002 || errorMsg.toLowerCase().contains("điện thoại")) {
+                if (errorMsg.toLowerCase(java.util.Locale.ROOT).contains("ngành") || errorMsg.toLowerCase(java.util.Locale.ROOT).contains("đơn vị")) {
+                    unitSelection.setError(errorMsg);
+                    showUnitInfo(errorMsg);
+                    binding.getRoot().smoothScrollTo(0, binding.selectUnit.getTop());
+                    binding.selectUnit.requestFocus();
+                    loadUnits(true);
+                } else if (errorCode == 40002 || errorMsg.toLowerCase().contains("điện thoại")) {
                     AuthUiHelper.showInlineError(binding.containerPhone, binding.tvErrorPhone, errorMsg, binding.edtPhone);
                 } else {
                     AuthUiHelper.showInlineError(binding.containerEmail, binding.tvErrorEmail, errorMsg, binding.edtEmail);
@@ -333,6 +350,8 @@ public class RegisterActivity extends AppCompatActivity {
         if (!binding.selectUnit.isEnabled() || unitSelection.selected() == null) {
             binding.selectUnit.setError(getString(R.string.registration_unit_required));
             binding.getRoot().smoothScrollTo(0, 0);
+            showUnitInfo(getString(R.string.registration_unit_required));
+            if (catalog != null && catalog.getValue() != null && catalog.getValue().isSuccess() && unitSelection.hasCatalog()) openUnitDialog(""); else loadUnits(true);
             return;
         }
 
@@ -399,7 +418,7 @@ public class RegisterActivity extends AppCompatActivity {
     }
 
     private void setLoading(boolean isLoading) {
-        binding.btnRegister.setEnabled(!isLoading);
+        binding.btnRegister.setEnabled(!isLoading && unitSelection.selected() != null);
         binding.btnBack.setEnabled(!isLoading);
         binding.btnChangeRole.setEnabled(!isLoading);
         binding.tvBtnRegisterLabel.setVisibility(isLoading ? View.GONE : View.VISIBLE);

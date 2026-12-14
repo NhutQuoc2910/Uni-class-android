@@ -208,6 +208,12 @@ final class ClassCacheVersions {
         }
     }
 
+    synchronized boolean pruneUnavailableClass(String classId) {
+        membershipChanged(classId);
+        HomeSummaryResponse summary = homeSummary;
+        return summary == null || saveHomeSummary(filterHome(summary, id -> !classId.equals(id), false));
+    }
+
     HomeSummaryResponse visibleHome(HomeSummaryResponse summary) {
         return filterHome(summary, id -> !excludes(id), hasExclusions());
     }
@@ -240,7 +246,10 @@ final class ClassCacheVersions {
                 ? source.getActiveCoursesCount() : courses.size());
         visible.setPendingAssignmentsCount(assignments.size() == sourceAssignments.size()
                 ? source.getPendingAssignmentsCount() : assignments.size());
-        visible.setAttendanceRate(courses.size() == sourceCourses.size() ? source.getAttendanceRate() : 0);
+        if (courses.size() == sourceCourses.size()) {
+            visible.setAttendanceRate(source.getAttendanceRate());
+            visible.setAttendanceSummary(source.getAttendanceSummary());
+        }
         return visible;
     }
 

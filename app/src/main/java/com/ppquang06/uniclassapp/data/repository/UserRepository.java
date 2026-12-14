@@ -20,8 +20,10 @@ import com.ppquang06.uniclassapp.data.local.entity.AssignmentEntity;
 import com.ppquang06.uniclassapp.data.local.entity.ClassEntity;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.ChangePasswordRequest;
+import com.ppquang06.uniclassapp.data.model.request.RequestChangePasswordOtpRequest;
 import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
+import com.ppquang06.uniclassapp.data.model.response.ChangePasswordOtpResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
@@ -109,6 +111,10 @@ public class UserRepository extends BaseRepository {
 
     public Call<ApiResponse<Void>> changePassword(ChangePasswordRequest request) {
         return apiService.changePassword(request);
+    }
+
+    public Call<ApiResponse<ChangePasswordOtpResponse>> requestPasswordOtp(RequestChangePasswordOtpRequest request) {
+        return apiService.requestPasswordOtp(request);
     }
 
     public Call<ApiResponse<HomeSummaryResponse>> getHomeSummary() {

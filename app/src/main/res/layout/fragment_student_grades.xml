@@ -109,6 +109,23 @@
                     android:textColor="@color/uc_text_muted"
                     android:textStyle="bold" />
 
+                <TextView
+                    android:id="@+id/tvGradesLoadError"
+                    style="@style/TextAppearance.EduLens.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/uc_text_primary"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRetryGrades"
+                    style="@style/Widget.EduLens.Button.Outlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/action_retry"
+                    android:visibility="gone" />
+
                 <!-- RecyclerView for grades list -->
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvGrades"

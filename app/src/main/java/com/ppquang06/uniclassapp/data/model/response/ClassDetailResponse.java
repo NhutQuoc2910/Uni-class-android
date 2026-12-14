@@ -6,6 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ClassDetailResponse {
+    @SerializedName("attendanceSummary")
+    private AttendanceSummaryResponse attendanceSummary;
+
     @SerializedName("semesterId") private String semesterId;
     @SerializedName("semesterStartDate") private String semesterStartDate;
     @SerializedName("semesterEndDate") private String semesterEndDate;
@@ -14,6 +17,14 @@ public class ClassDetailResponse {
     @SerializedName("enrollmentOpenAt") private String enrollmentOpenAt;
     @SerializedName("enrollmentCloseAt") private String enrollmentCloseAt;
     @SerializedName("canLeave") private boolean canLeave;
+
+    public AttendanceSummaryResponse getAttendanceSummary() {
+        return attendanceSummary;
+    }
+
+    public void setAttendanceSummary(AttendanceSummaryResponse attendanceSummary) {
+        this.attendanceSummary = attendanceSummary;
+    }
 
     public String getSemesterId() { return semesterId; }
     public String getSemesterStartDate() { return semesterStartDate; }

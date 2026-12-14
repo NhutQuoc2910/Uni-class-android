@@ -19,6 +19,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
@@ -32,6 +33,7 @@ import com.ppquang06.uniclassapp.ui.common.adapter.CourseClassAdapter;
 import com.ppquang06.uniclassapp.ui.common.adapter.TodayScheduleAdapter;
 import com.ppquang06.uniclassapp.ui.student.StudentMainActivity;
 import com.ppquang06.uniclassapp.utils.SessionManager;
+import com.ppquang06.uniclassapp.utils.AttendanceSummaryFormatter;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -159,30 +161,18 @@ public class StudentHomeFragment extends Fragment {
         binding.rvDueSoonAssignments.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvDueSoonAssignments.setAdapter(assignmentAdapter);
 
-        todayScheduleAdapter = new TodayScheduleAdapter(item -> {
-            if (item == null || TextUtils.isEmpty(item.getClassId())) return;
-            if (item.canCheckIn()) {
-                AttendanceNavigation.openSchedule(this, false, item);
-                return;
-            }
-            Bundle bundle = new Bundle();
-            bundle.putString("classId", item.getClassId());
-            bundle.putString("classCode", item.getClassCode());
-            bundle.putString("className", item.getClassName());
-            try {
-                Navigation.findNavController(requireActivity(), R.id.nav_host_student)
-                        .navigate(R.id.nav_student_class_detail, bundle);
-            } catch (Exception e) {
-                try {
-                    NavHostFragment.findNavController(StudentHomeFragment.this)
-                            .navigate(R.id.nav_student_class_detail, bundle);
-                } catch (Exception navException) {
-                    Log.e("StudentHomeFragment", "Lỗi điều hướng từ lịch học hôm nay đến chi tiết lớp học (classId=" + item.getClassId() + ")", navException);
-                }
-            }
-        });
+        todayScheduleAdapter = new TodayScheduleAdapter(this::openScheduledClass);
         binding.rvTodaySchedule.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvTodaySchedule.setAdapter(todayScheduleAdapter);
+    }
+
+    private void openScheduledClass(TodayScheduleItem item) {
+        if (item == null || TextUtils.isEmpty(item.getClassId())) return;
+        Bundle args = new Bundle();
+        args.putString("classId", item.getClassId());
+        if (item.getClassCode() != null) args.putString("classCode", item.getClassCode());
+        if (item.getClassName() != null) args.putString("className", item.getClassName());
+        NavHostFragment.findNavController(this).navigate(R.id.nav_student_class_detail, args);
     }
 
     private void setupListeners() {
@@ -226,11 +216,8 @@ public class StudentHomeFragment extends Fragment {
             }
         });
 
-        binding.metricAttendance.cardMetric.setOnClickListener(v -> {
-            if (getActivity() instanceof StudentMainActivity) {
-                ((StudentMainActivity) getActivity()).switchToTab(R.id.nav_student_attendance);
-            }
-        });
+        binding.metricAttendance.cardMetric.setOnClickListener(v ->
+                AttendanceNavigation.openClass(this, false, null));
 
         binding.metricAssignments.cardMetric.setOnClickListener(v -> {
             if (binding.tvSeeAllAssignments != null) {
@@ -389,21 +376,7 @@ public class StudentHomeFragment extends Fragment {
 
             TodayScheduleItem finalHeroItem = heroItem;
             binding.btnAttendanceHero.setOnClickListener(v -> AttendanceNavigation.openSchedule(this, false, finalHeroItem));
-            binding.heroCard.setOnClickListener(v -> {
-                Bundle bundle = new Bundle();
-                bundle.putString("classId", finalHeroItem.getClassId());
-                bundle.putString("classCode", finalHeroItem.getClassCode());
-                bundle.putString("className", finalHeroItem.getClassName());
-                try {
-                    Navigation.findNavController(requireActivity(), R.id.nav_host_student).navigate(R.id.nav_student_class_detail, bundle);
-                } catch (Exception e) {
-                    try {
-                        NavHostFragment.findNavController(StudentHomeFragment.this).navigate(R.id.nav_student_class_detail, bundle);
-                    } catch (Exception navException) {
-                        Log.e("StudentHomeFragment", "Lỗi điều hướng từ heroCard đến chi tiết lớp học (classId=" + finalHeroItem.getClassId() + ")", navException);
-                    }
-                }
-            });
+            binding.heroCard.setOnClickListener(v -> openScheduledClass(finalHeroItem));
         } else if (!activeSchedules.isEmpty()) {
             binding.heroCard.setVisibility(View.VISIBLE);
             binding.tvHeroTag.setText(R.string.hero_today_class_tag);
@@ -423,7 +396,9 @@ public class StudentHomeFragment extends Fragment {
 
     private void bindHomeData(@NonNull HomeSummaryResponse data) {
         binding.metricCourses.tvMetricValue.setText(String.valueOf(data.getActiveCoursesCount()));
-        binding.metricAttendance.tvMetricValue.setText(data.getAttendanceRate() + "%");
+        AttendanceSummaryResponse summary = data.getAttendanceSummary();
+        binding.metricAttendance.tvMetricValue.setText(AttendanceSummaryFormatter.formatRate(
+                summary == null ? null : summary.getRate()));
         binding.metricAssignments.tvMetricValue.setText(String.valueOf(data.getPendingAssignmentsCount()));
 
         List<CourseClassItem> courses = data.getCourses();

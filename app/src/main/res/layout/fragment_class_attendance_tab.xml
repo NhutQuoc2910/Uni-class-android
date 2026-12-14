@@ -56,7 +56,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="@dimen/space_8"
                         android:textColor="@color/uc_text_primary"
-                        tools:text="5/5 buổi" />
+                        tools:text="4 / 7" />
 
                     <TextView
                         android:id="@+id/tvAttendanceRateBadge"
@@ -67,7 +67,7 @@
                         android:paddingHorizontal="@dimen/space_12"
                         android:paddingVertical="@dimen/space_4"
                         android:textColor="@color/p2_ink"
-                        tools:text="100%" />
+                        tools:text="57,1%" />
                 </LinearLayout>
 
                 <!-- Linear ProgressBar -->
@@ -78,7 +78,7 @@
                     android:layout_height="8dp"
                     android:layout_marginTop="@dimen/space_12"
                     android:max="100"
-                    android:progress="100"
+                    tools:progress="57"
                     android:progressBackgroundTint="@color/uc_surface_elevated"
                     android:progressTint="@color/color_primary" />
 
@@ -89,7 +89,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_8"
-                    android:text="@string/attendance_note"
+                    android:text="@string/attendance_summary_confirmed_present_description"
                     android:textColor="@color/uc_text_secondary" />
 
                 <!-- Link "Xem lịch sử chi tiết ›" -->

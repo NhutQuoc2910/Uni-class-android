@@ -8,6 +8,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.AddClassStudentRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
@@ -59,6 +60,7 @@ public class LecturerManagementViewModel extends BaseViewModel {
     private final MutableLiveData<UiState<Void>> addStudentState = new MutableLiveData<>(UiState.idle());
     private Call<ApiResponse<List<ClassMemberItemResponse>>> membersCall;
     private final MutableLiveData<UiState<ClassDetailResponse.MaterialItem>> createMaterialState = new MutableLiveData<>(UiState.idle());
+    private Call<ApiResponse<FileUploadResponse>> currentUpload;
     private final MutableLiveData<UiState<FileUploadResponse>> uploadFileState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<ClassStatisticsResponse>> statisticsState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<List<ClassScheduleItem>>> classSchedulesState = new MutableLiveData<>(UiState.idle());
@@ -256,18 +258,22 @@ public class LecturerManagementViewModel extends BaseViewModel {
     }
 
     public void uploadFile(@NonNull MultipartBody.Part file, @NonNull RequestBody folder) {
+        resetUploadFileState();
+        currentUpload = classRepository.uploadFile(file, folder);
         executeCall(
-                classRepository.uploadFile(file, folder),
+                currentUpload,
                 uploadFileState,
                 "Tải tệp lên thất bại"
         );
     }
 
     public void loadClassStatistics(@NonNull String classId) {
+        if (statisticsState.getValue().isLoading()) return;
         executeCall(
                 classRepository.getClassStatistics(classId),
                 statisticsState,
-                "Không thể tải thống kê lớp học"
+                getApplication().getString(R.string.stats_load_error),
+                true
         );
     }
 
@@ -356,6 +362,10 @@ public class LecturerManagementViewModel extends BaseViewModel {
     }
 
     public void resetUploadFileState() {
+        if (currentUpload != null) {
+            currentUpload.cancel();
+            currentUpload = null;
+        }
         dispatchState(uploadFileState, UiState.idle());
     }
 

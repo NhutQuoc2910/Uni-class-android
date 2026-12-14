@@ -521,6 +521,7 @@
                     android:layout_height="wrap_content"
                     android:labelFor="@id/selectUnit"
                     android:text="@string/registration_unit_major"
+                    android:textSize="16sp"
                     android:textColor="@color/nordic_midnight_slate"
                     android:textStyle="bold" />
 
@@ -531,7 +532,9 @@
                     android:minHeight="48dp"
                     android:layout_marginTop="4dp"
                     android:background="@drawable/bg_nordic_input_selector"
+                    android:backgroundTint="@null"
                     android:gravity="start|center_vertical"
+                    android:textSize="15sp"
                     android:paddingHorizontal="16dp"
                     android:text="@string/registration_unit_select"
                     android:textAllCaps="false"

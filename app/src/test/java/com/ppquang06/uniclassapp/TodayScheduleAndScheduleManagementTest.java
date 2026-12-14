@@ -45,6 +45,14 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 public class TodayScheduleAndScheduleManagementTest {
+    @Test public void createScheduleOmitsClassroomAndEditKeepsIt() {
+        Gson gson = new Gson();
+        String create = gson.toJson(new CreateClassScheduleRequest(2, "09:00", "11:00",
+                CreateScheduleBottomSheetDialogFragment.roomForRequest(false, "B1.04"), "2026-09-01", "2026-12-01"));
+        assertFalse(create.contains("\"room\""));
+        assertEquals("B1.04", CreateScheduleBottomSheetDialogFragment.roomForRequest(true, " B1.04 "));
+    }
+
 
     private static class ImmediateCall<T> implements Call<ApiResponse<T>> {
         private final ApiResponse<T> responsePayload;

@@ -6,6 +6,9 @@ import java.io.Serializable;
 import java.util.List;
 
 public class ClassMemberItemResponse implements Serializable {
+    @SerializedName("attendanceSummary")
+    private AttendanceSummaryResponse attendanceSummary;
+
     @SerializedName("studentId")
     private String studentId;
 
@@ -41,6 +44,14 @@ public class ClassMemberItemResponse implements Serializable {
 
     @SerializedName("recentAssignments")
     private List<MemberAssignmentSummary> recentAssignments;
+
+    public AttendanceSummaryResponse getAttendanceSummary() {
+        return attendanceSummary;
+    }
+
+    public void setAttendanceSummary(AttendanceSummaryResponse attendanceSummary) {
+        this.attendanceSummary = attendanceSummary;
+    }
 
     public ClassMemberItemResponse() {}
 

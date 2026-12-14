@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
@@ -29,6 +30,7 @@ import com.ppquang06.uniclassapp.ui.common.adapter.MaterialAdapter;
 import com.ppquang06.uniclassapp.ui.common.adapter.NotificationAdapter;
 import com.ppquang06.uniclassapp.ui.common.adapter.ScheduleExceptionAdapter;
 import com.ppquang06.uniclassapp.ui.common.adapter.SemesterScheduleAdapter;
+import com.ppquang06.uniclassapp.utils.AttendanceSummaryFormatter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +40,7 @@ public class LecturerClassDetailFragment extends Fragment {
     private FragmentLecturerClassDetailBinding binding;
     private LecturerManagementViewModel viewModel;
     private boolean handledNotificationItem;
+    private int selectedSection;
 
     private NotificationAdapter announcementAdapter;
     private MaterialAdapter materialAdapter;
@@ -73,9 +76,36 @@ public class LecturerClassDetailFragment extends Fragment {
         setupInitialHeaders();
         setupRecyclerViews();
         setupActionButtons();
+        setupSectionTabs(savedInstanceState == null ? selectedSection : savedInstanceState.getInt("classSection"));
         setupSwipeRefresh();
         observeViewModel();
         loadClassDetail();
+    }
+
+    private void setupSectionTabs(int initial) {
+        var tabs = binding.classSectionTabs;
+        String[] labels = {"Thông báo", "Bài tập", "Tài liệu", "Lịch dạy định kỳ", "Thay đổi lịch dạy"};
+        for (String label : labels) tabs.addTab(tabs.newTab().setText(label));
+        tabs.addOnTabSelectedListener(new com.google.android.material.tabs.TabLayout.OnTabSelectedListener() {
+            @Override public void onTabSelected(com.google.android.material.tabs.TabLayout.Tab tab) { showSection(tab.getPosition()); }
+            @Override public void onTabUnselected(com.google.android.material.tabs.TabLayout.Tab tab) {}
+            @Override public void onTabReselected(com.google.android.material.tabs.TabLayout.Tab tab) { showSection(tab.getPosition()); }
+        });
+        int index = Math.max(0, Math.min(initial, labels.length - 1));
+        tabs.selectTab(tabs.getTabAt(index));
+        showSection(index);
+    }
+
+    private void showSection(int index) {
+        selectedSection = index;
+        View[] sections = {binding.sectionAnnouncements, binding.sectionAssignments, binding.sectionMaterials,
+                binding.sectionSchedules, binding.sectionExceptions};
+        for (int i = 0; i < sections.length; i++) sections[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
+    }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt("classSection", selectedSection);
     }
 
     private void readArguments() {
@@ -229,10 +259,12 @@ public class LecturerClassDetailFragment extends Fragment {
         String type = args.getString(NotificationNavigation.TARGET_TYPE);
         boolean found;
         if (NotificationNavigation.ANNOUNCEMENT.equals(type)) {
+            binding.classSectionTabs.selectTab(binding.classSectionTabs.getTabAt(0));
             found = NotificationNavigation.revealItem(binding.rvAnnouncements, detail.getAnnouncements(), itemId,
                     item -> NotificationNavigation.announcementId(item.getId()));
         } else if (NotificationNavigation.MATERIAL.equals(type)) {
-            found = NotificationNavigation.revealItem(binding.rvMaterials, detail.getMaterials(), itemId,
+            binding.classSectionTabs.selectTab(binding.classSectionTabs.getTabAt(2));
+            found = NotificationNavigation.revealItem(binding.rvMaterials, com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment.filterMaterials(detail.getMaterials(), com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment.MaterialFilter.ALL), itemId,
                     ClassDetailResponse.MaterialItem::getId);
         } else {
             return;
@@ -553,8 +585,8 @@ public class LecturerClassDetailFragment extends Fragment {
         int assignCount = (detail.getAssignments() != null) ? detail.getAssignments().size() : 0;
         binding.tvAssignmentCount.setText(String.valueOf(assignCount));
 
-        int attRate = Math.max(0, detail.getAttendanceRate());
-        binding.tvAttendanceRate.setText(attRate + "%");
+        AttendanceSummaryResponse summary = detail.getAttendanceSummary();
+        binding.tvAttendanceRate.setText(AttendanceSummaryFormatter.formatRate(summary == null ? null : summary.getRate()));
 
         // Announcements
         List<ClassDetailResponse.AnnouncementItem> announcements = detail.getAnnouncements();
@@ -573,7 +605,7 @@ public class LecturerClassDetailFragment extends Fragment {
         }
 
         // Materials
-        List<ClassDetailResponse.MaterialItem> materials = detail.getMaterials();
+        List<ClassDetailResponse.MaterialItem> materials = com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment.filterMaterials(detail.getMaterials(), com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment.MaterialFilter.ALL);
         if (materials != null && !materials.isEmpty()) {
             materialAdapter.submitList(materials);
             binding.rvMaterials.setVisibility(View.VISIBLE);

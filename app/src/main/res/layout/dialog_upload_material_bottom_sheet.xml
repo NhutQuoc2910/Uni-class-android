@@ -93,6 +93,7 @@
         app:icon="@drawable/ic_upload"
         app:iconGravity="textStart"
         app:iconPadding="@dimen/space_8" />
+                <Button android:id="@+id/btnClearUploadedFile" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Bỏ tệp / nhập liên kết" android:textAllCaps="false" android:visibility="gone" />
 
     <TextView
         android:id="@+id/tvUploadedFileName"
@@ -149,6 +150,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="LINK" />
+        <com.google.android.material.chip.Chip android:id="@+id/chipExcel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checkable="true" android:text="@string/material_type_excel" />
+        <com.google.android.material.chip.Chip android:id="@+id/chipOther" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checkable="true" android:text="@string/material_type_other" />
     </com.google.android.material.chip.ChipGroup>
 
     <!-- Progress Indicator -->

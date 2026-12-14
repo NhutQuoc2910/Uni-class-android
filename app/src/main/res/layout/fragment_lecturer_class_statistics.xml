@@ -11,190 +11,135 @@
         android:id="@+id/topAppBar"
         layout="@layout/view_top_app_bar" />
 
-    <FrameLayout
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/swipeRefreshStats"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-            android:id="@+id/swipeRefreshStats"
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/statsScroll"
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
+            android:layout_height="match_parent"
+            android:fillViewport="true">
 
-            <androidx.core.widget.NestedScrollView
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:fillViewport="true">
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_16">
 
-                <LinearLayout
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="@dimen/space_16">
+                    app:cardBackgroundColor="@color/uc_surface_card"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="@color/uc_border_card"
+                    app:strokeWidth="1dp">
 
-                    <!-- Bento Hero Container (Class Header + 3 Summary Metrics) -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="@dimen/space_16"
-                        android:background="@drawable/bg_unified_bento_hero"
                         android:orientation="vertical"
-                        android:padding="20dp">
+                        android:padding="@dimen/space_16">
 
-                        <LinearLayout
+                        <TextView
+                            android:id="@+id/tvStatClassName"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:textAppearance="@style/TextAppearance.EduLens.Headline"
+                            tools:text="Phát triển ứng dụng trên thiết bị di động" />
 
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:id="@+id/tvStatClassName"
-                                    style="@style/TextAppearance.EduLens.Title"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:ellipsize="end"
-                                    android:maxLines="2"
-                                    android:textColor="#FFFFFF"
-                                    android:textSize="17sp"
-                                    android:textStyle="bold"
-                                    tools:text="Thiết kế mạng máy tính" />
-
-                                <TextView
-                                    android:id="@+id/tvStatClassCodeSemester"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="2dp"
-                                    android:textColor="#9BA8AB"
-                                    android:textSize="13sp"
-                                    tools:text="NT118.Q11 · HK1 (2026-2027)" />
-                            </LinearLayout>
-
-                            <TextView
-                                android:id="@+id/tvStatClassStatus"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="@dimen/space_8"
-                                android:background="@drawable/bg_pill_green"
-                                android:paddingHorizontal="@dimen/space_12"
-                                android:paddingVertical="@dimen/space_4"
-                                android:text="@string/status_active_pill"
-                                android:textColor="@color/color_success"
-                                android:textSize="12sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-
-                        <!-- 3 Summary Metric Boxes Row -->
-                        <LinearLayout
+                        <TextView
+                            android:id="@+id/tvStatClassCodeSemester"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
-                            android:baselineAligned="false"
-                            android:orientation="horizontal">
+                            android:textAppearance="@style/TextAppearance.EduLens.Body"
+                            android:layout_marginTop="@dimen/space_4"
+                            tools:text="NT118.Q11 · HK1 2026–2027" />
 
-                            <!-- Metric 1: Chuyên cần -->
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="@dimen/space_4"
-                                android:layout_weight="1"
-                                android:background="@drawable/bg_unified_bento_stat"
-                                android:gravity="center"
-                                android:orientation="vertical"
-                                android:paddingVertical="12dp">
-
-                                <TextView
-                                    android:id="@+id/tvOverallAttendanceRate"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:textColor="#FFFFFF"
-                                    android:textSize="22sp"
-                                    android:textStyle="bold"
-                                    tools:text="88%" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="2dp"
-                                    android:text="@string/stat_attendance_rate"
-                                    android:textColor="#9BA8AB"
-                                    android:textSize="12sp" />
-                            </LinearLayout>
-
-                            <!-- Metric 2: Vắng > 20% -->
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginHorizontal="@dimen/space_4"
-                                android:layout_weight="1"
-                                android:background="@drawable/bg_unified_bento_stat"
-                                android:gravity="center"
-                                android:orientation="vertical"
-                                android:paddingVertical="12dp">
-
-                                <TextView
-                                    android:id="@+id/tvWarningAbsentCount"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:textColor="#C5BAC4"
-                                    android:textSize="22sp"
-                                    android:textStyle="bold"
-                                    tools:text="3 SV" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="2dp"
-                                    android:text="@string/stat_warning_absent"
-                                    android:textColor="#9BA8AB"
-                                    android:textSize="12sp" />
-                            </LinearLayout>
-
-                            <!-- Metric 3: Điểm TB -->
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="@dimen/space_4"
-                                android:layout_weight="1"
-                                android:background="@drawable/bg_unified_bento_stat"
-                                android:gravity="center"
-                                android:orientation="vertical"
-                                android:paddingVertical="12dp">
-
-                                <TextView
-                                    android:id="@+id/tvAverageScore"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:textColor="#FFFFFF"
-                                    android:textSize="22sp"
-                                    android:textStyle="bold"
-                                    tools:text="7.8" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="2dp"
-                                    android:text="@string/stat_average_score"
-                                    android:textColor="#9BA8AB"
-                                    android:textSize="12sp" />
-                            </LinearLayout>
-                        </LinearLayout>
+                        <TextView
+                            android:id="@+id/tvStatClassStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/space_8"
+                            android:background="@drawable/bg_pill_green"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="4dp"
+                            android:textAppearance="@style/TextAppearance.EduLens.Badge"
+                            android:textColor="@color/color_success"
+                            tools:text="Hoạt động" />
                     </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Attendance Progress Overview Card -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardStatsMessage"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_16"
+                    app:cardBackgroundColor="@color/uc_surface_card"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="@color/uc_border_card"
+                    app:strokeWidth="1dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="@dimen/space_16">
+
+                        <com.google.android.material.progressindicator.CircularProgressIndicator
+                            android:id="@+id/pbLoadingStats"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:indeterminate="true"
+                            android:importantForAccessibility="no"
+                            app:indicatorSize="28dp"
+                            app:indicatorColor="@color/color_primary"
+                            app:trackThickness="3dp" />
+
+                        <TextView
+                            android:id="@+id/tvStatsMessage"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/TextAppearance.EduLens.Body"
+                            android:layout_marginTop="@dimen/space_8"
+                            android:accessibilityLiveRegion="polite"
+                            tools:text="Không thể tải thống kê lớp." />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnRetryStats"
+                            style="@style/Widget.EduLens.Button.Filled"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/space_12"
+                            android:minHeight="48dp"
+                            android:text="@string/action_retry"
+                            android:visibility="gone"
+                            tools:visibility="visible" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <LinearLayout
+                    android:id="@+id/statsCards"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
                     <com.google.android.material.card.MaterialCardView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="@dimen/space_16"
+                        android:layout_marginTop="@dimen/space_16"
                         app:cardBackgroundColor="@color/uc_surface_card"
                         app:cardCornerRadius="20dp"
                         app:cardElevation="0dp"
-                        app:strokeColor="@color/uc_stroke_grid"
+                        app:strokeColor="@color/uc_border_card"
                         app:strokeWidth="1dp">
 
                         <LinearLayout
@@ -203,63 +148,83 @@
                             android:orientation="vertical"
                             android:padding="@dimen/space_16">
 
-                            <LinearLayout
+                            <TextView
+                                android:id="@+id/tvStatsAttendanceHeading"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal">
+                                android:textAppearance="@style/TextAppearance.EduLens.Title"
+                                android:text="@string/stats_attendance_heading" />
 
-                                <TextView
-                                    style="@style/TextAppearance.EduLens.Body"
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:text="Tiến độ chuyên cần toàn khóa"
-                                    android:textColor="@color/uc_text_primary"
-                                    android:textSize="14sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:id="@+id/tvAttendanceOverviewPercent"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:textColor="@color/color_primary"
-                                    android:textSize="14sp"
-                                    android:textStyle="bold"
-                                    tools:text="88%" />
-                            </LinearLayout>
-
-                            <com.google.android.material.progressindicator.LinearProgressIndicator
-                                android:id="@+id/progressAttendanceOverview"
+                            <TextView
+                                android:id="@+id/tvOverallAttendanceRate"
                                 android:layout_width="match_parent"
-                                android:layout_height="8dp"
-                                android:layout_marginTop="@dimen/space_10"
-                                android:max="100"
-                                android:progress="88"
-                                app:indicatorColor="@color/color_primary"
-                                app:trackColor="@color/uc_surface_elevated"
-                                app:trackCornerRadius="4dp" />
+                                android:layout_height="wrap_content"
+                                android:textAppearance="@style/TextAppearance.EduLens.Headline"
+                                android:layout_marginTop="@dimen/space_8"
+                                android:textSize="38sp"
+                                android:textColor="@color/color_primary"
+                                tools:text="57,1%" />
+
+                            <TextView
+                                android:id="@+id/tvAttendanceRatio"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textAppearance="@style/TextAppearance.EduLens.Body"
+                                android:text="@string/stats_attendance_unknown"
+                                tools:text="80/140 lượt có mặt trong các buổi đã học" />
 
                             <TextView
                                 android:id="@+id/tvEnrolledSummary"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/space_8"
-                                android:textColor="@color/uc_text_muted"
-                                android:textSize="12sp"
-                                tools:text="Sĩ số lớp: 42 sinh viên đăng ký" />
+                                android:textAppearance="@style/TextAppearance.EduLens.Caption"
+                                android:layout_marginTop="@dimen/space_4"
+                                tools:text="7 buổi đã học · 20 sinh viên" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_16"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:textAppearance="@style/TextAppearance.EduLens.Subtitle"
+                                    android:text="@string/stats_session_progress_label" />
+
+                                <TextView
+                                    android:id="@+id/tvClosedSessionProgress"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:textAppearance="@style/TextAppearance.EduLens.Body"
+                                    android:layout_marginTop="@dimen/space_4"
+                                    tools:text="5/10" />
+
+                                <com.google.android.material.progressindicator.LinearProgressIndicator
+                                    android:id="@+id/progressAttendanceOverview"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="@dimen/space_8"
+                                    android:importantForAccessibility="no"
+                                    android:max="100"
+                                    app:indicatorColor="@color/color_primary"
+                                    app:trackColor="@color/uc_surface_elevated"
+                                    app:trackThickness="6dp"
+                                    app:trackCornerRadius="3dp"
+                                    tools:progress="50" />
+                            </LinearLayout>
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Warning Section: Absent > 20% -->
                     <com.google.android.material.card.MaterialCardView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="@dimen/space_16"
+                        android:layout_marginTop="@dimen/space_16"
                         app:cardBackgroundColor="@color/uc_surface_card"
                         app:cardCornerRadius="20dp"
                         app:cardElevation="0dp"
-                        app:strokeColor="@color/uc_stroke_grid"
+                        app:strokeColor="@color/uc_border_card"
                         app:strokeWidth="1dp">
 
                         <LinearLayout
@@ -268,74 +233,58 @@
                             android:orientation="vertical"
                             android:padding="@dimen/space_16">
 
-                            <LinearLayout
+                            <TextView
+                                android:id="@+id/tvStatsWarningHeading"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal">
-
-                                <ImageView
-                                    android:layout_width="22dp"
-                                    android:layout_height="22dp"
-                                    android:contentDescription="Cảnh báo vắng"
-                                    android:src="@drawable/ic_error_circle"
-                                    app:tint="@color/color_absence" />
-
-                                <TextView
-                                    style="@style/TextAppearance.EduLens.Body"
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="@dimen/space_8"
-                                    android:layout_weight="1"
-                                    android:text="@string/warning_students_title"
-                                    android:textColor="@color/uc_text_primary"
-                                    android:textSize="14sp"
-                                    android:textStyle="bold" />
-                            </LinearLayout>
+                                android:textAppearance="@style/TextAppearance.EduLens.Title"
+                                android:text="@string/stats_warning_heading" />
 
                             <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                android:text="Quy chế đào tạo: Sinh viên vắng quá 20% tổng số buổi sẽ không đủ điều kiện dự thi cuối kỳ."
-                                android:textColor="@color/uc_text_secondary"
-                                android:textSize="12sp" />
-
-                            <View
-                                android:layout_width="match_parent"
-                                android:layout_height="1dp"
-                                android:layout_marginVertical="@dimen/space_10"
-                                android:background="@color/uc_border_card" />
-
-                            <!-- List of Warning Students -->
-                            <LinearLayout
-                                android:id="@+id/layoutWarningStudentsList"
+                                android:id="@+id/tvWarningAbsentCount"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:orientation="vertical" />
+                                android:textAppearance="@style/TextAppearance.EduLens.Subtitle"
+                                android:layout_marginTop="@dimen/space_8"
+                                android:textColor="@color/color_error"
+                                tools:text="1 sinh viên vượt ngưỡng" />
+
+                            <TextView
+                                android:id="@+id/tvAttendancePolicy"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textAppearance="@style/TextAppearance.EduLens.Body"
+                                android:text="@string/stats_warning_policy"
+                                android:layout_marginTop="@dimen/space_4" />
 
                             <TextView
                                 android:id="@+id/tvNoWarningStudents"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:gravity="center"
-                                android:paddingVertical="@dimen/space_8"
-                                android:text="Không có sinh viên nào vắng vượt ngưỡng 20%"
-                                android:textColor="@color/color_success"
-                                android:textSize="13sp"
-                                android:visibility="gone" />
+                                android:textAppearance="@style/TextAppearance.EduLens.Body"
+                                android:layout_marginTop="@dimen/space_12"
+                                tools:text="Chưa có phiên điểm danh đã chốt." />
+
+                            <LinearLayout
+                                android:id="@+id/layoutWarningStudentsList"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_8"
+                                android:orientation="vertical">
+
+
+                            </LinearLayout>
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Score Distribution Section (6-bucket chart) -->
                     <com.google.android.material.card.MaterialCardView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="@dimen/space_20"
+                        android:layout_marginTop="@dimen/space_16"
                         app:cardBackgroundColor="@color/uc_surface_card"
                         app:cardCornerRadius="20dp"
                         app:cardElevation="0dp"
-                        app:strokeColor="@color/uc_stroke_grid"
+                        app:strokeColor="@color/uc_border_card"
                         app:strokeWidth="1dp">
 
                         <LinearLayout
@@ -345,297 +294,49 @@
                             android:padding="@dimen/space_16">
 
                             <TextView
-                                style="@style/TextAppearance.EduLens.Body"
-                                android:layout_width="wrap_content"
+                                android:id="@+id/tvStatsScoresHeading"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="@string/score_distribution_title"
-                                android:textColor="@color/uc_text_primary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
+                                android:textAppearance="@style/TextAppearance.EduLens.Title"
+                                android:text="@string/stats_scores_heading" />
 
                             <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Phân bố điểm tổng kết theo 6 khoảng điểm"
-                                android:textColor="@color/uc_text_muted"
-                                android:textSize="12sp" />
-
-                            <!-- 6-Column Bar Chart -->
-                            <LinearLayout
+                                android:id="@+id/tvAverageScore"
                                 android:layout_width="match_parent"
-                                android:layout_height="160dp"
-                                android:layout_marginTop="@dimen/space_16"
-                                android:gravity="bottom"
-                                android:orientation="horizontal">
+                                android:layout_height="wrap_content"
+                                android:textAppearance="@style/TextAppearance.EduLens.Subtitle"
+                                android:layout_marginTop="@dimen/space_8"
+                                tools:text="Trung bình 7,8 điểm" />
 
-                                <!-- Bucket 1: 0-2 -->
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="match_parent"
-                                    android:layout_weight="1"
-                                    android:gravity="bottom|center_horizontal"
-                                    android:orientation="vertical">
+                            <TextView
+                                android:id="@+id/tvScoredCount"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textAppearance="@style/TextAppearance.EduLens.Caption"
+                                android:layout_marginTop="@dimen/space_4"
+                                tools:text="20 điểm đã công bố" />
 
-                                    <TextView
-                                        android:id="@+id/tvScoreBar02Count"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold"
-                                        tools:text="1" />
+                            <TextView
+                                android:id="@+id/tvStatsScoresEmpty"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textAppearance="@style/TextAppearance.EduLens.Body"
+                                android:text="@string/stats_scores_empty"
+                                android:layout_marginTop="@dimen/space_8" />
 
-                                    <View
-                                        android:id="@+id/viewScoreBar02Fill"
-                                        android:layout_width="24dp"
-                                        android:layout_height="15dp"
-                                        android:layout_marginTop="4dp"
-                                        android:background="@drawable/bg_score_bar_low" />
+                            <LinearLayout
+                                android:id="@+id/layoutScoreDistribution"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_8"
+                                android:orientation="vertical">
 
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="4dp"
-                                        android:text="0–2"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:id="@+id/tvScoreBar02Percent"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_muted"
-                                        android:textSize="10sp"
-                                        tools:text="2%" />
-                                </LinearLayout>
-
-                                <!-- Bucket 2: 2-4 -->
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="match_parent"
-                                    android:layout_weight="1"
-                                    android:gravity="bottom|center_horizontal"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:id="@+id/tvScoreBar24Count"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold"
-                                        tools:text="2" />
-
-                                    <View
-                                        android:id="@+id/viewScoreBar24Fill"
-                                        android:layout_width="24dp"
-                                        android:layout_height="25dp"
-                                        android:layout_marginTop="4dp"
-                                        android:background="@drawable/bg_score_bar_mid" />
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="4dp"
-                                        android:text="2–4"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:id="@+id/tvScoreBar24Percent"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_muted"
-                                        android:textSize="10sp"
-                                        tools:text="5%" />
-                                </LinearLayout>
-
-                                <!-- Bucket 3: 4-6 -->
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="match_parent"
-                                    android:layout_weight="1"
-                                    android:gravity="bottom|center_horizontal"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:id="@+id/tvScoreBar46Count"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold"
-                                        tools:text="7" />
-
-                                    <View
-                                        android:id="@+id/viewScoreBar46Fill"
-                                        android:layout_width="24dp"
-                                        android:layout_height="50dp"
-                                        android:layout_marginTop="4dp"
-                                        android:background="@drawable/bg_score_bar_mid" />
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="4dp"
-                                        android:text="4–6"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:id="@+id/tvScoreBar46Percent"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_muted"
-                                        android:textSize="10sp"
-                                        tools:text="17%" />
-                                </LinearLayout>
-
-                                <!-- Bucket 4: 6-8 -->
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="match_parent"
-                                    android:layout_weight="1"
-                                    android:gravity="bottom|center_horizontal"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:id="@+id/tvScoreBar68Count"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold"
-                                        tools:text="18" />
-
-                                    <View
-                                        android:id="@+id/viewScoreBar68Fill"
-                                        android:layout_width="24dp"
-                                        android:layout_height="100dp"
-                                        android:layout_marginTop="4dp"
-                                        android:background="@drawable/bg_score_bar_high" />
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="4dp"
-                                        android:text="6–8"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:id="@+id/tvScoreBar68Percent"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_muted"
-                                        android:textSize="10sp"
-                                        tools:text="43%" />
-                                </LinearLayout>
-
-                                <!-- Bucket 5: 8-9 -->
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="match_parent"
-                                    android:layout_weight="1"
-                                    android:gravity="bottom|center_horizontal"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:id="@+id/tvScoreBar89Count"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold"
-                                        tools:text="10" />
-
-                                    <View
-                                        android:id="@+id/viewScoreBar89Fill"
-                                        android:layout_width="24dp"
-                                        android:layout_height="65dp"
-                                        android:layout_marginTop="4dp"
-                                        android:background="@drawable/bg_score_bar_high" />
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="4dp"
-                                        android:text="8–9"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:id="@+id/tvScoreBar89Percent"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_muted"
-                                        android:textSize="10sp"
-                                        tools:text="24%" />
-                                </LinearLayout>
-
-                                <!-- Bucket 6: 9-10 -->
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="match_parent"
-                                    android:layout_weight="1"
-                                    android:gravity="bottom|center_horizontal"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:id="@+id/tvScoreBar910Count"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold"
-                                        tools:text="4" />
-
-                                    <View
-                                        android:id="@+id/viewScoreBar910Fill"
-                                        android:layout_width="24dp"
-                                        android:layout_height="35dp"
-                                        android:layout_marginTop="4dp"
-                                        android:background="@drawable/bg_score_bar_high" />
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="4dp"
-                                        android:text="9–10"
-                                        android:textColor="@color/uc_text_secondary"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:id="@+id/tvScoreBar910Percent"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:textColor="@color/uc_text_muted"
-                                        android:textSize="10sp"
-                                        tools:text="9%" />
-                                </LinearLayout>
 
                             </LinearLayout>
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
-            </androidx.core.widget.NestedScrollView>
-        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
-
-        <!-- Loading Indicator -->
-        <ProgressBar
-            android:id="@+id/pbLoadingStats"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_gravity="center"
-            android:indeterminateTint="@color/color_primary"
-            android:visibility="gone" />
-    </FrameLayout>
-
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 </LinearLayout>

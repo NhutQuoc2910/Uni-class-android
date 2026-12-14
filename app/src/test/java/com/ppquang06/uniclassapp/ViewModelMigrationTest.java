@@ -332,7 +332,7 @@ public class ViewModelMigrationTest {
 
         UserRepository repo = new UserRepository(mockApi);
         ProfileViewModel viewModel = new ProfileViewModel(repo);
-        viewModel.changePassword("oldPass", "newPass");
+        viewModel.changePassword("oldPass", "newPass", "012345");
 
         UiState<Void> state = viewModel.getChangePasswordState().getValue();
         assertNotNull(state);

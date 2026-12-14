@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.response.ClassGradesResponse;
 import com.ppquang06.uniclassapp.databinding.ItemGradeRowBinding;
 import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
@@ -54,6 +55,11 @@ public class GradeAdapter extends RecyclerView.Adapter<GradeAdapter.GradeViewHol
         return items.size();
     }
 
+    public static int statusLabel(ClassGradesResponse.GradeItem item) {
+        if (item.getScore() != null) return R.string.grades_published;
+        return item.isSubmitted() ? R.string.grades_waiting : R.string.grades_not_submitted;
+    }
+
     static class GradeViewHolder extends RecyclerView.ViewHolder {
         private final ItemGradeRowBinding binding;
 
@@ -68,25 +74,21 @@ public class GradeAdapter extends RecyclerView.Adapter<GradeAdapter.GradeViewHol
                     : "Bài tập";
             binding.tvAssignmentTitle.setText(title);
 
-            // Submission time info
-            if (item.isSubmitted()) {
-                String submittedAt = item.getSubmittedAt();
-                if (submittedAt != null && !submittedAt.trim().isEmpty()) {
-                    String formatted = UiBadgeHelper.formatIsoDateShort(submittedAt.trim());
-                    binding.tvSubmissionTime.setText("Đã nộp · " + formatted);
-                } else {
-                    binding.tvSubmissionTime.setText("Đã nộp");
-                }
-            } else {
-                binding.tvSubmissionTime.setText("Chưa nộp");
+            String status = itemView.getContext().getString(statusLabel(item));
+            String submittedAt = item.getSubmittedAt();
+            if (submittedAt != null && !submittedAt.trim().isEmpty()) {
+                status = itemView.getContext().getString(R.string.grades_status_with_time, status,
+                        UiBadgeHelper.formatIsoDateShort(submittedAt.trim()));
             }
+            binding.tvSubmissionTime.setText(status);
 
-            // Score Badge
-            UiBadgeHelper.applyGradeBadge(binding.tvScoreBadge, item.getScore());
+            boolean published = item.getScore() != null;
+            binding.tvScoreBadge.setVisibility(published ? View.VISIBLE : View.GONE);
+            if (published) UiBadgeHelper.applyGradeBadge(binding.tvScoreBadge, item.getScore());
 
             // Lecturer Feedback Box
             String feedback = item.getFeedback();
-            if (feedback != null && !feedback.trim().isEmpty()) {
+            if (published && feedback != null && !feedback.trim().isEmpty()) {
                 binding.layoutFeedbackBox.setVisibility(View.VISIBLE);
                 binding.tvFeedbackContent.setText(feedback.trim());
 
@@ -109,7 +111,6 @@ public class GradeAdapter extends RecyclerView.Adapter<GradeAdapter.GradeViewHol
                     binding.tvLecturerAvatarInitial.setText("GV");
                 }
 
-                String submittedAt = item.getSubmittedAt();
                 if (submittedAt != null && !submittedAt.trim().isEmpty()) {
                     binding.tvFeedbackTime.setText(UiBadgeHelper.formatIsoDateShort(submittedAt.trim()));
                     binding.tvFeedbackTime.setVisibility(View.VISIBLE);

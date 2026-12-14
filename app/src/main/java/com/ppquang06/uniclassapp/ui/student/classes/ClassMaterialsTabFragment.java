@@ -81,7 +81,7 @@ public class ClassMaterialsTabFragment extends Fragment {
         viewModel.getClassDetail().observe(getViewLifecycleOwner(), detail -> {
             masterMaterials.clear();
             if (detail != null && detail.getMaterials() != null) {
-                masterMaterials.addAll(detail.getMaterials());
+                masterMaterials.addAll(filterMaterials(detail.getMaterials(), MaterialFilter.ALL));
             }
             applyCurrentFilter();
         });
@@ -137,15 +137,15 @@ public class ClassMaterialsTabFragment extends Fragment {
         if (items == null) {
             return Collections.emptyList();
         }
-        if (filter == null || filter == MaterialFilter.ALL) {
-            return new ArrayList<>(items);
-        }
+
         List<ClassDetailResponse.MaterialItem> result = new ArrayList<>();
         for (ClassDetailResponse.MaterialItem item : items) {
-            if (item == null || item.getFileType() == null) {
+            if (item == null) {
                 continue;
             }
-            String lowerType = item.getFileType().trim().toLowerCase(Locale.ROOT);
+            String lowerType = item.getFileType() == null ? "" : item.getFileType().trim().toLowerCase(Locale.ROOT);
+            if (!isDocument(item)) continue;
+            if (filter == null || filter == MaterialFilter.ALL) { result.add(item); continue; }
             switch (filter) {
                 case PDF:
                     if (lowerType.contains("pdf")) {
@@ -165,6 +165,12 @@ public class ClassMaterialsTabFragment extends Fragment {
             }
         }
         return result;
+    }
+
+    public static boolean isDocument(ClassDetailResponse.MaterialItem item) {
+        if (item == null) return false;
+        String type = item.getFileType();
+        return !"ANNOUNCEMENT".equalsIgnoreCase(type) && !"URGENT_ANNOUNCEMENT".equalsIgnoreCase(type);
     }
 
     @Override

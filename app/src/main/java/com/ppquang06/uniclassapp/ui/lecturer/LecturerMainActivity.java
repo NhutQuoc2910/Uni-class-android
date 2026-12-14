@@ -21,6 +21,7 @@ import androidx.navigation.ui.NavigationUI;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.ui.common.notifications.SystemNotificationNavigation;
 import com.ppquang06.uniclassapp.databinding.ActivityLecturerMainBinding;
+import com.ppquang06.uniclassapp.utils.NotificationReadState;
 import com.ppquang06.uniclassapp.utils.RealtimeNotificationPoller;
 import com.ppquang06.uniclassapp.utils.RoleRouter;
 import com.ppquang06.uniclassapp.utils.ThemeHelper;
@@ -29,6 +30,12 @@ public class LecturerMainActivity extends AppCompatActivity {
 
     private ActivityLecturerMainBinding binding;
     private RealtimeNotificationPoller notificationPoller;
+    private boolean readReceiverRegistered;
+    private final android.content.BroadcastReceiver readReceiver = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, android.content.Intent intent) {
+            if (notificationPoller != null) notificationPoller.refreshNow();
+        }
+    };
 
     private final ActivityResultLauncher<String> notificationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {});
@@ -55,6 +62,11 @@ public class LecturerMainActivity extends AppCompatActivity {
 
         setupNavigation();
         notificationPoller = new RealtimeNotificationPoller(this, false);
+        notificationPoller.setBadgeListener(count -> {
+            if (count == 0) binding.bottomNavLecturer.removeBadge(R.id.nav_lecturer_notifications);
+            else binding.bottomNavLecturer.getOrCreateBadge(R.id.nav_lecturer_notifications).setNumber(count);
+        });
+        notificationPoller.setFeedListener(() -> sendBroadcast(new android.content.Intent("com.ppquang06.uniclassapp.NOTIFICATION_FEED").setPackage(getPackageName())));
         requestNotificationPermission();
     }
 
@@ -70,6 +82,8 @@ public class LecturerMainActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         if (notificationPoller != null) {
+            ContextCompat.registerReceiver(this, readReceiver, new android.content.IntentFilter(NotificationReadState.ACTION_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED);
+            readReceiverRegistered = true;
             notificationPoller.start();
         }
     }
@@ -77,6 +91,7 @@ public class LecturerMainActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         if (notificationPoller != null) {
+            if (readReceiverRegistered) { unregisterReceiver(readReceiver); readReceiverRegistered = false; }
             notificationPoller.stop();
         }
         super.onStop();

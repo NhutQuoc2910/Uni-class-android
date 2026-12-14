@@ -544,8 +544,9 @@ public class ClassRepository extends BaseRepository {
         long request = latestClassDetailRequest.incrementAndGet();
         BooleanSupplier currentRequest = () -> currentSession.getAsBoolean() && version == cacheVersions.snapshot(classId)
                 && request == latestClassDetailRequest.get();
-        final ClassDetailResponse previousData = liveData.getValue() == null || cacheVersions.excludes(classId)
-                ? null : liveData.getValue().getData();
+        ClassDetailResponse available = liveData.getValue() == null ? null : liveData.getValue().getData();
+        final ClassDetailResponse previousData = available != null && classId.equals(available.getId())
+                && !cacheVersions.excludes(classId) ? available : null;
         dispatchState(liveData, UiState.loading(previousData));
 
         Runnable finishInvalidated = () -> runOnMain(() -> {
@@ -626,6 +627,7 @@ public class ClassRepository extends BaseRepository {
                     int status = response.code();
                     if (status == 403 || status == 404) {
                         executor.execute(() -> {
+                            final long deniedVersion;
                             synchronized (cacheVersions) {
                                 if (!currentRequest.getAsBoolean()) {
                                     finishInvalidated.run();
@@ -636,10 +638,19 @@ public class ClassRepository extends BaseRepository {
                                 } catch (Exception e) {
                                     Log.e("ClassRepository", "Lỗi khi xóa cache lớp học", e);
                                 }
+                                if (!cacheVersions.pruneUnavailableClass(classId)) {
+                                    Log.w("ClassRepository", "Không thể lưu trang chủ sau khi thu hồi quyền lớp");
+                                }
+                                deniedVersion = cacheVersions.snapshot(classId);
                             }
                             runOnMain(() -> {
-                                if (currentRequest.getAsBoolean()) dispatchState(liveData, UiState.error(errorMessage, status, null));
-                                else finishInvalidated.run();
+                                if (c.isCanceled() || !currentSession.getAsBoolean()
+                                        || request != latestClassDetailRequest.get()) return;
+                                if (deniedVersion == cacheVersions.snapshot(classId)) {
+                                    dispatchState(liveData, UiState.error(errorMessage, status, null));
+                                } else {
+                                    finishInvalidated.run();
+                                }
                             });
                         });
                     } else {
@@ -696,6 +707,7 @@ public class ClassRepository extends BaseRepository {
                         : (existing != null ? existing.getStatus() : "ACTIVE"));
                 classEntity.setProgress(existing != null ? existing.getProgress()
                         : detail.getAttendanceRate());
+                classEntity.setAttendanceSummary(detail.getAttendanceSummary());
                 classEntity.setEnrolledCount(detail.getEnrolledCount());
                 classEntity.setUpdatedAt(System.currentTimeMillis());
                 classDao.insertClass(classEntity);
@@ -809,6 +821,8 @@ public class ClassRepository extends BaseRepository {
             ClassDetailResponse fallbackDetail = buildCachedClassDetail(classId);
             if (fallbackDetail == null && classDao == null && assignmentDao == null) {
                 fallbackDetail = previousData;
+            } else if (fallbackDetail != null && previousData != null) {
+                fallbackDetail.setAttendanceRecords(previousData.getAttendanceRecords());
             }
             UiState<ClassDetailResponse> fallback = UiState.error(errorMessage, t, fallbackDetail);
             runOnMain(() -> {
@@ -854,6 +868,7 @@ public class ClassRepository extends BaseRepository {
                 fallbackDetail.setStatus(cachedClass.getStatus());
                 fallbackDetail.setEnrolledCount(cachedClass.getEnrolledCount());
                 fallbackDetail.setAttendanceRate(cachedClass.getProgress());
+                fallbackDetail.setAttendanceSummary(cachedClass.getAttendanceSummary());
             }
             if (hasAssignments) {
                 List<ClassDetailResponse.ClassAssignmentItem> items = new ArrayList<>();

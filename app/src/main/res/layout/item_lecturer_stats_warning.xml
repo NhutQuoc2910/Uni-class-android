@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/space_8"
+    android:background="@drawable/bg_lecturer_stats_warning_row"
+    android:orientation="vertical"
+    android:padding="@dimen/space_12">
+
+    <TextView
+        android:id="@+id/tvWarningStudentName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.EduLens.Subtitle"
+        tools:text="Nguyễn Hoàng Minh Phương" />
+
+    <TextView
+        android:id="@+id/tvWarningStudentCode"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.EduLens.Caption"
+        android:layout_marginTop="@dimen/space_4"
+        tools:text="MSSV SV2602000" />
+
+    <TextView
+        android:id="@+id/tvWarningStudentAbsence"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_8"
+        android:background="@drawable/bg_pill_red"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="4dp"
+        android:textAppearance="@style/TextAppearance.EduLens.Badge"
+        android:textColor="@color/color_error"
+        tools:text="Vắng 3/10 buổi · 30%" />
+</LinearLayout>

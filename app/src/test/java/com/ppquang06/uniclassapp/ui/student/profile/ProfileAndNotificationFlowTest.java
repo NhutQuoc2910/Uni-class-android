@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParser;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.ChangePasswordRequest;
 import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
@@ -171,14 +172,10 @@ public class ProfileAndNotificationFlowTest {
     }
 
     @Test
-    public void changePasswordRequest_holdsPropertiesAndSerializesJson() {
-        ChangePasswordRequest req = new ChangePasswordRequest("OldPass123!", "NewPass123!");
-        assertEquals("OldPass123!", req.getCurrentPassword());
-        assertEquals("NewPass123!", req.getNewPassword());
-
-        String json = new Gson().toJson(req);
-        assertTrue(json.contains("OldPass123!"));
-        assertTrue(json.contains("NewPass123!"));
+    public void changePasswordRequest_keepsLeadingZeroInOtpJson() {
+        String json = "{\"currentPassword\":\"OldPass123!\",\"newPassword\":\"NewPass123!\",\"otpCode\":\"012345\"}";
+        ChangePasswordRequest request = new ChangePasswordRequest("OldPass123!", "NewPass123!", "012345");
+        assertEquals(JsonParser.parseString(json), new Gson().toJsonTree(request));
     }
 
     @Test

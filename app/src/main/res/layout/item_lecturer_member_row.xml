@@ -78,7 +78,7 @@
                 android:textColor="@color/color_success"
                 android:textSize="11sp"
                 android:textStyle="bold"
-                tools:text="95%" />
+                tools:text="57,1%" />
 
             <TextView
                 android:id="@+id/tvAbsentCount"
@@ -87,7 +87,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/space_8"
                 android:textColor="@color/uc_text_secondary"
-                tools:text="1/15 buổi" />
+                tools:text="Vắng đã ghi nhận: 2 / 10" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

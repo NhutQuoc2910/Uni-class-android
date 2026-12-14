@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingVertical="@dimen/space_4">
+
+    <TextView
+        android:id="@+id/tvScoreBucketLabel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.EduLens.Body"
+        tools:text="Khoảng 8–9 · 6 điểm (30%)" />
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/scoreBucketBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_8"
+        android:importantForAccessibility="no"
+        android:max="100"
+        app:indicatorColor="@color/color_primary"
+        app:trackColor="@color/uc_surface_elevated"
+        app:trackThickness="6dp"
+        app:trackCornerRadius="3dp"
+        tools:progress="30" />
+</LinearLayout>
