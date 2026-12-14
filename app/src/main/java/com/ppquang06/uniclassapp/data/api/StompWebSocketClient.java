@@ -121,6 +121,7 @@ public class StompWebSocketClient {
 
         Request request = new Request.Builder()
                 .url(wsUrl)
+                .header("Sec-WebSocket-Protocol", "v12.stomp")
                 .build();
 
         this.webSocket = okHttpClient.newWebSocket(request, new WebSocketListener() {

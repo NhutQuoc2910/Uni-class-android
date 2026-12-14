@@ -272,4 +272,36 @@ public class AssignmentAndAttendanceDtoTest {
         assertEquals(1, filtered.size());
         assertEquals("2", filtered.get(0).getId());
     }
+    @org.junit.Test public void materialsExcludeBothAnnouncementKinds() {
+        com.google.gson.Gson gson = new com.google.gson.Gson();
+        MaterialItem regular = gson.fromJson("{\"fileType\":\"XLSX\"}", MaterialItem.class);
+        MaterialItem notice = gson.fromJson("{\"fileType\":\"ANNOUNCEMENT\"}", MaterialItem.class);
+        MaterialItem urgent = gson.fromJson("{\"fileType\":\"URGENT_ANNOUNCEMENT\"}", MaterialItem.class);
+        assertEquals(1, ClassMaterialsTabFragment.filterMaterials(java.util.Arrays.asList(regular, notice, urgent), MaterialFilter.ALL).size());
+    }
+    @org.junit.Test public void draftCapabilityMustBeExplicit() {
+        com.google.gson.Gson gson = new com.google.gson.Gson();
+        assertFalse(gson.fromJson("{}", com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse.class).isDraftActionsSupported());
+        assertTrue(gson.fromJson("{\"draftActionsSupported\":true}", com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse.class).isDraftActionsSupported());
+    }
+    @Test
+    public void gradeReviewVersionsFollowBackendContract() {
+        var row = gson.fromJson("{\"submissionVersion\":\"s1\",\"draftVersion\":\"d1\",\"draftBatchVersion\":\"b1\",\"draftScore\":8.5}",
+                com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse.SubmissionItem.class);
+        var one = new com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest(8.5, "draft", false, "SAVE_DRAFT")
+                .withReviewVersions(row.getSubmissionVersion(), row.getDraftVersion(), null);
+        JsonObject saved = gson.toJsonTree(one).getAsJsonObject();
+        assertEquals("SAVE_DRAFT", saved.get("action").getAsString());
+        assertEquals("s1", saved.get("submissionVersion").getAsString());
+        assertEquals("d1", saved.get("draftVersion").getAsString());
+        assertFalse(saved.has("draftBatchVersion"));
+        var all = new com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest(8.5, "official", true, "PUBLISH_ALL")
+                .withReviewVersions(row.getSubmissionVersion(), null, row.getDraftBatchVersion());
+        JsonObject published = gson.toJsonTree(all).getAsJsonObject();
+        assertEquals("PUBLISH_ALL", published.get("action").getAsString());
+        assertEquals("b1", published.get("draftBatchVersion").getAsString());
+        assertFalse(published.has("draftVersion"));
+        assertEquals(Double.valueOf(8.5), row.getDraftScore());
+        assertNull(row.getScore());
+    }
 }

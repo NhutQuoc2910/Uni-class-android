@@ -104,7 +104,7 @@ public class SubmissionListAdapter extends RecyclerView.Adapter<SubmissionListAd
             // File URL
             if (StoredFileDownloader.hasFile(item.getFileUrl())) {
                 binding.tvFileInfo.setVisibility(View.VISIBLE);
-                String displayFileName = extractFileName(item.getFileUrl());
+                String displayFileName = (item.getFileName() != null ? item.getFileName() : extractFileName(item.getFileUrl()));
                 binding.tvFileInfo.setText(displayFileName);
             } else {
                 binding.tvFileInfo.setVisibility(View.GONE);

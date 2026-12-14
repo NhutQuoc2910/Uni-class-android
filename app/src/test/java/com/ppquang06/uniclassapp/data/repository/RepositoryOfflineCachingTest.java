@@ -294,6 +294,11 @@ public class RepositoryOfflineCachingTest {
         public Call<ApiResponse<List<NotificationItemResponse>>> getNotifications() { return null; }
 
         @Override
+        public Call<ApiResponse<Boolean>> markNotificationRead(String id, boolean unread) {
+            throw new UnsupportedOperationException("Notification read state is not part of offline caching tests");
+        }
+
+        @Override
         public Call<ApiResponse<AssignmentDetailResponse>> getAssignmentDetail(String id) { return null; }
 
         @Override

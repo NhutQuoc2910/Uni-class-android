@@ -186,7 +186,7 @@ public class StudentAssignmentDetailFragment extends Fragment {
                     FileUploadResponse data = state.getData();
                     if (data != null) {
                         selectedFileUrl = data.getFileUrl();
-                        if (data.getFileName() != null && !data.getFileName().trim().isEmpty()) {
+                        if ((selectedFileName == null || selectedFileName.isEmpty()) && data.getFileName() != null && !data.getFileName().trim().isEmpty()) {
                             selectedFileName = data.getFileName();
                         }
                     }
@@ -366,7 +366,7 @@ public class StudentAssignmentDetailFragment extends Fragment {
         boolean hasSubmittedFile = isSubmitted && StoredFileDownloader.hasFile(submittedUrl);
         binding.layoutSubmittedFile.setVisibility(hasSubmittedFile ? View.VISIBLE : View.GONE);
         if (hasSubmittedFile) {
-            String submittedName = extractFileNameFromUrl(submittedUrl);
+            String submittedName = (currentDetail.getSubmittedFileName() != null ? currentDetail.getSubmittedFileName() : extractFileNameFromUrl(submittedUrl));
             binding.tvSubmittedFileName.setText(submittedName);
             binding.ivSubmittedFileIcon.setImageResource(getFileIconRes(submittedName));
             binding.layoutSubmittedFile.setOnClickListener(v ->
@@ -456,7 +456,7 @@ public class StudentAssignmentDetailFragment extends Fragment {
         String attachmentUrl = currentDetail.getAttachmentUrl();
         if (attachmentUrl != null && !attachmentUrl.trim().isEmpty()) {
             binding.layoutAttachment.setVisibility(View.VISIBLE);
-            String attName = extractFileNameFromUrl(attachmentUrl);
+            String attName = (currentDetail.getAttachmentFileName() != null ? currentDetail.getAttachmentFileName() : extractFileNameFromUrl(attachmentUrl));
             binding.tvAttachmentName.setText(attName != null && !attName.isEmpty() ? attName : getString(R.string.assignment_attachment_title));
             binding.layoutAttachment.setOnClickListener(v ->
                     StoredFileDownloader.open(this, attachmentUrl, this::loadAssignmentDetail));

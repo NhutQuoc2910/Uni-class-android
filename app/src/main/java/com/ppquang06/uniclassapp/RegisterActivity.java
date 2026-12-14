@@ -68,7 +68,9 @@ public class RegisterActivity extends AppCompatActivity {
         }
         unitSelection = new RegistrationUnitSelection(savedInstanceState == null
                 ? null : savedInstanceState.getString("selectedUnit"));
-        binding.selectUnit.setOnClickListener(v -> openUnitDialog(""));
+        binding.selectUnit.setOnClickListener(v -> {
+            if (catalog != null && catalog.getValue() != null && catalog.getValue().isSuccess() && unitSelection.hasCatalog()) openUnitDialog(""); else loadUnits(true);
+        });
         binding.retryUnits.setOnClickListener(v -> loadUnits(true));
         setupBackNavigation();
         setupRoleSelection();
@@ -191,17 +193,18 @@ public class RegisterActivity extends AppCompatActivity {
         catalog = authViewModel.academicUnits(selectedRole, reload);
         catalog.observe(this, state -> {
             boolean available = state.isSuccess() && state.getData() != null && !state.getData().isEmpty();
-            binding.selectUnit.setEnabled(available);
+            binding.selectUnit.setEnabled(!state.isLoading());
+            binding.btnRegister.setEnabled(available && unitSelection.selected() != null && !authViewModel.getSendOtpState().getValue().isLoading());
             binding.retryUnits.setVisibility(!available && !state.isLoading() ? View.VISIBLE : View.GONE);
             if (available) {
                 unitSelection.setCatalog(state.getData());
                 showSelectedUnit();
                 if (pickerQuery != null && unitDialog == null) openUnitDialog(pickerQuery);
             } else {
-                binding.selectUnit.setText(R.string.registration_unit_select);
+                binding.selectUnit.setText(state.isLoading() ? R.string.registration_unit_loading : R.string.registration_unit_retry);
                 binding.unitInfo.setVisibility(View.VISIBLE);
-                binding.unitInfo.setText(state.isLoading() ? R.string.registration_unit_loading
-                        : R.string.registration_unit_unavailable);
+                binding.unitInfo.setText(state.isLoading() ? getString(R.string.registration_unit_loading)
+                        : getString(R.string.registration_unit_unavailable) + " " + (state.getMessage() == null ? "" : state.getMessage()));
             }
         });
     }
@@ -210,8 +213,10 @@ public class RegisterActivity extends AppCompatActivity {
         AcademicUnit unit = unitSelection.selected();
         binding.selectUnit.setError(null);
         binding.selectUnit.setText(unit == null ? getString(R.string.registration_unit_select) : unit.getName());
+        binding.btnRegister.setEnabled(unit != null && !authViewModel.getSendOtpState().getValue().isLoading());
         boolean hasFaculty = STUDENT.equals(selectedRole) && unit != null && !TextUtils.isEmpty(unit.getFacultyName());
-        binding.unitInfo.setVisibility(hasFaculty ? View.VISIBLE : View.GONE);
+        binding.unitInfo.setVisibility(View.VISIBLE);
+        if (!hasFaculty) binding.unitInfo.setText(unit == null ? "Bắt buộc chọn ngành/đơn vị trước khi đăng ký." : "Đã chọn ngành/đơn vị.");
         if (hasFaculty) binding.unitInfo.setText(getString(R.string.registration_unit_faculty, unit.getFacultyName()));
     }
 
@@ -314,7 +319,13 @@ public class RegisterActivity extends AppCompatActivity {
                 int errorCode = state.getErrorCode();
                 authViewModel.resetSendOtpState();
 
-                if (errorCode == 40002 || errorMsg.toLowerCase().contains("điện thoại")) {
+                if (errorMsg.toLowerCase(java.util.Locale.ROOT).contains("ngành") || errorMsg.toLowerCase(java.util.Locale.ROOT).contains("đơn vị")) {
+                    binding.unitInfo.setVisibility(View.VISIBLE);
+                    binding.unitInfo.setText(errorMsg);
+                    binding.getRoot().smoothScrollTo(0, binding.selectUnit.getTop());
+                    binding.selectUnit.requestFocus();
+                    loadUnits(true);
+                } else if (errorCode == 40002 || errorMsg.toLowerCase().contains("điện thoại")) {
                     AuthUiHelper.showInlineError(binding.containerPhone, binding.tvErrorPhone, errorMsg, binding.edtPhone);
                 } else {
                     AuthUiHelper.showInlineError(binding.containerEmail, binding.tvErrorEmail, errorMsg, binding.edtEmail);
@@ -333,6 +344,9 @@ public class RegisterActivity extends AppCompatActivity {
         if (!binding.selectUnit.isEnabled() || unitSelection.selected() == null) {
             binding.selectUnit.setError(getString(R.string.registration_unit_required));
             binding.getRoot().smoothScrollTo(0, 0);
+            binding.unitInfo.setVisibility(View.VISIBLE);
+            binding.unitInfo.setText(R.string.registration_unit_required);
+            if (catalog != null && catalog.getValue() != null && catalog.getValue().isSuccess() && unitSelection.hasCatalog()) openUnitDialog(""); else loadUnits(true);
             return;
         }
 
@@ -399,7 +413,7 @@ public class RegisterActivity extends AppCompatActivity {
     }
 
     private void setLoading(boolean isLoading) {
-        binding.btnRegister.setEnabled(!isLoading);
+        binding.btnRegister.setEnabled(!isLoading && unitSelection.selected() != null);
         binding.btnBack.setEnabled(!isLoading);
         binding.btnChangeRole.setEnabled(!isLoading);
         binding.tvBtnRegisterLabel.setVisibility(isLoading ? View.GONE : View.VISIBLE);

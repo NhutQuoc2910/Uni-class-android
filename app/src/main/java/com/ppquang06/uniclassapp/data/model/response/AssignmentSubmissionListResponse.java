@@ -35,6 +35,11 @@ public class AssignmentSubmissionListResponse {
     @SerializedName("notSubmittedCount")
     private int notSubmittedCount;
 
+    @SerializedName("draftActionsSupported")
+    private boolean draftActionsSupported;
+
+    public boolean isDraftActionsSupported() { return draftActionsSupported; }
+
     @SerializedName("submissions")
     private List<SubmissionItem> submissions;
 
@@ -172,12 +177,24 @@ public class AssignmentSubmissionListResponse {
 
         @SerializedName("fileUrl")
         private String fileUrl;
+        private String fileName;
+        public String getFileName() { return fileName; }
 
         @SerializedName("score")
         private Double score;
 
         @SerializedName("feedback")
         private String feedback;
+        @SerializedName("draftScore") private Double draftScore;
+        @SerializedName("draftFeedback") private String draftFeedback;
+        @SerializedName("submissionVersion") private String submissionVersion;
+        @SerializedName("draftVersion") private String draftVersion;
+        @SerializedName("draftBatchVersion") private String draftBatchVersion;
+        public String getSubmissionVersion() { return submissionVersion; }
+        public String getDraftVersion() { return draftVersion; }
+        public String getDraftBatchVersion() { return draftBatchVersion; }
+        public Double getDraftScore() { return draftScore; }
+        public String getDraftFeedback() { return draftFeedback; }
 
         public SubmissionItem() {}
 

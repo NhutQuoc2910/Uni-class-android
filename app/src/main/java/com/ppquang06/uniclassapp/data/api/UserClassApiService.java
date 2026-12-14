@@ -102,6 +102,10 @@ public interface UserClassApiService {
     @GET("notifications")
     Call<ApiResponse<List<NotificationItemResponse>>> getNotifications();
 
+    @retrofit2.http.PATCH("notifications/{id}/read")
+    Call<ApiResponse<Boolean>> markNotificationRead(@retrofit2.http.Path("id") String id,
+            @retrofit2.http.Query("unread") boolean unread);
+
     @GET("assignments/{id}")
     Call<ApiResponse<AssignmentDetailResponse>> getAssignmentDetail(@Path("id") String id);
 

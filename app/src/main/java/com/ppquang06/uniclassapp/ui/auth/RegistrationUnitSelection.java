@@ -32,6 +32,8 @@ public final class RegistrationUnitSelection {
         return null;
     }
 
+    public boolean hasCatalog() { return !catalog.isEmpty(); }
+
     public String savedKey() { return selectedKey; }
 
     public List<AcademicUnit> filter(String query) {

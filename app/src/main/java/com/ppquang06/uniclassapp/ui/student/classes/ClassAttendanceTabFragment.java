@@ -123,9 +123,9 @@ public class ClassAttendanceTabFragment extends Fragment {
         binding.tvPresentFraction.setText(String.format(getString(R.string.attendance_fraction_format), present, total));
 
         UiBadgeHelper.Status badgeStatus = (rate >= 80) ? UiBadgeHelper.Status.PRESENT : UiBadgeHelper.Status.ABSENT;
-        UiBadgeHelper.applyBadge(binding.tvAttendanceRateBadge, badgeStatus, rate + "%");
+        UiBadgeHelper.applyBadge(binding.tvAttendanceRateBadge, badgeStatus, total > 0 ? rate + "%" : "—");
 
-        binding.pbAttendanceProgress.setProgress(rate);
+        binding.pbAttendanceProgress.setProgress(total > 0 ? rate : 0);
 
         List<ClassDetailResponse.AttendanceSessionRecordItem> records = detail.getAttendanceRecords();
         adapter.submitList(records);
