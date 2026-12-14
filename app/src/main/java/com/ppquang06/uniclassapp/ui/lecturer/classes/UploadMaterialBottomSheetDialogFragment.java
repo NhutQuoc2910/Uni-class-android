@@ -79,7 +79,9 @@ public class UploadMaterialBottomSheetDialogFragment extends BaseBottomSheetDial
         if (savedInstanceState != null) {
             uploadedUrl = savedInstanceState.getString("uploadedUrl");
             lastPickedFileName = savedInstanceState.getString("uploadedName", "");
-            pendingFileName = savedInstanceState.getString("pendingName");
+            if (!viewModel.getUploadFileState().getValue().isIdle()) {
+                pendingFileName = savedInstanceState.getString("pendingName");
+            }
         }
         renderUpload(false);
         observeViewModel();
