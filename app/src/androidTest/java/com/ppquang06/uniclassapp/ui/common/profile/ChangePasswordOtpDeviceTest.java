@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -32,7 +33,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -57,6 +61,7 @@ public class ChangePasswordOtpDeviceTest {
 
     private final AtomicInteger sends = new AtomicInteger();
     private final AtomicInteger confirmations = new AtomicInteger();
+    private final CountDownLatch allowFirstConfirmation = new CountDownLatch(1);
     private final AtomicReference<JsonObject> sentBody = new AtomicReference<>();
     private final AtomicReference<JsonObject> confirmedBody = new AtomicReference<>();
     private final Context context = ApplicationProvider.getApplicationContext();
@@ -82,7 +87,16 @@ public class ChangePasswordOtpDeviceTest {
                     return reply(request, 200, "{\"success\":true,\"data\":{\"maskedEmail\":\"s***@example.test\","
                             + "\"expiresInSeconds\":300,\"resendAfterSeconds\":2}}");
                 case "/users/me/password":
-                    confirmations.incrementAndGet();
+                    if (confirmations.incrementAndGet() == 1) {
+                        try {
+                            if (!allowFirstConfirmation.await(5, TimeUnit.SECONDS)) {
+                                throw new IOException("Timed out waiting to release OTP confirmation");
+                            }
+                        } catch (InterruptedException error) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException(error);
+                        }
+                    }
                     JsonObject input = readJson(request);
                     confirmedBody.set(input);
                     return "012345".equals(input.get("otpCode").getAsString())
@@ -130,16 +144,29 @@ public class ChangePasswordOtpDeviceTest {
             runOnMain(() -> form.findViewById(R.id.btnResendPasswordOtp).performClick());
             await("resend sends a replacement", () -> sends.get() == 3 && form.findViewById(R.id.btnSubmitChangePassword).isEnabled());
 
-            runOnMain(() -> {
-                input(form, R.id.etPasswordOtp).setText("12345");
-                form.findViewById(R.id.btnSubmitChangePassword).performClick();
-                assertEquals(context.getString(R.string.change_pass_otp_error_format), otpError(form));
-                assertEquals(0, confirmations.get());
-                input(form, R.id.etPasswordOtp).setText("012346");
-                form.findViewById(R.id.btnSubmitChangePassword).performClick();
-            });
+            try {
+                runOnMain(() -> {
+                    input(form, R.id.etPasswordOtp).setText("12345");
+                    form.findViewById(R.id.btnSubmitChangePassword).performClick();
+                    assertEquals(context.getString(R.string.change_pass_otp_error_format), otpError(form));
+                    assertEquals(0, confirmations.get());
+                    input(form, R.id.etPasswordOtp).setText("012346");
+                    form.findViewById(R.id.btnSubmitChangePassword).performClick();
+
+                    assertFalse(sheet.isCancelable());
+                    assertFalse(((BottomSheetDialog) sheet.requireDialog()).getBehavior().isHideable());
+                    View cancel = form.findViewById(R.id.btnCancel);
+                    assertFalse(cancel.isEnabled());
+                    cancel.performClick();
+                    assertTrue(sheet.requireDialog().isShowing());
+                });
+            } finally {
+                allowFirstConfirmation.countDown();
+            }
             await("invalid OTP appears", () -> "Mã thử không đúng".equals(otpError(form)));
             runOnMain(() -> {
+                assertTrue(sheet.isCancelable());
+                assertTrue(form.findViewById(R.id.btnCancel).isEnabled());
                 assertEquals(CURRENT, input(form, R.id.etCurrentPassword).getText().toString());
                 assertEquals(NEW_PASSWORD, input(form, R.id.etNewPassword).getText().toString());
                 assertEquals(NEW_PASSWORD, input(form, R.id.etConfirmPassword).getText().toString());
@@ -217,7 +244,7 @@ public class ChangePasswordOtpDeviceTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(action);
     }
 
-    private static JsonObject readJson(Request request) throws java.io.IOException {
+    private static JsonObject readJson(Request request) throws IOException {
         Buffer body = new Buffer();
         request.body().writeTo(body);
         return JsonParser.parseString(body.readUtf8()).getAsJsonObject();

@@ -1,6 +1,7 @@
 package com.ppquang06.uniclassapp.ui.common.profile;
 
 import android.app.Application;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
@@ -16,6 +17,8 @@ import com.ppquang06.uniclassapp.data.repository.UserRepository;
 import com.ppquang06.uniclassapp.ui.common.BaseViewModel;
 import com.ppquang06.uniclassapp.ui.common.UiState;
 
+import java.util.function.LongSupplier;
+
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
@@ -26,10 +29,11 @@ import okhttp3.RequestBody;
 public class ProfileViewModel extends BaseViewModel {
 
     private final UserRepository userRepository;
+    private final MutableLiveData<UiState<ChangePasswordOtpResponse>> passwordOtpState;
+    private long passwordOtpReceivedAt;
 
     private final MutableLiveData<UiState<UserResponse>> profileState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<UserResponse>> updateProfileState = new MutableLiveData<>(UiState.idle());
-    private final MutableLiveData<UiState<ChangePasswordOtpResponse>> passwordOtpState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<Void>> changePasswordState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<FileUploadResponse>> uploadAvatarState = new MutableLiveData<>(UiState.idle());
 
@@ -42,8 +46,21 @@ public class ProfileViewModel extends BaseViewModel {
     }
 
     public ProfileViewModel(@NonNull Application application, @NonNull UserRepository userRepository) {
+        this(application, userRepository, SystemClock::elapsedRealtime);
+    }
+
+    ProfileViewModel(@NonNull Application application, @NonNull UserRepository userRepository,
+                     @NonNull LongSupplier elapsedRealtime) {
         super(application);
         this.userRepository = userRepository;
+        this.passwordOtpState = new MutableLiveData<>(UiState.idle()) {
+            @Override
+            public void setValue(UiState<ChangePasswordOtpResponse> state) {
+                // The sheet may resume after the response has already been recorded.
+                if (state.isSuccess()) passwordOtpReceivedAt = elapsedRealtime.getAsLong();
+                super.setValue(state);
+            }
+        };
     }
 
     public LiveData<UiState<UserResponse>> getProfileState() {
@@ -60,6 +77,10 @@ public class ProfileViewModel extends BaseViewModel {
 
     public LiveData<UiState<ChangePasswordOtpResponse>> getPasswordOtpState() {
         return passwordOtpState;
+    }
+
+    long getPasswordOtpReceivedAt() {
+        return passwordOtpReceivedAt;
     }
 
     public LiveData<UiState<FileUploadResponse>> getUploadAvatarState() {
@@ -102,7 +123,11 @@ public class ProfileViewModel extends BaseViewModel {
     }
 
     boolean isPasswordRequestPending() {
-        return passwordOtpState.getValue().isLoading() || changePasswordState.getValue().isLoading();
+        return passwordOtpState.getValue().isLoading() || isPasswordConfirmationPending();
+    }
+
+    boolean isPasswordConfirmationPending() {
+        return changePasswordState.getValue().isLoading();
     }
 
     public void uploadAvatar(@NonNull MultipartBody.Part file) {

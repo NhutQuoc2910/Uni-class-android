@@ -49,6 +49,7 @@ public class ChangePasswordBottomSheetDialogFragment extends BaseBottomSheetDial
         profileViewModel = new ViewModelProvider(this).get(ProfileViewModel.class);
 
         binding.btnCancel.setOnClickListener(v -> {
+            if (profileViewModel.isPasswordConfirmationPending()) return;
             closeForm();
             dismiss();
         });
@@ -76,7 +77,7 @@ public class ChangePasswordBottomSheetDialogFragment extends BaseBottomSheetDial
         if (state.isSuccess()) {
             ChangePasswordOtpResponse data = state.getData();
             if (data != null && !TextUtils.isEmpty(data.getMaskedEmail()) && data.getExpiresInSeconds() > 0) {
-                challenge = new PasswordOtpChallenge(data, SystemClock.elapsedRealtime());
+                challenge = new PasswordOtpChallenge(data, profileViewModel.getPasswordOtpReceivedAt());
                 binding.etPasswordOtp.setText(null);
             } else {
                 showFormError(getString(R.string.change_pass_otp_error_send));
@@ -199,6 +200,9 @@ public class ChangePasswordBottomSheetDialogFragment extends BaseBottomSheetDial
         if (binding == null || closing) return;
         binding.getRoot().removeCallbacks(refreshOtpControls);
         boolean busy = profileViewModel.isPasswordRequestPending();
+        boolean confirming = profileViewModel.isPasswordConfirmationPending();
+        setCancelable(!confirming);
+        binding.btnCancel.setEnabled(!confirming);
         boolean codeRequested = challenge != null;
         long now = SystemClock.elapsedRealtime();
         boolean expired = codeRequested && challenge.isExpired(now);

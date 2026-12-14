@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Application;
+
 import androidx.arch.core.executor.ArchTaskExecutor;
 import androidx.arch.core.executor.TaskExecutor;
 
@@ -23,6 +25,7 @@ import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Protocol;
@@ -36,6 +39,8 @@ import retrofit2.converter.gson.GsonConverterFactory;
 
 public class ChangePasswordOtpFlowTest {
     private static final Gson GSON = new Gson();
+    private static final String OTP_RESPONSE = "{\"success\":true,\"data\":{\"maskedEmail\":\"s***@example.test\","
+            + "\"expiresInSeconds\":300,\"resendAfterSeconds\":60}}";
     private final UserClassApiService api = new Retrofit.Builder()
             .baseUrl("https://profile.test/api/v1/")
             .addConverterFactory(GsonConverterFactory.create())
@@ -87,6 +92,32 @@ public class ChangePasswordOtpFlowTest {
     }
 
     @Test
+    public void otpTimeElapsesEvenWhenTheViewStartsObservingAfterTheResponse() throws Exception {
+        AtomicLong clock = new AtomicLong(5000);
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> new Response.Builder()
+                .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("Fixture")
+                .body(ResponseBody.create(OTP_RESPONSE, null)).build()).build();
+        ProfileViewModel viewModel = new ProfileViewModel(new Application(),
+                new UserRepository(createOtpFixture(client)), clock::get);
+        try {
+            viewModel.requestPasswordOtp("OldPass123!");
+            client.dispatcher().executorService().shutdown();
+            assertTrue(client.dispatcher().executorService().awaitTermination(5, TimeUnit.SECONDS));
+
+            clock.set(70000);
+            var response = viewModel.getPasswordOtpState().getValue();
+            assertTrue(response.isSuccess());
+            PasswordOtpChallenge challenge = new PasswordOtpChallenge(response.getData(),
+                    viewModel.getPasswordOtpReceivedAt());
+            assertEquals(0, challenge.resendSecondsLeft(clock.get()));
+            assertEquals(235000, challenge.expiryMillisLeft(clock.get()));
+            assertTrue(challenge.isExpired(305000));
+        } finally {
+            client.dispatcher().executorService().shutdownNow();
+        }
+    }
+
+    @Test
     public void viewModelNeverSendsOtpOtherThanSixAsciiDigits() {
         ProfileViewModel viewModel = new ProfileViewModel(new UserRepository(api));
         for (String malformed : new String[]{null, "12345", "1234567", " 012345", "١٢٣٤٥٦", "０１２３４５"}) {
@@ -110,15 +141,10 @@ public class ChangePasswordOtpFlowTest {
                 Thread.currentThread().interrupt();
                 throw new IOException(error);
             }
-            String body = "{\"success\":true,\"data\":{\"maskedEmail\":\"s***@example.test\","
-                    + "\"expiresInSeconds\":300,\"resendAfterSeconds\":60}}";
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                    .code(200).message("Fixture").body(ResponseBody.create(body, null)).build();
+                    .code(200).message("Fixture").body(ResponseBody.create(OTP_RESPONSE, null)).build();
         }).build();
-        UserClassApiService delayedApi = new Retrofit.Builder().baseUrl("https://profile.test/api/v1/")
-                .client(client).callbackExecutor(Runnable::run)
-                .addConverterFactory(GsonConverterFactory.create()).build().create(UserClassApiService.class);
-        ProfileViewModel viewModel = new ProfileViewModel(new UserRepository(delayedApi));
+        ProfileViewModel viewModel = new ProfileViewModel(new UserRepository(createOtpFixture(client)));
         try {
             viewModel.requestPasswordOtp("OldPass123!");
             assertTrue(requestStarted.await(5, TimeUnit.SECONDS));
@@ -141,6 +167,12 @@ public class ChangePasswordOtpFlowTest {
             allowResponse.countDown();
             client.dispatcher().executorService().shutdownNow();
         }
+    }
+
+    private UserClassApiService createOtpFixture(OkHttpClient client) {
+        return new Retrofit.Builder().baseUrl("https://profile.test/api/v1/")
+                .client(client).callbackExecutor(Runnable::run)
+                .addConverterFactory(GsonConverterFactory.create()).build().create(UserClassApiService.class);
     }
 
     private void assertJsonBody(String expectedJson, Request request) throws Exception {
