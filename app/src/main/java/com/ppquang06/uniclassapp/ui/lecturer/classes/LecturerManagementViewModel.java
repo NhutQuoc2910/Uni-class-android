@@ -59,6 +59,7 @@ public class LecturerManagementViewModel extends BaseViewModel {
     private final MutableLiveData<UiState<Void>> addStudentState = new MutableLiveData<>(UiState.idle());
     private Call<ApiResponse<List<ClassMemberItemResponse>>> membersCall;
     private final MutableLiveData<UiState<ClassDetailResponse.MaterialItem>> createMaterialState = new MutableLiveData<>(UiState.idle());
+    private Call<ApiResponse<FileUploadResponse>> currentUpload;
     private final MutableLiveData<UiState<FileUploadResponse>> uploadFileState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<ClassStatisticsResponse>> statisticsState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<List<ClassScheduleItem>>> classSchedulesState = new MutableLiveData<>(UiState.idle());
@@ -256,8 +257,10 @@ public class LecturerManagementViewModel extends BaseViewModel {
     }
 
     public void uploadFile(@NonNull MultipartBody.Part file, @NonNull RequestBody folder) {
+        resetUploadFileState();
+        currentUpload = classRepository.uploadFile(file, folder);
         executeCall(
-                classRepository.uploadFile(file, folder),
+                currentUpload,
                 uploadFileState,
                 "Tải tệp lên thất bại"
         );
@@ -356,6 +359,10 @@ public class LecturerManagementViewModel extends BaseViewModel {
     }
 
     public void resetUploadFileState() {
+        if (currentUpload != null) {
+            currentUpload.cancel();
+            currentUpload = null;
+        }
         dispatchState(uploadFileState, UiState.idle());
     }
 

@@ -89,10 +89,10 @@ public class PickFileTypeBottomSheetDialogFragment extends BaseBottomSheetDialog
                 .setItems(labels, (dialog, which) -> launchPicker(types[which])).show();
     }
 
-    private void launchPicker(String... mimeTypes) {
-        allowedMimeTypes = mimeTypes;
+    private void launchPicker(String mimeType) {
+        allowedMimeTypes = UriFileMultipartHelper.pickerMimeTypes(mimeType);
         try {
-            filePickerLauncher.launch(mimeTypes);
+            filePickerLauncher.launch(allowedMimeTypes);
         } catch (Exception e) {
             if (getContext() != null) {
                 Toast.makeText(requireContext(), "Không thể mở bộ chọn tệp", Toast.LENGTH_SHORT).show();
@@ -106,7 +106,7 @@ public class PickFileTypeBottomSheetDialogFragment extends BaseBottomSheetDialog
             String rawFileName = UriFileMultipartHelper.getFileName(getContext(), uri);
             String mimeType = UriFileMultipartHelper.getMimeType(getContext(), uri);
             if (allowedMimeTypes != null && java.util.Arrays.stream(allowedMimeTypes).noneMatch(
-                    allowed -> mimeMatches(allowed, mimeType))) {
+                    allowed -> allowed.equalsIgnoreCase(mimeType))) {
                 Toast.makeText(requireContext(), "Tệp không đúng định dạng đã chọn", Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -121,15 +121,6 @@ public class PickFileTypeBottomSheetDialogFragment extends BaseBottomSheetDialog
             }
             dismissAllowingStateLoss();
         }
-    }
-
-    static boolean mimeMatches(String allowed, String actual) {
-        if (actual == null) return false;
-        if (allowed.equalsIgnoreCase(actual)) return true;
-        if ("application/zip".equals(allowed)) return "application/x-zip-compressed".equals(actual) || "application/x-zip".equals(actual);
-        if ("application/vnd.rar".equals(allowed)) return "application/x-rar-compressed".equals(actual) || "application/x-rar".equals(actual);
-        if ("image/jpeg".equals(allowed)) return "image/jpg".equals(actual);
-        return false;
     }
 
     @Override

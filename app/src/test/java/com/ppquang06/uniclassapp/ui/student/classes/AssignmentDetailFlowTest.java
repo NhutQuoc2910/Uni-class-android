@@ -6,6 +6,24 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import androidx.arch.core.executor.ArchTaskExecutor;
+import androidx.arch.core.executor.TaskExecutor;
+
+import com.ppquang06.uniclassapp.data.api.UserClassApiService;
+import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
+import com.ppquang06.uniclassapp.data.repository.AssignmentRepository;
+
+import java.lang.reflect.Proxy;
+import java.util.ArrayDeque;
+
+import okhttp3.MultipartBody;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okio.Timeout;
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
 import com.google.gson.Gson;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
@@ -18,6 +36,63 @@ import org.junit.Test;
 import java.time.Instant;
 
 public class AssignmentDetailFlowTest {
+    @Test
+    public void replacingAnUploadDiscardsTheOldResponseEvenWhenItArrivesLast() {
+        ArchTaskExecutor.getInstance().setDelegate(new TaskExecutor() {
+            @Override public void executeOnDiskIO(Runnable task) { task.run(); }
+            @Override public void postToMainThread(Runnable task) { task.run(); }
+            @Override public boolean isMainThread() { return true; }
+        });
+        try {
+            DeferredUpload first = new DeferredUpload("A.pdf");
+            DeferredUpload second = new DeferredUpload("B.pdf");
+            ArrayDeque<DeferredUpload> uploads = new ArrayDeque<>();
+            uploads.add(first);
+            uploads.add(second);
+            UserClassApiService api = (UserClassApiService) Proxy.newProxyInstance(
+                    UserClassApiService.class.getClassLoader(), new Class<?>[]{UserClassApiService.class},
+                    (proxy, method, args) -> uploads.remove());
+            StudentAssignmentViewModel model = new StudentAssignmentViewModel(new AssignmentRepository(api));
+            RequestBody body = RequestBody.create(null, new byte[]{1});
+            model.uploadFile(MultipartBody.Part.createFormData("file", "A.pdf", body), body);
+            model.uploadFile(MultipartBody.Part.createFormData("file", "B.pdf", body), body);
+            assertTrue(first.isCanceled());
+            assertTrue(model.getUploadFileState().getValue().isLoading());
+            second.respond();
+            first.respond();
+            FileUploadResponse result = model.getUploadFileState().getValue().getData();
+            assertEquals("B.pdf", result.getFileName());
+            assertEquals("https://example.test/B.pdf", result.getFileUrl());
+            model.resetUploadFileState();
+            second.respond();
+            assertTrue(model.getUploadFileState().getValue().isIdle());
+        } finally {
+            ArchTaskExecutor.getInstance().setDelegate(null);
+        }
+    }
+
+    private static final class DeferredUpload implements Call<ApiResponse<FileUploadResponse>> {
+        final String name;
+        boolean canceled;
+        Callback<ApiResponse<FileUploadResponse>> callback;
+
+        DeferredUpload(String name) { this.name = name; }
+        @Override public void enqueue(Callback<ApiResponse<FileUploadResponse>> callback) { this.callback = callback; }
+        @Override public Response<ApiResponse<FileUploadResponse>> execute() {
+            ApiResponse<FileUploadResponse> result = new ApiResponse<>();
+            result.setSuccess(true);
+            result.setData(new FileUploadResponse(name, "https://example.test/" + name, "application/pdf", 1));
+            return Response.success(result);
+        }
+        @Override public boolean isExecuted() { return callback != null; }
+        @Override public void cancel() { canceled = true; }
+        @Override public boolean isCanceled() { return canceled; }
+        @Override public Call<ApiResponse<FileUploadResponse>> clone() { return new DeferredUpload(name); }
+        @Override public Request request() { return new Request.Builder().url("https://example.test").build(); }
+        @Override public Timeout timeout() { return Timeout.NONE; }
+        void respond() { callback.onResponse(this, execute()); }
+    }
+
 
     private final Gson gson = new Gson();
 

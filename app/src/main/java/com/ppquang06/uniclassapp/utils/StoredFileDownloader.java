@@ -56,7 +56,7 @@ public final class StoredFileDownloader {
             return;
         }
         if (!isStoredFile(api, file)) {
-            launchViewer(fragment, new Intent(Intent.ACTION_VIEW, Uri.parse(file.toString())));
+            openExternal(fragment, file);
             return;
         }
 
@@ -91,11 +91,41 @@ public final class StoredFileDownloader {
         });
     }
 
+    private static void openExternal(Fragment fragment, HttpUrl url) {
+        Context context = fragment.requireContext().getApplicationContext();
+        Lifecycle lifecycle = fragment.getViewLifecycleOwner().getLifecycle();
+        Handler main = new Handler(Looper.getMainLooper());
+        runFileTask(() -> {
+            try {
+                ExternalMaterialDownloader.Result result = ExternalMaterialDownloader.fetch(url, cacheDirectory(context));
+                main.post(() -> {
+                    if (lifecycle.getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) {
+                        ExternalMaterialActions.show(fragment, result);
+                    }
+                });
+            } catch (IOException | IllegalArgumentException e) {
+                int error = e instanceof ExternalMaterialDownloader.FileTooLargeException
+                        ? R.string.material_download_too_large : R.string.file_open_failed;
+                main.post(() -> {
+                    if (lifecycle.getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) showMessage(fragment, error);
+                });
+            }
+        });
+    }
+
+    static File cacheDirectory(Context context) {
+        return new File(context.getCacheDir(), CACHE_DIRECTORY);
+    }
+
+    static void runFileTask(Runnable task) {
+        FILE_EXECUTOR.execute(task);
+    }
+
     @WorkerThread
     public static Uri fetch(Context context, String fileUrl) throws IOException {
         HttpUrl api = HttpUrl.get(Constants.BASE_URL);
         HttpUrl file = HttpUrl.parse(UriFileMultipartHelper.resolveFullFileUrl(fileUrl, api.toString()));
-        File directory = new File(context.getCacheDir(), CACHE_DIRECTORY);
+        File directory = cacheDirectory(context);
         String[] displayName = new String[1];
         File downloaded = download(ApiClient.getStorageClient(context), api, file, directory, displayName);
         String authority = context.getPackageName() + ".storagefiles";
@@ -160,7 +190,7 @@ public final class StoredFileDownloader {
     }
 
     public static void cleanExpired(Context context) {
-        File directory = new File(context.getCacheDir(), CACHE_DIRECTORY);
+        File directory = cacheDirectory(context);
         FILE_EXECUTOR.execute(() -> {
             long cutoff = System.currentTimeMillis() - CACHE_MAX_AGE;
             File[] expired = directory.listFiles(file -> file.isFile() && file.lastModified() < cutoff);
@@ -189,13 +219,13 @@ public final class StoredFileDownloader {
         }
     }
 
-    private static void showMessage(Fragment fragment, int message) {
+    static void showMessage(Fragment fragment, int message) {
         if (fragment.isAdded()) {
             android.widget.Toast.makeText(fragment.requireContext(), message, android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 
-    private static void deleteCacheFile(File file) {
+    static void deleteCacheFile(File file) {
         if (!file.delete() && file.exists()) {
             Log.w("StoredFileDownloader", "Could not delete a temporary download");
         }

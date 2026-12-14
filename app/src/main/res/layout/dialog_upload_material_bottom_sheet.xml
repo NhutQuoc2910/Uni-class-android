@@ -150,8 +150,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="LINK" />
-        <com.google.android.material.chip.Chip android:id="@+id/chipExcel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checkable="true" android:text="Excel" />
-        <com.google.android.material.chip.Chip android:id="@+id/chipOther" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checkable="true" android:text="Tệp khác" />
+        <com.google.android.material.chip.Chip android:id="@+id/chipExcel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checkable="true" android:text="@string/material_type_excel" />
+        <com.google.android.material.chip.Chip android:id="@+id/chipOther" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checkable="true" android:text="@string/material_type_other" />
     </com.google.android.material.chip.ChipGroup>
 
     <!-- Progress Indicator -->

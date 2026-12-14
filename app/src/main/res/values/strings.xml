@@ -725,4 +725,21 @@
     <string name="grading_review_load_failed">Không tải được bài nộp mới nhất. Thử lại để tiếp tục chấm.</string>
     <string name="grading_drafts_unavailable">Máy chủ chưa hỗ trợ chấm điểm có phiên bản.</string>
     <string name="grading_no_students">Không có sinh viên để chấm điểm.</string>
+    <string name="material_external_link_message">Mở liên kết trong trình duyệt để xem tài liệu hoặc đăng nhập nếu được yêu cầu.</string>
+    <string name="material_choose_file">Chọn tệp đính kèm</string>
+    <string name="material_change_file">Đổi tệp đã chọn</string>
+    <string name="material_file_selected">Tệp đã chọn</string>
+    <string name="material_uploaded_name">Đã tải lên: %1$s</string>
+    <string name="material_upload_success">Tải tệp lên thành công</string>
+    <string name="material_upload_failed">Tải tệp lên thất bại</string>
+    <string name="material_file_read_failed">Không thể đọc tệp đã chọn: %1$s</string>
+    <string name="material_type_excel">Excel</string>
+    <string name="material_type_other">Tệp khác</string>
+    <string name="material_open_link">Mở liên kết</string>
+    <string name="material_download">Tải</string>
+    <string name="material_preview">Xem</string>
+    <string name="material_saved">Đã lưu tệp</string>
+    <string name="material_save_failed">Không thể lưu tệp</string>
+    <string name="material_download_too_large">Tệp vượt quá giới hạn 25 MiB</string>
+    <string name="material_viewer_unavailable">Thiết bị không có ứng dụng xem tệp này. Bạn có thể tải tệp về.</string>
 </resources>
