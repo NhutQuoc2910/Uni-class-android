@@ -38,6 +38,7 @@ public class LecturerClassDetailFragment extends Fragment {
     private FragmentLecturerClassDetailBinding binding;
     private LecturerManagementViewModel viewModel;
     private boolean handledNotificationItem;
+    private int selectedSection;
 
     private NotificationAdapter announcementAdapter;
     private MaterialAdapter materialAdapter;
@@ -73,7 +74,7 @@ public class LecturerClassDetailFragment extends Fragment {
         setupInitialHeaders();
         setupRecyclerViews();
         setupActionButtons();
-        setupSectionTabs(savedInstanceState == null ? 0 : savedInstanceState.getInt("classSection", 0));
+        setupSectionTabs(savedInstanceState == null ? selectedSection : savedInstanceState.getInt("classSection"));
         setupSwipeRefresh();
         observeViewModel();
         loadClassDetail();
@@ -94,6 +95,7 @@ public class LecturerClassDetailFragment extends Fragment {
     }
 
     private void showSection(int index) {
+        selectedSection = index;
         View[] sections = {binding.sectionAnnouncements, binding.sectionAssignments, binding.sectionMaterials,
                 binding.sectionSchedules, binding.sectionExceptions};
         for (int i = 0; i < sections.length; i++) sections[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
@@ -101,7 +103,7 @@ public class LecturerClassDetailFragment extends Fragment {
 
     @Override public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (binding != null) outState.putInt("classSection", binding.classSectionTabs.getSelectedTabPosition());
+        outState.putInt("classSection", selectedSection);
     }
 
     private void readArguments() {

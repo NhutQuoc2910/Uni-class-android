@@ -592,7 +592,8 @@
     <string name="nordic_sec_rule_num">Có ít nhất 1 chữ số (0-9)</string>
     <string name="nordic_sec_rule_special">Có ít nhất 1 ký tự đặc biệt (!@#$...)</string>
     <string name="nordic_sec_rule_match">Mật khẩu khớp nhau</string>
-    <string name="nordic_reg_cta">Tiếp tục &amp; Nhận mã OTP →</string>
+    <string name="registration_unit_selected">Đã chọn ngành/đơn vị.</string>
+    <string name="nordic_reg_cta">Tiếp tục &amp; Nhận mã OTP</string>
     <string name="nordic_otp_title">Nhập mã xác thực OTP</string>
     <string name="nordic_otp_subtitle">Mã gồm 6 chữ số đã được gửi tới địa chỉ email của bạn:</string>
     <string name="nordic_otp_email_box_title">EMAIL NHẬN MÃ</string>

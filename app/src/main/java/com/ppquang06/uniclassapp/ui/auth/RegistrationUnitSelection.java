@@ -10,6 +10,7 @@ import java.util.List;
 public final class RegistrationUnitSelection {
     private List<AcademicUnit> catalog = Collections.emptyList();
     private String selectedKey;
+    private String error;
 
     public RegistrationUnitSelection(String restoredKey) {
         selectedKey = restoredKey;
@@ -17,12 +18,13 @@ public final class RegistrationUnitSelection {
 
     public void setCatalog(List<AcademicUnit> units) {
         catalog = units == null ? Collections.emptyList() : units;
-        select(selectedKey);
+        if (selected() == null) selectedKey = null;
     }
 
     public void select(String key) {
         selectedKey = key;
-        if (selected() == null) selectedKey = null;
+        if (selected() != null) error = null;
+        else selectedKey = null;
     }
 
     public AcademicUnit selected() {
@@ -31,6 +33,10 @@ public final class RegistrationUnitSelection {
         }
         return null;
     }
+
+    public void setError(String error) { this.error = error; }
+
+    public String error() { return error; }
 
     public boolean hasCatalog() { return !catalog.isEmpty(); }
 

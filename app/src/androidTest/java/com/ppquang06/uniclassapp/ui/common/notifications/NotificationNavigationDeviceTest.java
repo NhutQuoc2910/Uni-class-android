@@ -21,6 +21,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.SystemClock;
+import androidx.viewpager2.widget.ViewPager2;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
 
@@ -35,6 +36,7 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.gson.Gson;
 import com.ppquang06.uniclassapp.MainActivity;
 import com.ppquang06.uniclassapp.NotificationEntryActivity;
@@ -56,6 +58,7 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -76,6 +79,7 @@ public class NotificationNavigationDeviceTest {
     private static final String TITLE = "Bài tập thiết kế";
     private static final int MATCHING_MATERIAL_POSITION = 20;
     private final Context context = ApplicationProvider.getApplicationContext();
+    private final AtomicBoolean unreadOnServer = new AtomicBoolean(true);
     private final AtomicInteger notificationRequests = new AtomicInteger();
     private volatile CountDownLatch releaseClassRefresh;
     private final CountDownLatch classRefreshStarted = new CountDownLatch(1);
@@ -267,6 +271,69 @@ public class NotificationNavigationDeviceTest {
         }
     }
 
+    @Test
+    public void lecturerScheduleWithOpenAttendanceEntersClass() throws Exception {
+        prepare(true, null);
+        try (ActivityScenario<LecturerMainActivity> host = ActivityScenario.launch(LecturerMainActivity.class)) {
+            clickTodayScheduleRow(host);
+            assertEquals(CLASS_ID, awaitDestination(host, R.id.nav_host_lecturer, R.id.nav_lecturer_class_detail)
+                    .getArguments().getString("classId"));
+        }
+    }
+
+    @Test
+    public void studentAttendanceIsAvailableFromHomeAndClassWithBackNavigation() throws Exception {
+        prepare(false, null);
+        try (ActivityScenario<StudentMainActivity> host = ActivityScenario.launch(StudentMainActivity.class)) {
+            host.onActivity(activity -> {
+                BottomNavigationView bar = activity.findViewById(R.id.bottom_nav_student);
+                assertTrue(bar.getMenu().findItem(R.id.nav_student_attendance) == null);
+                assertTrue(activity.findViewById(R.id.metricAttendance).performClick());
+            });
+            assertTrue(awaitDestination(host, R.id.nav_host_student, R.id.nav_student_attendance)
+                    .getArguments().getBoolean("showBack"));
+            host.onActivity(activity -> activity.findViewById(R.id.ivBack).performClick());
+            awaitDestination(host, R.id.nav_host_student, R.id.nav_student_home);
+            clickTodayScheduleRow(host);
+            assertEquals(CLASS_ID, awaitDestination(host, R.id.nav_host_student, R.id.nav_student_class_detail)
+                    .getArguments().getString("classId"));
+            host.onActivity(activity -> {
+                ViewPager2 pager = activity.findViewById(R.id.viewPager);
+                pager.setCurrentItem(3, false);
+            });
+            waitFor(() -> {
+                AtomicBoolean clicked = new AtomicBoolean();
+                host.onActivity(activity -> {
+                    android.view.View entry = activity.findViewById(R.id.btnClassAttendance);
+                    if (entry != null && entry.isShown()) clicked.set(entry.performClick());
+                });
+                return clicked.get();
+            });
+            android.os.Bundle attendance = awaitDestination(host, R.id.nav_host_student, R.id.nav_student_attendance)
+                    .getArguments();
+            assertEquals(CLASS_ID, attendance.getString("classId"));
+            assertTrue(attendance.getBoolean("showBack"));
+            host.onActivity(activity -> activity.findViewById(R.id.ivBack).performClick());
+            awaitDestination(host, R.id.nav_host_student, R.id.nav_student_class_detail);
+            host.onActivity(activity -> {
+                ViewPager2 pager = activity.findViewById(R.id.viewPager);
+                assertEquals(3, pager.getCurrentItem());
+            });
+        }
+    }
+
+    private void clickTodayScheduleRow(ActivityScenario<? extends FragmentActivity> host) {
+        waitFor(() -> {
+            AtomicBoolean clicked = new AtomicBoolean();
+            host.onActivity(activity -> {
+                RecyclerView schedule = activity.findViewById(R.id.rvTodaySchedule);
+                RecyclerView.ViewHolder first = schedule == null ? null : schedule.findViewHolderForAdapterPosition(0);
+                if (first != null) clicked.set(first.itemView.performClick());
+            });
+            return clicked.get();
+        });
+    }
+
     private Intent systemIntent(Class<? extends FragmentActivity> activity, String owner) {
         return new Intent(context, activity)
                 .putExtra("notificationId", NOTIFICATION_ID)
@@ -286,7 +353,7 @@ public class NotificationNavigationDeviceTest {
                 + (lecturer ? "ROLE_LECTURER" : "ROLE_STUDENT") + "\"}";
         String notification = "{\"id\":\"" + notificationId + "\",\"title\":\"" + TITLE
                 + "\",\"createdAt\":\"" + Instant.now() + "\","
-                + "\"category\":\"GENERAL\",\"unread\":true"
+                + "\"category\":\"GENERAL\""
                 + (type == null ? "" : ",\"target\":{\"type\":\"" + type
                 + "\",\"classId\":\"" + CLASS_ID + "\",\"itemId\":\"" + ASSIGNMENT_ID + "\"}") + "}";
         OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
@@ -294,7 +361,21 @@ public class NotificationNavigationDeviceTest {
             String data;
             if ("/notifications".equals(path)) {
                 notificationRequests.incrementAndGet();
-                data = "[" + notification + "]";
+                data = "[" + notification.substring(0, notification.length() - 1)
+                        + ",\"unread\":" + unreadOnServer.get() + "}]";
+            } else if (("/notifications/" + notificationId + "/read").equals(path)
+                    && "PATCH".equals(chain.request().method())) {
+                if (!"Bearer notification-test-session".equals(chain.request().header("Authorization"))) {
+                    throw new java.io.IOException("Expected the captured notification session");
+                }
+                unreadOnServer.set(Boolean.parseBoolean(chain.request().url().queryParameter("unread")));
+                data = "true";
+            } else if ("/home/today-schedule".equals(path)) {
+                data = "[{\"classId\":\"" + CLASS_ID + "\",\"className\":\"Lớp thử\","
+                        + "\"startTime\":\"00:00\",\"endTime\":\"23:59\",\"status\":\"SCHEDULED\","
+                        + "\"attendanceSessionId\":\"" + ASSIGNMENT_ID + "\",\"attendanceSessionStatus\":\"OPEN\"}]";
+            } else if ("/home/summary".equals(path)) {
+                data = "{}";
             } else if ("/users/me".equals(path)) {
                 data = profile;
             } else if (("/classes/" + CLASS_ID).equals(path)) {
@@ -403,7 +484,15 @@ public class NotificationNavigationDeviceTest {
         long deadline = SystemClock.uptimeMillis() + 5000;
         while (true) {
             try {
-                onView(withText(TITLE)).perform(click());
+                onView(withText(TITLE)).check((title, missing) -> {
+                    if (missing != null) throw missing;
+                    android.view.View row = title;
+                    while (row.getParent() instanceof android.view.View
+                            && !(row.getParent() instanceof RecyclerView)) {
+                        row = (android.view.View) row.getParent();
+                    }
+                    assertTrue(row.performClick());
+                });
                 return;
             } catch (androidx.test.espresso.NoMatchingViewException missing) {
                 if (SystemClock.uptimeMillis() >= deadline) throw missing;

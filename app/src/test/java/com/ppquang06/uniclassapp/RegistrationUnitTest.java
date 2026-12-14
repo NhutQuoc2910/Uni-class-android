@@ -24,6 +24,19 @@ import retrofit2.converter.gson.GsonConverterFactory;
 import static org.junit.Assert.*;
 
 public class RegistrationUnitTest {
+    @Test public void catalogRefreshPreservesRejectedUnitErrorUntilUserSelects() {
+        RegistrationUnitSelection selection = new RegistrationUnitSelection("major");
+        AcademicUnit major = unit("major", "Ngành thử", null);
+        selection.setCatalog(Collections.singletonList(major));
+        selection.setError("Ngành đã bị vô hiệu hóa");
+        selection.setCatalog(Collections.emptyList());
+        assertEquals("Ngành đã bị vô hiệu hóa", selection.error());
+        selection.setCatalog(Collections.singletonList(major));
+        assertEquals("Ngành đã bị vô hiệu hóa", selection.error());
+        selection.select("major");
+        assertNull(selection.error());
+    }
+
     private final Gson gson = new Gson();
     private final AuthApiService api = new Retrofit.Builder().baseUrl("https://example.test/api/v1/")
             .addConverterFactory(GsonConverterFactory.create()).build().create(AuthApiService.class);

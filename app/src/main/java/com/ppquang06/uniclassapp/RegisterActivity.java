@@ -68,6 +68,7 @@ public class RegisterActivity extends AppCompatActivity {
         }
         unitSelection = new RegistrationUnitSelection(savedInstanceState == null
                 ? null : savedInstanceState.getString("selectedUnit"));
+        if (savedInstanceState != null) unitSelection.setError(savedInstanceState.getString("unitError"));
         binding.selectUnit.setOnClickListener(v -> {
             if (catalog != null && catalog.getValue() != null && catalog.getValue().isSuccess() && unitSelection.hasCatalog()) openUnitDialog(""); else loadUnits(true);
         });
@@ -89,6 +90,7 @@ public class RegisterActivity extends AppCompatActivity {
         out.putString("role", selectedRole);
         out.putInt("step", currentStep);
         out.putString("selectedUnit", unitSelection.savedKey());
+        out.putString("unitError", unitSelection.error());
         out.putString("unitQuery", pickerQuery);
         out.putString("otpSignature", lastRegistrationSignature);
         out.putLong("otpSentAt", lastOtpSentTimestampMs);
@@ -202,8 +204,7 @@ public class RegisterActivity extends AppCompatActivity {
                 if (pickerQuery != null && unitDialog == null) openUnitDialog(pickerQuery);
             } else {
                 binding.selectUnit.setText(state.isLoading() ? R.string.registration_unit_loading : R.string.registration_unit_retry);
-                binding.unitInfo.setVisibility(View.VISIBLE);
-                binding.unitInfo.setText(state.isLoading() ? getString(R.string.registration_unit_loading)
+                showUnitInfo(state.isLoading() ? getString(R.string.registration_unit_loading)
                         : getString(R.string.registration_unit_unavailable) + " " + (state.getMessage() == null ? "" : state.getMessage()));
             }
         });
@@ -215,9 +216,14 @@ public class RegisterActivity extends AppCompatActivity {
         binding.selectUnit.setText(unit == null ? getString(R.string.registration_unit_select) : unit.getName());
         binding.btnRegister.setEnabled(unit != null && !authViewModel.getSendOtpState().getValue().isLoading());
         boolean hasFaculty = STUDENT.equals(selectedRole) && unit != null && !TextUtils.isEmpty(unit.getFacultyName());
+        showUnitInfo(hasFaculty ? getString(R.string.registration_unit_faculty, unit.getFacultyName())
+                : unit == null ? getString(R.string.registration_unit_required)
+                : getString(R.string.registration_unit_selected));
+    }
+
+    private void showUnitInfo(String fallback) {
         binding.unitInfo.setVisibility(View.VISIBLE);
-        if (!hasFaculty) binding.unitInfo.setText(unit == null ? "Bắt buộc chọn ngành/đơn vị trước khi đăng ký." : "Đã chọn ngành/đơn vị.");
-        if (hasFaculty) binding.unitInfo.setText(getString(R.string.registration_unit_faculty, unit.getFacultyName()));
+        binding.unitInfo.setText(unitSelection.error() == null ? fallback : unitSelection.error());
     }
 
     private void openUnitDialog(String initialQuery) {
@@ -320,8 +326,8 @@ public class RegisterActivity extends AppCompatActivity {
                 authViewModel.resetSendOtpState();
 
                 if (errorMsg.toLowerCase(java.util.Locale.ROOT).contains("ngành") || errorMsg.toLowerCase(java.util.Locale.ROOT).contains("đơn vị")) {
-                    binding.unitInfo.setVisibility(View.VISIBLE);
-                    binding.unitInfo.setText(errorMsg);
+                    unitSelection.setError(errorMsg);
+                    showUnitInfo(errorMsg);
                     binding.getRoot().smoothScrollTo(0, binding.selectUnit.getTop());
                     binding.selectUnit.requestFocus();
                     loadUnits(true);
@@ -344,8 +350,7 @@ public class RegisterActivity extends AppCompatActivity {
         if (!binding.selectUnit.isEnabled() || unitSelection.selected() == null) {
             binding.selectUnit.setError(getString(R.string.registration_unit_required));
             binding.getRoot().smoothScrollTo(0, 0);
-            binding.unitInfo.setVisibility(View.VISIBLE);
-            binding.unitInfo.setText(R.string.registration_unit_required);
+            showUnitInfo(getString(R.string.registration_unit_required));
             if (catalog != null && catalog.getValue() != null && catalog.getValue().isSuccess() && unitSelection.hasCatalog()) openUnitDialog(""); else loadUnits(true);
             return;
         }

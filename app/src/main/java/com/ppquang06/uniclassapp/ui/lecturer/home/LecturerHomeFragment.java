@@ -17,7 +17,6 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
-import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceEntryFragment;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
@@ -119,11 +118,6 @@ public class LecturerHomeFragment extends Fragment {
 
         todayScheduleAdapter = new TodayScheduleAdapter(item -> {
             if (item == null || TextUtils.isEmpty(item.getClassId())) return;
-            if (!item.isCancelled() && (item.getAttendanceSessionId() != null
-                    || item.canOpenAttendance(AttendanceEntryFragment.campusMinutes()))) {
-                AttendanceNavigation.openSchedule(this, true, item);
-                return;
-            }
             openClassDetailById(item.getClassId(), item.getClassCode(), item.getClassName());
         });
         binding.rvTodaySchedule.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -364,15 +358,9 @@ public class LecturerHomeFragment extends Fragment {
             binding.tvHeroCourseName.setText(courseName);
             String roomPart = !TextUtils.isEmpty(heroItem.getRoom()) ? ("Phòng " + heroItem.getRoom()) : "Chưa xếp phòng";
             binding.tvHeroRoomSchedule.setText(roomPart + " · " + heroItem.getFormattedTimeRange());
-            binding.btnHeroOpenAttendance.setVisibility((heroItem.canOpenAttendance(nowMinutes) || heroItem.getAttendanceSessionId() != null) ? View.VISIBLE : View.GONE);
-            binding.btnHeroOpenAttendance.setText(heroItem.getAttendanceSessionId() == null
-                    ? R.string.attendance_open : R.string.attendance_view_roster);
             binding.btnHeroEnterClass.setVisibility(View.VISIBLE);
 
             TodayScheduleItem finalHeroItem = heroItem;
-            binding.btnHeroOpenAttendance.setOnClickListener(v ->
-                    AttendanceNavigation.openSchedule(this, true, finalHeroItem));
-
             View.OnClickListener enterClassListener = v -> {
                 openClassDetailById(finalHeroItem.getClassId(), finalHeroItem.getClassCode(), finalHeroItem.getClassName());
             };
@@ -383,7 +371,6 @@ public class LecturerHomeFragment extends Fragment {
             binding.tvHeroTag.setText(R.string.hero_lecturer_tag);
             binding.tvHeroCourseName.setText(R.string.hero_completed_today_title_lecturer);
             binding.tvHeroRoomSchedule.setText(R.string.hero_completed_today_sub_lecturer);
-            binding.btnHeroOpenAttendance.setVisibility(View.GONE);
             binding.btnHeroEnterClass.setVisibility(View.GONE);
             binding.heroCard.setOnClickListener(null);
         } else {
@@ -391,7 +378,6 @@ public class LecturerHomeFragment extends Fragment {
             binding.tvHeroTag.setText(R.string.hero_lecturer_tag);
             binding.tvHeroCourseName.setText(R.string.hero_empty_today_title_lecturer);
             binding.tvHeroRoomSchedule.setText(R.string.hero_empty_today_sub_lecturer);
-            binding.btnHeroOpenAttendance.setVisibility(View.GONE);
             binding.btnHeroEnterClass.setVisibility(View.GONE);
             binding.heroCard.setOnClickListener(null);
         }

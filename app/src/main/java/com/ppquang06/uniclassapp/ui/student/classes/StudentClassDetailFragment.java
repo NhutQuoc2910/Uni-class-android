@@ -28,6 +28,8 @@ public class StudentClassDetailFragment extends Fragment {
     private FragmentStudentClassDetailBinding binding;
     private ClassDetailViewModel viewModel;
     private AlertDialog leaveConfirmation;
+    private boolean initializedTabs;
+    private TabLayoutMediator tabMediator;
 
     private String classId = "";
     private String classCode = "";
@@ -50,10 +52,11 @@ public class StudentClassDetailFragment extends Fragment {
         setupHeaderInitial();
         setupViewModel();
         setupViewPager();
-        if (savedInstanceState == null && getArguments() != null
+        if (!initializedTabs && savedInstanceState == null && getArguments() != null
                 && NotificationNavigation.MATERIAL.equals(getArguments().getString(NotificationNavigation.TARGET_TYPE))) {
             binding.viewPager.setCurrentItem(ClassDetailPagerAdapter.TAB_MATERIALS, false);
         }
+        initializedTabs = true;
     }
 
     private void readArguments() {
@@ -119,7 +122,7 @@ public class StudentClassDetailFragment extends Fragment {
         ClassDetailPagerAdapter pagerAdapter = new ClassDetailPagerAdapter(this);
         binding.viewPager.setAdapter(pagerAdapter);
 
-        new TabLayoutMediator(binding.tabLayout, binding.viewPager, (tab, position) -> {
+        tabMediator = new TabLayoutMediator(binding.tabLayout, binding.viewPager, (tab, position) -> {
             switch (position) {
                 case ClassDetailPagerAdapter.TAB_ANNOUNCEMENTS:
                     tab.setText(R.string.tab_announcements);
@@ -134,7 +137,8 @@ public class StudentClassDetailFragment extends Fragment {
                     tab.setText(R.string.tab_attendance);
                     break;
             }
-        }).attach();
+        });
+        tabMediator.attach();
     }
 
     private void setupViewModel() {
@@ -252,6 +256,8 @@ public class StudentClassDetailFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        tabMediator.detach();
+        tabMediator = null;
         if (leaveConfirmation != null) {
             leaveConfirmation.dismiss();
         }

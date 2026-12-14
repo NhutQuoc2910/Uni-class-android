@@ -21,6 +21,7 @@ import androidx.navigation.ui.NavigationUI;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.ui.common.notifications.SystemNotificationNavigation;
 import com.ppquang06.uniclassapp.databinding.ActivityStudentMainBinding;
+import com.ppquang06.uniclassapp.utils.NotificationReadState;
 import com.ppquang06.uniclassapp.utils.RealtimeNotificationPoller;
 import com.ppquang06.uniclassapp.utils.RoleRouter;
 import com.ppquang06.uniclassapp.utils.ThemeHelper;
@@ -81,7 +82,7 @@ public class StudentMainActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         if (notificationPoller != null) {
-            ContextCompat.registerReceiver(this, readReceiver, new android.content.IntentFilter("com.ppquang06.uniclassapp.NOTIFICATION_CHANGED"), ContextCompat.RECEIVER_NOT_EXPORTED);
+            ContextCompat.registerReceiver(this, readReceiver, new android.content.IntentFilter(NotificationReadState.ACTION_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED);
             readReceiverRegistered = true;
             notificationPoller.start();
         }
@@ -123,8 +124,6 @@ public class StudentMainActivity extends AppCompatActivity {
                 int id = destination.getId();
                 boolean showBottomBar = (id == R.id.nav_student_home
                         || id == R.id.nav_student_classes
-                        || (id == R.id.nav_student_attendance
-                            && (arguments == null || !arguments.getBoolean("showBack")))
                         || id == R.id.nav_student_notifications
                         || id == R.id.nav_student_profile);
                 binding.bottomNavStudent.setVisibility(showBottomBar ? View.VISIBLE : View.GONE);
