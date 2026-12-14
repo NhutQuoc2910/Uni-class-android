@@ -24,11 +24,12 @@ import java.util.List;
 
 public class AttendanceViewModel extends BaseViewModel {
     public static final int SESSION_CLOSED = 40010;
+    public static final int ALREADY_CHECKED_IN = 40014;
     private static final int LOCATION_UNAVAILABLE = 40028;
     public static final int LOCATION_INACCURATE = 40029;
     private static final int LOCATION_MOCK = 40030;
     public static final int OCCURRENCE_NOT_ACTIVE = 40031;
-    private static final int ATTENDANCE_MARKED_ABSENT = 40032;
+    public static final int ATTENDANCE_MARKED_ABSENT = 40032;
     private final AttendanceRepository repository;
     private final MutableLiveData<UiState<List<TodayScheduleItem>>> schedule = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<LiveAttendanceSessionResponse>> open = new MutableLiveData<>(UiState.idle());
@@ -148,7 +149,7 @@ public class AttendanceViewModel extends BaseViewModel {
             case 40404: return R.string.attendance_session_unavailable;
             case 40012: return R.string.attendance_out_of_range;
             case 40013: return R.string.attendance_device_used;
-            case 40014: return R.string.attendance_already_recorded;
+            case ALREADY_CHECKED_IN: return R.string.attendance_already_recorded;
             case LOCATION_UNAVAILABLE: return R.string.attendance_location_timeout;
             case LOCATION_INACCURATE: return R.string.attendance_location_inaccurate_student;
             case LOCATION_MOCK: return R.string.attendance_location_mock;

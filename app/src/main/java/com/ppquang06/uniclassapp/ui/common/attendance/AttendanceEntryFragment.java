@@ -120,7 +120,11 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
     private void bindSchedule(@Nullable List<TodayScheduleItem> schedule) {
         choices.clear();
         incompleteSchedule = false;
+        selected = null;
         String classId = args().getString(CLASS_ID);
+        String targetSession = selectedSession != null || selectedKey != null
+                ? selectedSession : args().getString(SESSION_ID);
+        String targetOccurrence = selectedKey == null ? args().getString(OCCURRENCE_KEY) : selectedKey;
         if (schedule != null) {
             for (TodayScheduleItem item : schedule) {
                 if (item == null || item.isCancelled()) continue;
@@ -129,19 +133,16 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
                         && item.getAttendanceSessionStatus() == null && item.getAttendanceSessionId() == null) {
                     incompleteSchedule = true;
                 }
-                if (lecturer ? item.getAttendanceSessionId() != null || item.canOpenAttendance(campusMinutes())
-                        : item.canCheckIn()) choices.add(item);
-            }
-        }
-        selected = null;
-        String targetSession = selectedSession != null || selectedKey != null
-                ? selectedSession : args().getString(SESSION_ID);
-        String targetOccurrence = selectedKey == null ? args().getString(OCCURRENCE_KEY) : selectedKey;
-        for (TodayScheduleItem item : choices) {
-            if (targetSession != null ? targetSession.equals(item.getAttendanceSessionId())
-                    : targetOccurrence != null && targetOccurrence.equals(item.getOccurrenceKey())) {
-                selected = item;
-                break;
+                boolean matchesTarget = targetSession != null ? targetSession.equals(item.getAttendanceSessionId())
+                        : targetOccurrence != null && targetOccurrence.equals(item.getOccurrenceKey());
+                boolean available = lecturer
+                        ? item.getAttendanceSessionId() != null || item.canOpenAttendance(campusMinutes())
+                        : item.canCheckIn() || (item.hasAttendanceResult()
+                                && (matchesTarget || "OPEN".equals(item.getAttendanceSessionStatus())));
+                if (available) {
+                    choices.add(item);
+                    if (matchesTarget) selected = item;
+                }
             }
         }
         if (selected == null && targetSession == null && targetOccurrence == null && choices.size() == 1) {
@@ -192,6 +193,9 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
             boolean closed = "CLOSED".equals(selected.getAttendanceSessionStatus());
             showLocationState(closed ? R.string.session_status_closed : R.string.attendance_session_open,
                     R.string.attendance_view_roster, () -> navigateLive(selected.getAttendanceSessionId(), false));
+        } else if (!lecturer && selected.hasAttendanceResult()) {
+            showLocationState("ABSENT".equals(selected.getStudentAttendanceStatus())
+                    ? R.string.attendance_absent : R.string.attendance_recorded, 0, null);
         } else {
             showLocationState(lecturer ? R.string.attendance_location_help_lecturer : R.string.attendance_location_help_student,
                     lecturer ? R.string.attendance_open : R.string.nav_attendance, () -> locationStep.start(lecturer));
@@ -201,7 +205,8 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
     @Override
     public boolean canResumeLocation() {
         return binding != null && selected != null && !stateLocked()
-                && viewModel.getScheduleState().getValue().isSuccess();
+                && viewModel.getScheduleState().getValue().isSuccess()
+                && (lecturer || (selected.canCheckIn() && !viewModel.getCheckInState().getValue().isSuccess()));
     }
 
     @Override
@@ -236,6 +241,10 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
     private void showSendError(int code) {
         int message = code == AttendanceViewModel.LOCATION_INACCURATE && lecturer ? R.string.attendance_location_inaccurate_lecturer
                 : AttendanceViewModel.errorMessage(code);
+        if (code == AttendanceViewModel.ALREADY_CHECKED_IN || code == AttendanceViewModel.ATTENDANCE_MARKED_ABSENT) {
+            showLocationState(message, 0, null);
+            return;
+        }
         boolean reload = code == AttendanceViewModel.SESSION_CLOSED || code == 40404 || code == AttendanceViewModel.OCCURRENCE_NOT_ACTIVE;
         int action = reload ? R.string.attendance_reload_schedule
                 : code == AttendanceViewModel.LOCATION_INACCURATE ? R.string.attendance_measure_again : R.string.attendance_retry;
@@ -246,6 +255,7 @@ public class AttendanceEntryFragment extends Fragment implements AttendanceLocat
     }
 
     private void showResult(AttendanceCheckInResponse result) {
+        selectedSession = result.getSessionId();
         int message = "ABSENT".equals(result.getStatus()) ? R.string.attendance_marked_absent
                 : "DEVICE_REPORTED_GPS".equals(result.getSource()) ? R.string.attendance_recorded_device
                 : R.string.attendance_recorded;
