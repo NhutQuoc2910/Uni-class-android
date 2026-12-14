@@ -11,6 +11,7 @@ import androidx.arch.core.executor.ArchTaskExecutor;
 import androidx.arch.core.executor.TaskExecutor;
 import androidx.lifecycle.MutableLiveData;
 
+import com.google.gson.Gson;
 import com.ppquang06.uniclassapp.data.api.UserClassApiService;
 import com.ppquang06.uniclassapp.data.local.dao.AssignmentDao;
 import com.ppquang06.uniclassapp.data.local.dao.ClassDao;
@@ -1219,6 +1220,95 @@ public class RepositoryOfflineCachingTest {
         home.fetchHomeSummaryOfflineFirst(summary, null);
         apiService.homeSummaryCall.fail(new IOException("offline"));
         assertEquals(2, summary.getValue().getData().getDueSoonAssignments().size());
+    }
+
+    @Test
+    public void offlineHomeHidesAttendanceAggregateAfterRosterChangesAndRefreshRestoresIt() {
+        Gson gson = new Gson();
+        HomeSummaryResponse original = gson.fromJson("{\"courses\":[{\"id\":\"staying\","
+                + "\"attendanceSummary\":{\"rate\":57.1}},{\"id\":\"removed\"}],"
+                + "\"attendanceSummary\":{\"rate\":66.7}}", HomeSummaryResponse.class);
+        ClassRepository roster = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        UserRepository home = new UserRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<HomeSummaryResponse>> state = new MutableLiveData<>();
+
+        home.fetchHomeSummaryOfflineFirst(state, null);
+        apiService.homeSummaryCall.succeed(original);
+        assertEquals(Double.valueOf(66.7), state.getValue().getData().getAttendanceSummary().getRate());
+
+        roster.fetchClassesOfflineFirst(new MutableLiveData<>(), null);
+        apiService.classesCall.succeed(Collections.singletonList(original.getCourses().get(0)));
+        apiService.homeSummaryCall = new FakeCall<>();
+        home.fetchHomeSummaryOfflineFirst(state, null);
+        apiService.homeSummaryCall.fail(new IOException("offline"));
+        HomeSummaryResponse fallback = state.getValue().getData();
+        assertEquals(1, fallback.getCourses().size());
+        assertEquals(Double.valueOf(57.1), fallback.getCourses().get(0).getAttendanceSummary().getRate());
+        assertNull(fallback.getAttendanceSummary());
+
+        apiService.homeSummaryCall = new FakeCall<>();
+        home.fetchHomeSummaryOfflineFirst(state, null);
+        HomeSummaryResponse refreshed = gson.fromJson("{\"courses\":[{\"id\":\"staying\"}],"
+                + "\"attendanceSummary\":{\"rate\":57.1}}", HomeSummaryResponse.class);
+        apiService.homeSummaryCall.succeed(refreshed);
+        assertEquals(Double.valueOf(57.1), state.getValue().getData().getAttendanceSummary().getRate());
+    }
+
+    @Test
+    public void deniedClassDetailPrunesCachedHomeAndInvalidatesAnOlderHomeResponse() {
+        Gson gson = new Gson();
+        HomeSummaryResponse original = gson.fromJson("{\"courses\":[{\"id\":\"staying\"},{\"id\":\"removed\"}],"
+                + "\"attendanceSummary\":{\"rate\":66.7}}", HomeSummaryResponse.class);
+        ClassRepository classes = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        UserRepository home = new UserRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<HomeSummaryResponse>> state = new MutableLiveData<>();
+        home.fetchHomeSummaryOfflineFirst(state, null);
+        apiService.homeSummaryCall.succeed(original);
+
+        var stale = new FakeCall<HomeSummaryResponse>();
+        apiService.homeSummaryCall = stale;
+        home.fetchHomeSummaryOfflineFirst(state, null);
+        MutableLiveData<UiState<ClassDetailResponse>> detail = new MutableLiveData<>();
+        classes.fetchClassDetailOfflineFirst("removed", detail, null);
+        apiService.classDetailCall.respondHttpError(403, "{\"message\":\"Class unavailable\"}");
+        assertEquals(403, detail.getValue().getErrorCode());
+
+        apiService.homeSummaryCall = new FakeCall<>();
+        stale.succeed(original);
+        assertTrue(state.getValue().isLoading());
+        apiService.homeSummaryCall.fail(new IOException("offline"));
+        assertEquals(1, state.getValue().getData().getCourses().size());
+        assertEquals("staying", state.getValue().getData().getCourses().get(0).getId());
+        assertNull(state.getValue().getData().getAttendanceSummary());
+
+        apiService.homeSummaryCall = new FakeCall<>();
+        home.fetchHomeSummaryOfflineFirst(state, null);
+        apiService.homeSummaryCall.succeed(gson.fromJson("{\"courses\":[{\"id\":\"staying\"}],"
+                + "\"attendanceSummary\":{\"rate\":57.1}}", HomeSummaryResponse.class));
+        assertEquals(Double.valueOf(57.1), state.getValue().getData().getAttendanceSummary().getRate());
+    }
+
+    @Test
+    public void cachedClassesKeepSummariesWithoutTreatingLegacyProgressAsAttendance() {
+        Gson gson = new Gson();
+        CourseClassItem known = gson.fromJson("{\"id\":\"known\",\"progress\":80,"
+                + "\"attendanceSummary\":{\"presentCount\":4,\"expectedCount\":7,\"rate\":57.1}}", CourseClassItem.class);
+        CourseClassItem legacy = gson.fromJson("{\"id\":\"legacy\",\"progress\":100}", CourseClassItem.class);
+        classDao.insertClass(ClassEntity.fromCourseClassItem(known));
+        classDao.insertClass(ClassEntity.fromCourseClassItem(legacy));
+        ClassRepository repository = new ClassRepository(apiService, classDao, assignmentDao, directExecutor);
+        MutableLiveData<UiState<ClassDetailResponse>> state = new MutableLiveData<>();
+
+        repository.fetchClassDetailOfflineFirst("known", state, null);
+        apiService.classDetailCall.fail(new IOException("offline"));
+        assertEquals(Double.valueOf(57.1), state.getValue().getData().getAttendanceSummary().getRate());
+        assertEquals(Double.valueOf(57.1), classDao.getClassById("known").toCourseClassItem().getAttendanceSummary().getRate());
+
+        apiService.classDetailCall = new FakeCall<>();
+        repository.fetchClassDetailOfflineFirst("legacy", state, null);
+        apiService.classDetailCall.fail(new IOException("offline"));
+        assertNull(state.getValue().getData().getAttendanceSummary());
+        assertNull(classDao.getClassById("legacy").toCourseClassItem().getAttendanceSummary());
     }
 
     @Test

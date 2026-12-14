@@ -2,9 +2,12 @@ package com.ppquang06.uniclassapp.data.local;
 
 import android.content.Context;
 
+import androidx.annotation.NonNull;
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
+import androidx.room.migration.Migration;
+import androidx.sqlite.db.SupportSQLiteDatabase;
 
 import com.ppquang06.uniclassapp.utils.SessionManager;
 
@@ -22,10 +25,17 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-@Database(entities = {ClassEntity.class, AssignmentEntity.class}, version = 1, exportSchema = false)
+@Database(entities = {ClassEntity.class, AssignmentEntity.class}, version = 2, exportSchema = false)
 public abstract class UniClassDatabase extends RoomDatabase {
 
     private static final Map<String, WeakReference<UniClassDatabase>> instances = new HashMap<>();
+
+    private static final Migration MIGRATION_1_2 = new Migration(1, 2) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE `classes` ADD COLUMN `attendanceSummary` TEXT");
+        }
+    };
 
     public static final ExecutorService databaseWriteExecutor = Executors.newFixedThreadPool(4);
 
@@ -48,7 +58,7 @@ public abstract class UniClassDatabase extends RoomDatabase {
         if (database == null) {
             File file = new File(context.getNoBackupFilesDir(), "uniclass-offline-" + accountKey + ".db");
             database = Room.databaseBuilder(context.getApplicationContext(), UniClassDatabase.class, file.getAbsolutePath())
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(MIGRATION_1_2)
                     .build();
             instances.put(accountKey, new WeakReference<>(database));
         }

@@ -17,6 +17,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceEntryFragment;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
@@ -30,6 +31,7 @@ import com.ppquang06.uniclassapp.ui.common.adapter.CourseClassAdapter;
 import com.ppquang06.uniclassapp.ui.common.adapter.TodayScheduleAdapter;
 import com.ppquang06.uniclassapp.ui.lecturer.LecturerMainActivity;
 import com.ppquang06.uniclassapp.utils.SessionManager;
+import com.ppquang06.uniclassapp.utils.AttendanceSummaryFormatter;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -385,7 +387,9 @@ public class LecturerHomeFragment extends Fragment {
 
     private void bindHomeData(@NonNull HomeSummaryResponse data) {
         binding.metricCourses.tvMetricValue.setText(String.valueOf(data.getActiveCoursesCount()));
-        binding.metricAttendance.tvMetricValue.setText(data.getAttendanceRate() + "%");
+        AttendanceSummaryResponse summary = data.getAttendanceSummary();
+        binding.metricAttendance.tvMetricValue.setText(AttendanceSummaryFormatter.formatRate(
+                summary == null ? null : summary.getRate()));
         binding.metricPending.tvMetricValue.setText(String.valueOf(data.getPendingAssignmentsCount()));
 
         List<CourseClassItem> courses = data.getCourses();

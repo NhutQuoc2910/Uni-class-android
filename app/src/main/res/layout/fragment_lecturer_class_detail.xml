@@ -173,14 +173,14 @@
                                     android:textColor="#C5BAC4"
                                     android:textSize="18sp"
                                     android:textStyle="bold"
-                                    tools:text="92%" />
+                                    tools:text="57,1%" />
 
                                 <TextView
                                     style="@style/TextAppearance.EduLens.Caption"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="@dimen/space_4"
-                                    android:text="@string/metric_attendance"
+                                    android:text="@string/attendance_summary_title"
                                     android:textColor="#9BA8AB"
                                     android:textSize="11sp" />
                             </LinearLayout>

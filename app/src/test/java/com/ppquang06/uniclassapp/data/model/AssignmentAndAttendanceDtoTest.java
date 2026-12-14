@@ -15,7 +15,13 @@ import com.ppquang06.uniclassapp.data.model.request.UpdateAttendanceStatusReques
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.AttendanceCheckInResponse;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
+import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse.MaterialItem;
+import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
+import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
+import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
+import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassGradesResponse;
 import com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment;
 import com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment.MaterialFilter;
@@ -35,6 +41,39 @@ public class AssignmentAndAttendanceDtoTest {
     @Before
     public void setUp() {
         gson = new Gson();
+    }
+
+    @Test
+    public void attendanceSummaryMatchesSpringAcrossAllResponseScopes() {
+        String json = "{\"attendanceSummary\":{\"plannedLessonCount\":10,\"completedLessonCount\":7,"
+                + "\"closedSessionCount\":5,\"presentCount\":80,\"expectedCount\":140,"
+                + "\"recordedAbsentCount\":20,\"plannedExpectedCount\":200,\"rate\":57.1}}";
+        List<AttendanceSummaryResponse> summaries = Arrays.asList(
+                gson.fromJson(json, ClassDetailResponse.class).getAttendanceSummary(),
+                gson.fromJson(json, ClassMemberItemResponse.class).getAttendanceSummary(),
+                gson.fromJson(json, ClassStatisticsResponse.class).getAttendanceSummary(),
+                gson.fromJson(json, CourseClassItem.class).getAttendanceSummary(),
+                gson.fromJson(json, HomeSummaryResponse.class).getAttendanceSummary());
+        for (AttendanceSummaryResponse summary : summaries) {
+            assertEquals(Long.valueOf(10), summary.getPlannedLessonCount());
+            assertEquals(Long.valueOf(7), summary.getCompletedLessonCount());
+            assertEquals(Long.valueOf(5), summary.getClosedSessionCount());
+            assertEquals(Long.valueOf(80), summary.getPresentCount());
+            assertEquals(Long.valueOf(140), summary.getExpectedCount());
+            assertEquals(Long.valueOf(20), summary.getRecordedAbsentCount());
+            assertEquals(Long.valueOf(200), summary.getPlannedExpectedCount());
+            assertEquals(Double.valueOf(57.1), summary.getRate());
+        }
+    }
+
+    @Test
+    public void attendanceSummaryDistinguishesZeroFromUnknown() {
+        String zero = "{\"attendanceSummary\":{\"expectedCount\":7,\"presentCount\":0,\"rate\":0}}";
+        String unknown = "{\"attendanceSummary\":{\"expectedCount\":0,\"rate\":null}}";
+        assertEquals(Double.valueOf(0), gson.fromJson(zero, HomeSummaryResponse.class).getAttendanceSummary().getRate());
+        assertNull(gson.fromJson(unknown, ClassDetailResponse.class).getAttendanceSummary().getRate());
+        assertNull(gson.fromJson(unknown, ClassDetailResponse.class).getAttendanceSummary().getPresentCount());
+        assertNull(gson.fromJson("{\"attendanceRate\":100}", HomeSummaryResponse.class).getAttendanceSummary());
     }
 
     @Test

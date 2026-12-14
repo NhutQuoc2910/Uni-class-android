@@ -7,8 +7,11 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.databinding.ItemCourseCardBinding;
+import com.ppquang06.uniclassapp.utils.AttendanceSummaryFormatter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -112,12 +115,11 @@ public class CourseClassAdapter extends RecyclerView.Adapter<CourseClassAdapter.
                 binding.tvLecturerName.setText("Giảng viên: Chưa cập nhật");
             }
 
-            // Show unread red dot if progress < 50
-            if (item.getProgress() > 0 && item.getProgress() < 50) {
-                binding.viewUnreadDot.setVisibility(View.VISIBLE);
-            } else {
-                binding.viewUnreadDot.setVisibility(View.GONE);
-            }
+            AttendanceSummaryResponse summary = item.getAttendanceSummary();
+            Double rate = summary == null ? null : summary.getRate();
+            binding.tvAttendanceRate.setText(itemView.getContext().getString(R.string.attendance_summary_rate_label,
+                    AttendanceSummaryFormatter.formatRate(rate)));
+            binding.viewUnreadDot.setVisibility(rate != null && rate < 50 ? View.VISIBLE : View.GONE);
 
             boolean hasStatus = false;
             String status = item.getStatus();

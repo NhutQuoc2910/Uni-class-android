@@ -4,7 +4,11 @@ import androidx.annotation.NonNull;
 import androidx.room.Entity;
 import androidx.room.Ignore;
 import androidx.room.PrimaryKey;
+import androidx.room.TypeConverter;
+import androidx.room.TypeConverters;
 
+import com.google.gson.Gson;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 
 @Entity(tableName = "classes")
@@ -22,6 +26,10 @@ public class ClassEntity {
     private String inviteCode;
     private String status;
     private int progress;
+
+    @TypeConverters(AttendanceSummaryConverter.class)
+    private AttendanceSummaryResponse attendanceSummary;
+
     private int enrolledCount;
     private long updatedAt;
 
@@ -59,13 +67,14 @@ public class ClassEntity {
         entity.setInviteCode(item.getInviteCode());
         entity.setStatus(item.getStatus() != null ? item.getStatus() : "ACTIVE");
         entity.setProgress(item.getProgress());
+        entity.setAttendanceSummary(item.getAttendanceSummary());
         entity.setEnrolledCount(item.getEnrolledCount());
         entity.setUpdatedAt(System.currentTimeMillis());
         return entity;
     }
 
     public CourseClassItem toCourseClassItem() {
-        return new CourseClassItem(
+        CourseClassItem item = new CourseClassItem(
                 this.id,
                 this.code,
                 this.name,
@@ -77,6 +86,8 @@ public class ClassEntity {
                 this.progress,
                 this.enrolledCount
         );
+        item.setAttendanceSummary(this.attendanceSummary);
+        return item;
     }
 
     @NonNull
@@ -150,6 +161,28 @@ public class ClassEntity {
 
     public void setProgress(int progress) {
         this.progress = progress;
+    }
+
+    public AttendanceSummaryResponse getAttendanceSummary() {
+        return attendanceSummary;
+    }
+
+    public void setAttendanceSummary(AttendanceSummaryResponse attendanceSummary) {
+        this.attendanceSummary = attendanceSummary;
+    }
+
+    public static class AttendanceSummaryConverter {
+        private static final Gson GSON = new Gson();
+
+        @TypeConverter
+        public static String toJson(AttendanceSummaryResponse summary) {
+            return summary == null ? null : GSON.toJson(summary);
+        }
+
+        @TypeConverter
+        public static AttendanceSummaryResponse fromJson(String json) {
+            return GSON.fromJson(json, AttendanceSummaryResponse.class);
+        }
     }
 
     public int getEnrolledCount() {

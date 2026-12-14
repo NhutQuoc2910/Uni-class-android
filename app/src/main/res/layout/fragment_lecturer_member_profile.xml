@@ -118,7 +118,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="@string/metric_attendance"
+                            android:text="@string/attendance_summary_title"
                             android:textColor="#9BA8AB"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -206,7 +206,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_4"
                     android:textColor="@color/uc_text_secondary"
-                    tools:text="Số buổi vắng: 1/15 buổi" />
+                    tools:text="Vắng đã ghi nhận: 2 / 10 buổi · 20%" />
 
                 <com.google.android.material.progressindicator.LinearProgressIndicator
                     android:id="@+id/pbAbsenceProgress"
@@ -217,8 +217,7 @@
                     app:trackColor="@color/uc_surface_elevated"
                     app:trackCornerRadius="4dp"
                     app:trackThickness="8dp"
-                    tools:max="15"
-                    tools:progress="1" />
+                    tools:progress="20" />
 
                 <!-- Absence Warning Banner -->
                 <TextView

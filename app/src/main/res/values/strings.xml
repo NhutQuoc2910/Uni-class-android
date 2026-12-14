@@ -742,4 +742,17 @@
     <string name="material_save_failed">Không thể lưu tệp</string>
     <string name="material_download_too_large">Tệp vượt quá giới hạn 25 MiB</string>
     <string name="material_viewer_unavailable">Thiết bị không có ứng dụng xem tệp này. Bạn có thể tải tệp về.</string>
+    <string name="attendance_summary_title">Chuyên cần</string>
+    <string name="attendance_summary_rate_label">Chuyên cần: %1$s</string>
+    <string name="attendance_summary_course_progress">Số buổi đã học / Theo lịch: %1$s</string>
+    <string name="attendance_summary_confirmed_present_description">Có mặt đã xác nhận / Số buổi đã học</string>
+    <string name="attendance_summary_present_fraction_label">Có mặt / Đã học</string>
+    <string name="attendance_summary_remaining_label">Buổi còn lại</string>
+    <string name="attendance_summary_recorded_absence_label">Vắng đã ghi nhận</string>
+    <string name="attendance_summary_recorded_absence_format">Vắng đã ghi nhận: %1$s</string>
+    <string name="attendance_summary_absence_ratio">%1$s buổi · %2$s</string>
+    <string name="attendance_summary_absence_threshold" formatted="false">Ngưỡng cảnh báo: 20%</string>
+    <string name="attendance_summary_warning_title">Cảnh báo chuyên cần</string>
+    <string name="attendance_summary_warning_body">Tỷ lệ vắng đã ghi nhận (%1$s) vượt ngưỡng 20%%.</string>
+
 </resources>

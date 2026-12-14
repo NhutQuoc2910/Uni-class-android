@@ -3,12 +3,15 @@ package com.ppquang06.uniclassapp.ui.student.classes;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassGradesResponse;
 import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
+import com.ppquang06.uniclassapp.utils.AttendanceSummaryFormatter;
 
 import org.junit.Test;
 
@@ -30,43 +33,38 @@ public class AttendanceHistoryAndGradesFlowTest {
     private final Gson gson = new Gson();
 
     @Test
-    public void absenceWarning_shownWhenAbsentCountAtOrAboveThreshold() {
-        assertFalse("0 absences should not show warning",
-                StudentAttendanceHistoryFragment.shouldShowAbsenceWarning(0));
-        assertFalse("1 absence should not show warning",
-                StudentAttendanceHistoryFragment.shouldShowAbsenceWarning(1));
-        assertTrue("2 absences must trigger warning banner",
-                StudentAttendanceHistoryFragment.shouldShowAbsenceWarning(2));
-        assertTrue("3 absences must trigger warning banner",
-                StudentAttendanceHistoryFragment.shouldShowAbsenceWarning(3));
-        assertTrue("4 absences must trigger warning banner",
-                StudentAttendanceHistoryFragment.shouldShowAbsenceWarning(4));
+    public void usesCompletedLessonsEvenWhenOnlyFiveSessionsWereClosed() {
+        ClassDetailResponse detail = gson.fromJson("{\"totalSessions\":5,\"attendanceRate\":80,"
+                + "\"attendanceSummary\":{\"plannedLessonCount\":10,\"completedLessonCount\":7,"
+                + "\"closedSessionCount\":5,\"presentCount\":4,\"expectedCount\":7,\"rate\":57.1}}",
+                ClassDetailResponse.class);
+        AttendanceSummaryResponse summary = detail.getAttendanceSummary();
+        assertEquals("4 / 7", AttendanceSummaryFormatter.formatFraction(summary.getPresentCount(), summary.getExpectedCount()));
+        assertEquals("57,1%", AttendanceSummaryFormatter.formatRate(summary.getRate()));
+        assertEquals(Long.valueOf(3), StudentAttendanceHistoryFragment.remainingLessons(summary));
     }
 
     @Test
-    public void absenceWarning_buildWarningSubtitle() {
-        String msg2 = StudentAttendanceHistoryFragment.buildWarningSubtitle(2);
-        assertTrue("Message for 2 absences should warn about 1 more absence",
-                msg2.contains("vắng 2 buổi") && msg2.contains("1 buổi nữa"));
-
-        String msg3 = StudentAttendanceHistoryFragment.buildWarningSubtitle(3);
-        assertTrue("Message for 3 absences should indicate threshold exceeded",
-                msg3.contains("vắng 3 buổi") && msg3.contains("cấm thi"));
-
-        String msg1 = StudentAttendanceHistoryFragment.buildWarningSubtitle(1);
-        assertEquals("", msg1);
+    public void showsUnknownWhenSummaryIsMissingAndZeroWhenLessonsLackAttendance() {
+        ClassDetailResponse legacy = gson.fromJson("{\"totalSessions\":5,\"attendanceRate\":80}", ClassDetailResponse.class);
+        assertNull(legacy.getAttendanceSummary());
+        assertNull(StudentAttendanceHistoryFragment.remainingLessons(legacy.getAttendanceSummary()));
+        assertEquals("—", AttendanceSummaryFormatter.formatFraction(null, null));
+        assertEquals("—", AttendanceSummaryFormatter.formatRate(null));
+        assertEquals("0%", AttendanceSummaryFormatter.formatRate(0.0));
+        assertEquals("0 / 7", AttendanceSummaryFormatter.formatFraction(0L, 7L));
     }
 
     @Test
-    public void calculateRemainingSessions_computesCorrectly() {
-        assertEquals("6 of 15 completed should leave 9 sessions",
-                9, StudentAttendanceHistoryFragment.calculateRemainingSessions(6));
-        assertEquals("0 completed should leave 15 sessions",
-                15, StudentAttendanceHistoryFragment.calculateRemainingSessions(0));
-        assertEquals("15 completed should leave 0 sessions",
-                0, StudentAttendanceHistoryFragment.calculateRemainingSessions(15));
-        assertEquals("Exceeding 15 should clamp to 0",
-                0, StudentAttendanceHistoryFragment.calculateRemainingSessions(16));
+    public void absenceWarningUsesRecordedAbsencesAndASeparateWholeCourseDenominator() {
+        AttendanceSummaryResponse exactlyThreshold = gson.fromJson("{\"plannedExpectedCount\":10,"
+                + "\"expectedCount\":7,\"presentCount\":4,\"recordedAbsentCount\":2}", AttendanceSummaryResponse.class);
+        AttendanceSummaryResponse aboveThreshold = gson.fromJson("{\"plannedExpectedCount\":10,"
+                + "\"expectedCount\":7,\"presentCount\":4,\"recordedAbsentCount\":3}", AttendanceSummaryResponse.class);
+        assertEquals("20%", AttendanceSummaryFormatter.formatRate(exactlyThreshold.getAbsenceRate()));
+        assertFalse(exactlyThreshold.exceedsAbsenceThreshold());
+        assertEquals("30%", AttendanceSummaryFormatter.formatRate(aboveThreshold.getAbsenceRate()));
+        assertTrue(aboveThreshold.exceedsAbsenceThreshold());
     }
 
     @Test

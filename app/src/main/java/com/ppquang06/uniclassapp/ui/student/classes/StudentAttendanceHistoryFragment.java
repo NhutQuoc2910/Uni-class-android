@@ -17,20 +17,17 @@ import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentStudentAttendanceHistoryBinding;
 import com.ppquang06.uniclassapp.ui.common.UiState;
 import com.ppquang06.uniclassapp.ui.common.adapter.AttendanceRecordAdapter;
+import com.ppquang06.uniclassapp.utils.AttendanceSummaryFormatter;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
 public class StudentAttendanceHistoryFragment extends Fragment {
-
-    public static final int ABSENCE_WARNING_THRESHOLD = 2;
-    public static final int MAX_COURSE_SESSIONS = 15;
-    public static final int ABSENCE_LIMIT_MAX = 3;
 
     private FragmentStudentAttendanceHistoryBinding binding;
     private AttendanceRecordAdapter adapter;
@@ -153,50 +150,38 @@ public class StudentAttendanceHistoryFragment extends Fragment {
         }
         binding.tvClassName.setText(displayName);
 
-        // Attendance stats
-        int presentCount = detail.getPresentCount();
-        int absentCount = detail.getAbsentCount();
-        int totalSessions = detail.getTotalSessions();
+        AttendanceSummaryResponse summary = detail.getAttendanceSummary();
+        Long present = summary == null ? null : summary.getPresentCount();
+        Long expected = summary == null ? null : summary.getExpectedCount();
+        Long completed = summary == null ? null : summary.getCompletedLessonCount();
+        Long planned = summary == null ? null : summary.getPlannedLessonCount();
+        Long absent = summary == null ? null : summary.getRecordedAbsentCount();
+        Long plannedExpected = summary == null ? null : summary.getPlannedExpectedCount();
+        Double rate = summary == null ? null : summary.getRate();
+        Double absenceRate = summary == null ? null : summary.getAbsenceRate();
 
-        List<ClassDetailResponse.AttendanceSessionRecordItem> records = detail.getAttendanceRecords();
-        if (records != null && !records.isEmpty() && (presentCount == 0 && absentCount == 0)) {
-            int p = 0;
-            int a = 0;
-            for (ClassDetailResponse.AttendanceSessionRecordItem r : records) {
-                if ("PRESENT".equalsIgnoreCase(r.getStatus())) {
-                    p++;
-                } else if ("ABSENT".equalsIgnoreCase(r.getStatus())) {
-                    a++;
-                }
-            }
-            presentCount = p;
-            absentCount = a;
-            totalSessions = p + a;
-        }
+        binding.tvCourseProgress.setText(getString(R.string.attendance_summary_course_progress,
+                AttendanceSummaryFormatter.formatFraction(completed, planned)));
+        binding.tvAttendanceRate.setText(getString(R.string.attendance_summary_rate_label,
+                AttendanceSummaryFormatter.formatRate(rate)));
+        binding.tvPresentCount.setText(AttendanceSummaryFormatter.formatFraction(present, expected));
+        binding.tvAbsentCount.setText(AttendanceSummaryFormatter.formatCount(absent));
+        binding.tvRemainingCount.setText(AttendanceSummaryFormatter.formatCount(remainingLessons(summary)));
 
-        int remainingCount = calculateRemainingSessions(totalSessions);
+        binding.tvAbsentRatio.setText(absenceRate == null ? AttendanceSummaryFormatter.formatRate(null)
+                : getString(R.string.attendance_summary_absence_ratio,
+                        AttendanceSummaryFormatter.formatFraction(absent, plannedExpected),
+                        AttendanceSummaryFormatter.formatRate(absenceRate)));
+        binding.pbAbsentProgress.setProgress(absenceRate == null ? 0 : (int) Math.round(absenceRate));
+        binding.pbAbsentProgress.setVisibility(absenceRate == null ? View.GONE : View.VISIBLE);
 
-        // Course progress
-        binding.tvCourseProgress.setText(String.format(Locale.getDefault(), "Tiến độ học: Tuần %d / %d tuần",
-                Math.max(1, totalSessions), MAX_COURSE_SESSIONS));
-
-        // 3 stats
-        binding.tvPresentCount.setText(String.valueOf(presentCount));
-        binding.tvAbsentCount.setText(String.valueOf(absentCount));
-        binding.tvRemainingCount.setText(String.valueOf(remainingCount));
-
-        // Absence progress track
-        binding.tvAbsentRatio.setText(String.format(Locale.getDefault(), "%d/%d buổi", absentCount, ABSENCE_LIMIT_MAX));
-        binding.pbAbsentProgress.setMax(ABSENCE_LIMIT_MAX);
-        binding.pbAbsentProgress.setProgress(Math.min(ABSENCE_LIMIT_MAX, absentCount));
-
-        // Warning banner & color logic
-        boolean showWarning = shouldShowAbsenceWarning(absentCount);
+        boolean showWarning = summary != null && summary.exceedsAbsenceThreshold();
         if (showWarning) {
             binding.bannerWarning.getRoot().setVisibility(View.VISIBLE);
-            binding.bannerWarning.tvBannerTitle.setText("Cảnh báo chuyên cần");
+            binding.bannerWarning.tvBannerTitle.setText(R.string.attendance_summary_warning_title);
             binding.bannerWarning.tvBannerTitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.color_error));
-            binding.bannerWarning.tvBannerSubtitle.setText(buildWarningSubtitle(absentCount));
+            binding.bannerWarning.tvBannerSubtitle.setText(getString(R.string.attendance_summary_warning_body,
+                    AttendanceSummaryFormatter.formatRate(absenceRate)));
             binding.bannerWarning.tvBannerSubtitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary));
             binding.bannerWarning.ivBannerIcon.setImageResource(R.drawable.ic_error_circle);
             binding.bannerWarning.ivBannerIcon.setColorFilter(ContextCompat.getColor(requireContext(), R.color.color_error));
@@ -217,29 +202,18 @@ public class StudentAttendanceHistoryFragment extends Fragment {
             binding.pbAbsentProgress.setProgressTintList(ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.color_absence)));
         }
 
-        // List
+        List<ClassDetailResponse.AttendanceSessionRecordItem> records = detail.getAttendanceRecords();
         adapter.submitList(records != null ? records : Collections.emptyList());
         boolean isEmpty = (records == null || records.isEmpty());
         binding.rvAttendanceRecords.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
         binding.tvEmptyAttendance.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
     }
 
-    public static boolean shouldShowAbsenceWarning(int absentCount) {
-        return absentCount >= ABSENCE_WARNING_THRESHOLD;
-    }
-
-    public static int calculateRemainingSessions(int totalSessions) {
-        return Math.max(0, MAX_COURSE_SESSIONS - totalSessions);
-    }
-
-    public static String buildWarningSubtitle(int absentCount) {
-        if (absentCount == 2) {
-            return "Bạn đã vắng 2 buổi. Nếu vắng thêm 1 buổi nữa bạn sẽ bị cấm thi theo quy chế!";
-        } else if (absentCount >= 3) {
-            return String.format(Locale.getDefault(),
-                    "Bạn đã vắng %d buổi. Bạn đã vượt quá ngưỡng cấm thi (20%%) theo quy chế!", absentCount);
+    static Long remainingLessons(AttendanceSummaryResponse summary) {
+        if (summary == null || summary.getPlannedLessonCount() == null || summary.getCompletedLessonCount() == null) {
+            return null;
         }
-        return "";
+        return Math.max(0, summary.getPlannedLessonCount() - summary.getCompletedLessonCount());
     }
 
     @Override

@@ -64,7 +64,16 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:textColor="@color/p1_pewter"
-                        tools:text="Tiến độ học: Tuần 6 / 15 tuần" />
+                        tools:text="Số buổi đã học / Theo lịch: 7 / 10" />
+
+                    <TextView
+                        android:id="@+id/tvAttendanceRate"
+                        style="@style/TextAppearance.EduLens.Subtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4"
+                        android:textColor="@color/white"
+                        tools:text="Chuyên cần: 57,1%" />
 
                     <!-- 3 Bento Stats Row -->
                     <LinearLayout
@@ -94,14 +103,15 @@
                                 android:layout_height="wrap_content"
                                 android:textColor="#34D399"
                                 android:textSize="22sp"
-                                tools:text="4" />
+                                tools:text="4 / 7" />
 
                             <TextView
                                 style="@style/TextAppearance.EduLens.Caption"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Có mặt"
+                                android:gravity="center"
+                                android:text="@string/attendance_summary_present_fraction_label"
                                 android:textColor="@color/p1_silver" />
                         </LinearLayout>
 
@@ -130,7 +140,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Vắng"
+                                android:text="@string/attendance_absent"
                                 android:textColor="@color/p1_silver" />
                         </LinearLayout>
 
@@ -152,14 +162,15 @@
                                 android:layout_height="wrap_content"
                                 android:textColor="@color/p2_lavender"
                                 android:textSize="22sp"
-                                tools:text="9" />
+                                tools:text="3" />
 
                             <TextView
                                 style="@style/TextAppearance.EduLens.Caption"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Buổi còn lại"
+                                android:gravity="center"
+                                android:text="@string/attendance_summary_remaining_label"
                                 android:textColor="@color/p1_silver" />
                         </LinearLayout>
                     </LinearLayout>
@@ -176,7 +187,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Giới hạn vắng"
+                            android:text="@string/attendance_summary_recorded_absence_label"
                             android:textColor="@color/white"
                             android:textStyle="bold" />
 
@@ -187,7 +198,7 @@
                             android:layout_height="wrap_content"
                             android:textColor="@color/white"
                             android:textStyle="bold"
-                            tools:text="2/3 buổi" />
+                            tools:text="2 / 10 buổi · 20%" />
                     </LinearLayout>
 
                     <ProgressBar
@@ -196,32 +207,18 @@
                         android:layout_width="match_parent"
                         android:layout_height="8dp"
                         android:layout_marginTop="@dimen/space_8"
-                        android:max="3"
-                        android:progress="2"
+                        tools:progress="20"
                         android:progressBackgroundTint="#33FFFFFF"
                         android:progressTint="@color/color_absence" />
 
-                    <LinearLayout
+                    <TextView
+                        style="@style/TextAppearance.EduLens.Caption"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            style="@style/TextAppearance.EduLens.Caption"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="0 buổi"
-                            android:textColor="@color/p1_pewter" />
-
-                        <TextView
-                            style="@style/TextAppearance.EduLens.Caption"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Ngưỡng cấm thi: 3 buổi (20%)"
-                            android:textColor="#F87171" />
-                    </LinearLayout>
+                        android:layout_marginTop="@dimen/space_4"
+                        android:gravity="end"
+                        android:text="@string/attendance_summary_absence_threshold"
+                        android:textColor="@color/p1_pewter" />
                 </LinearLayout>
 
                 <!-- Section Header -->

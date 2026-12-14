@@ -5,12 +5,14 @@ import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.databinding.ItemLecturerMemberRowBinding;
+import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
+import com.ppquang06.uniclassapp.utils.AttendanceSummaryFormatter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -97,24 +99,17 @@ public class ClassMemberAdapter extends RecyclerView.Adapter<ClassMemberAdapter.
                 binding.tvMemberCodeEmail.setText(email);
             }
 
-            // Attendance rate chip
-            int rate = member.getAttendanceRate();
-            binding.tvAttendanceChip.setText(rate + "%");
-            if (rate >= 80) {
-                binding.tvAttendanceChip.setBackgroundResource(R.drawable.bg_pill_green);
-                binding.tvAttendanceChip.setTextColor(ContextCompat.getColor(context, R.color.color_success));
-            } else if (rate >= 60) {
-                binding.tvAttendanceChip.setBackgroundResource(R.drawable.bg_pill_warning);
-                binding.tvAttendanceChip.setTextColor(ContextCompat.getColor(context, R.color.color_warning));
-            } else {
-                binding.tvAttendanceChip.setBackgroundResource(R.drawable.bg_pill_red);
-                binding.tvAttendanceChip.setTextColor(ContextCompat.getColor(context, R.color.color_error));
-            }
+            AttendanceSummaryResponse summary = member.getAttendanceSummary();
+            Double rate = summary == null ? null : summary.getRate();
+            UiBadgeHelper.Status status = rate == null ? UiBadgeHelper.Status.OPEN
+                    : rate >= 80 ? UiBadgeHelper.Status.PRESENT
+                    : rate >= 60 ? UiBadgeHelper.Status.DUE_SOON : UiBadgeHelper.Status.OVERDUE;
+            UiBadgeHelper.applyBadge(binding.tvAttendanceChip, status, AttendanceSummaryFormatter.formatRate(rate));
 
-            // Absent sessions
-            int absent = member.getAbsentSessions();
-            int total = member.getTotalSessions() > 0 ? member.getTotalSessions() : 15;
-            binding.tvAbsentCount.setText(absent + "/" + total + " buổi");
+            Long absent = summary == null ? null : summary.getRecordedAbsentCount();
+            Long planned = summary == null ? null : summary.getPlannedExpectedCount();
+            binding.tvAbsentCount.setText(context.getString(R.string.attendance_summary_recorded_absence_format,
+                    AttendanceSummaryFormatter.formatFraction(absent, planned)));
 
             binding.getRoot().setOnClickListener(v -> listener.onMemberClick(member));
         }

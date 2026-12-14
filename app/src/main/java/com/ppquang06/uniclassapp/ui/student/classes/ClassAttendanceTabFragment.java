@@ -14,11 +14,13 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentClassAttendanceTabBinding;
 import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
 import com.ppquang06.uniclassapp.ui.common.adapter.AttendanceRecordAdapter;
+import com.ppquang06.uniclassapp.utils.AttendanceSummaryFormatter;
 
 import java.util.Collections;
 import java.util.List;
@@ -116,16 +118,16 @@ public class ClassAttendanceTabFragment extends Fragment {
     }
 
     private void bindAttendanceData(@NonNull ClassDetailResponse detail) {
-        int present = detail.getPresentCount();
-        int total = detail.getTotalSessions();
-        int rate = detail.getAttendanceRate();
+        AttendanceSummaryResponse summary = detail.getAttendanceSummary();
+        Long present = summary == null ? null : summary.getPresentCount();
+        Long expected = summary == null ? null : summary.getExpectedCount();
+        Double rate = summary == null ? null : summary.getRate();
 
-        binding.tvPresentFraction.setText(String.format(getString(R.string.attendance_fraction_format), present, total));
-
-        UiBadgeHelper.Status badgeStatus = (rate >= 80) ? UiBadgeHelper.Status.PRESENT : UiBadgeHelper.Status.ABSENT;
-        UiBadgeHelper.applyBadge(binding.tvAttendanceRateBadge, badgeStatus, total > 0 ? rate + "%" : "—");
-
-        binding.pbAttendanceProgress.setProgress(total > 0 ? rate : 0);
+        binding.tvPresentFraction.setText(AttendanceSummaryFormatter.formatFraction(present, expected));
+        UiBadgeHelper.Status badgeStatus = rate == null ? UiBadgeHelper.Status.OPEN
+                : rate >= 80 ? UiBadgeHelper.Status.PRESENT : UiBadgeHelper.Status.ABSENT;
+        UiBadgeHelper.applyBadge(binding.tvAttendanceRateBadge, badgeStatus, AttendanceSummaryFormatter.formatRate(rate));
+        binding.pbAttendanceProgress.setProgress(rate == null ? 0 : (int) Math.round(rate));
 
         List<ClassDetailResponse.AttendanceSessionRecordItem> records = detail.getAttendanceRecords();
         adapter.submitList(records);

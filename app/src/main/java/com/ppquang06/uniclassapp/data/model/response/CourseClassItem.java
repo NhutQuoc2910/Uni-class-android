@@ -3,6 +3,9 @@ package com.ppquang06.uniclassapp.data.model.response;
 import com.google.gson.annotations.SerializedName;
 
 public class CourseClassItem {
+    @SerializedName("attendanceSummary")
+    private AttendanceSummaryResponse attendanceSummary;
+
     @SerializedName("semesterId") private String semesterId;
     @SerializedName("semesterStartDate") private String semesterStartDate;
     @SerializedName("semesterEndDate") private String semesterEndDate;
@@ -11,6 +14,14 @@ public class CourseClassItem {
     @SerializedName("enrollmentOpenAt") private String enrollmentOpenAt;
     @SerializedName("enrollmentCloseAt") private String enrollmentCloseAt;
     @SerializedName("canLeave") private boolean canLeave;
+
+    public AttendanceSummaryResponse getAttendanceSummary() {
+        return attendanceSummary;
+    }
+
+    public void setAttendanceSummary(AttendanceSummaryResponse attendanceSummary) {
+        this.attendanceSummary = attendanceSummary;
+    }
 
     public String getSemesterId() { return semesterId; }
     public String getSemesterStartDate() { return semesterStartDate; }

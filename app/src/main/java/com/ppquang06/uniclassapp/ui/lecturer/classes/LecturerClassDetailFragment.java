@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
@@ -29,6 +30,7 @@ import com.ppquang06.uniclassapp.ui.common.adapter.MaterialAdapter;
 import com.ppquang06.uniclassapp.ui.common.adapter.NotificationAdapter;
 import com.ppquang06.uniclassapp.ui.common.adapter.ScheduleExceptionAdapter;
 import com.ppquang06.uniclassapp.ui.common.adapter.SemesterScheduleAdapter;
+import com.ppquang06.uniclassapp.utils.AttendanceSummaryFormatter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -583,8 +585,8 @@ public class LecturerClassDetailFragment extends Fragment {
         int assignCount = (detail.getAssignments() != null) ? detail.getAssignments().size() : 0;
         binding.tvAssignmentCount.setText(String.valueOf(assignCount));
 
-        int attRate = Math.max(0, detail.getAttendanceRate());
-        binding.tvAttendanceRate.setText(detail.getAttendanceRecords() == null || detail.getAttendanceRecords().isEmpty() ? "—" : attRate + "%");
+        AttendanceSummaryResponse summary = detail.getAttendanceSummary();
+        binding.tvAttendanceRate.setText(AttendanceSummaryFormatter.formatRate(summary == null ? null : summary.getRate()));
 
         // Announcements
         List<ClassDetailResponse.AnnouncementItem> announcements = detail.getAnnouncements();
