@@ -24,7 +24,6 @@ import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerProfileBinding;
 import com.ppquang06.uniclassapp.ui.common.profile.AcademicCodeBadge;
 import com.ppquang06.uniclassapp.ui.common.profile.ChangePasswordBottomSheetDialogFragment;
-import com.ppquang06.uniclassapp.ui.common.profile.DigitalIdCardBottomSheetDialogFragment;
 import com.ppquang06.uniclassapp.ui.common.profile.EditProfileBottomSheetDialogFragment;
 import com.ppquang06.uniclassapp.ui.common.profile.ProfileViewModel;
 import com.ppquang06.uniclassapp.utils.AcademicProfileHelper;
@@ -186,7 +185,9 @@ public class LecturerProfileFragment extends Fragment {
                     AcademicProfileHelper.resolveLecturerId(user));
 
             binding.tvRoleBadge.setText(R.string.role_badge_lecturer);
-            binding.tvFaculty.setText(AcademicProfileHelper.resolveFaculty(user));
+            String registeredUnit = user.getAcademicUnitName();
+            binding.tvFaculty.setText(registeredUnit == null || registeredUnit.trim().isEmpty()
+                    ? AcademicProfileHelper.resolveFaculty(user) : registeredUnit.trim());
             binding.tvPosition.setText(AcademicProfileHelper.resolvePosition(user));
             binding.tvDegree.setText(AcademicProfileHelper.formatAcademicTitle(user));
             binding.tvAcademicStatus.setText(AcademicProfileHelper.resolveLecturerStatus(user));
@@ -215,8 +216,6 @@ public class LecturerProfileFragment extends Fragment {
 
     private void setupActions() {
         binding.layoutAvatarContainer.setOnClickListener(v -> pickAvatarLauncher.launch("image/*"));
-        binding.btnOpenCard.setOnClickListener(v -> openDigitalIdCard());
-        binding.cardDigitalLecturerId.setOnClickListener(v -> openDigitalIdCard());
         binding.rowEditProfile.setOnClickListener(v -> openEditProfile());
         binding.rowChangePassword.setOnClickListener(v -> openChangePassword());
         binding.rowLogout.setOnClickListener(v -> showLogoutDialog());
@@ -258,11 +257,6 @@ public class LecturerProfileFragment extends Fragment {
         EditProfileBottomSheetDialogFragment sheet = EditProfileBottomSheetDialogFragment.newInstance();
         sheet.setOnProfileUpdatedListener(this::bindUserData);
         sheet.show(getChildFragmentManager(), "edit_profile");
-    }
-
-    private void openDigitalIdCard() {
-        DigitalIdCardBottomSheetDialogFragment sheet = DigitalIdCardBottomSheetDialogFragment.newInstance(true);
-        sheet.show(getChildFragmentManager(), "digital_id_card");
     }
 
     private void openChangePassword() {

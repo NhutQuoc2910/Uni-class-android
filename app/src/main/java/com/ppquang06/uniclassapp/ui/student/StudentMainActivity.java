@@ -19,7 +19,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
 import com.ppquang06.uniclassapp.R;
-import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
+import com.ppquang06.uniclassapp.ui.common.notifications.SystemNotificationNavigation;
 import com.ppquang06.uniclassapp.databinding.ActivityStudentMainBinding;
 import com.ppquang06.uniclassapp.utils.RealtimeNotificationPoller;
 import com.ppquang06.uniclassapp.utils.RoleRouter;
@@ -63,7 +63,7 @@ public class StudentMainActivity extends AppCompatActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         NavHostFragment navHost = (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host_student);
-        if (navHost != null) AttendanceNavigation.openNotificationIntent(navHost.getNavController(), intent);
+        if (navHost != null) SystemNotificationNavigation.handleIntent(navHost.getNavController(), false, intent);
     }
 
     @Override
@@ -115,7 +115,7 @@ public class StudentMainActivity extends AppCompatActivity {
                         || id == R.id.nav_student_profile);
                 binding.bottomNavStudent.setVisibility(showBottomBar ? View.VISIBLE : View.GONE);
             });
-            AttendanceNavigation.openNotificationIntent(navController, getIntent());
+            SystemNotificationNavigation.handleIntent(navController, false, getIntent());
         }
     }
 }

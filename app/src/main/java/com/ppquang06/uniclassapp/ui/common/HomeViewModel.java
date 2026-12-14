@@ -94,11 +94,17 @@ public class HomeViewModel extends BaseViewModel {
     }
 
     public void loadNotifications() {
-        executeCall(
-                userRepository.getNotifications(),
-                notificationsState,
-                "Không thể tải danh sách thông báo"
-        );
+        loadNotifications(notificationsState);
+    }
+
+    public LiveData<UiState<List<NotificationItemResponse>>> loadNotificationsForTarget() {
+        MutableLiveData<UiState<List<NotificationItemResponse>>> result = new MutableLiveData<>();
+        loadNotifications(result);
+        return result;
+    }
+
+    private void loadNotifications(MutableLiveData<UiState<List<NotificationItemResponse>>> state) {
+        executeCall(userRepository.getNotifications(), state, "Không thể tải danh sách thông báo");
     }
 
     public void loadCurrentUser() {

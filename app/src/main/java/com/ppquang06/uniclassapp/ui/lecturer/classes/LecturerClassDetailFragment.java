@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
@@ -36,6 +37,7 @@ public class LecturerClassDetailFragment extends Fragment {
 
     private FragmentLecturerClassDetailBinding binding;
     private LecturerManagementViewModel viewModel;
+    private boolean handledNotificationItem;
 
     private NotificationAdapter announcementAdapter;
     private MaterialAdapter materialAdapter;
@@ -218,6 +220,27 @@ public class LecturerClassDetailFragment extends Fragment {
         binding.rvClassExceptions.setAdapter(classExceptionAdapter);
     }
 
+    private void revealNotificationItem(ClassDetailResponse detail) {
+        Bundle args = getArguments();
+        if (handledNotificationItem || args == null) return;
+        String itemId = args.getString(NotificationNavigation.ITEM_ID);
+        if (itemId == null) return;
+
+        String type = args.getString(NotificationNavigation.TARGET_TYPE);
+        boolean found;
+        if (NotificationNavigation.ANNOUNCEMENT.equals(type)) {
+            found = NotificationNavigation.revealItem(binding.rvAnnouncements, detail.getAnnouncements(), itemId,
+                    item -> NotificationNavigation.announcementId(item.getId()));
+        } else if (NotificationNavigation.MATERIAL.equals(type)) {
+            found = NotificationNavigation.revealItem(binding.rvMaterials, detail.getMaterials(), itemId,
+                    ClassDetailResponse.MaterialItem::getId);
+        } else {
+            return;
+        }
+        handledNotificationItem = true;
+        if (!found) NotificationNavigation.showUnavailable(this);
+    }
+
     private void showDeleteConfirmDialog(String title, String message, Runnable onConfirm) {
         if (getContext() == null) return;
         new MaterialAlertDialogBuilder(requireContext())
@@ -346,6 +369,7 @@ public class LecturerClassDetailFragment extends Fragment {
                     binding.swipeRefresh.setRefreshing(false);
                     if (state.getData() != null) {
                         bindDetailData(state.getData());
+                        revealNotificationItem(state.getData());
                     }
                     break;
                 case ERROR:

@@ -13,9 +13,6 @@ public class UpdateProfileRequest {
     private String avatarUrl;
 
 
-    @SerializedName("faculty")
-    private String faculty;
-
     @SerializedName("academicDegree")
     private String academicDegree;
 
@@ -60,14 +57,6 @@ public class UpdateProfileRequest {
 
     public void setAvatarUrl(String avatarUrl) {
         this.avatarUrl = avatarUrl;
-    }
-
-    public String getFaculty() {
-        return faculty;
-    }
-
-    public void setFaculty(String faculty) {
-        this.faculty = faculty;
     }
 
     public String getAcademicDegree() {

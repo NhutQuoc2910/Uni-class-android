@@ -24,6 +24,44 @@ public class NotificationItemResponse {
     @SerializedName("unread")
     private boolean unread;
 
+    @SerializedName("target")
+    private Target target;
+
+    public static final class Target {
+        @SerializedName("type")
+        private final String type;
+        @SerializedName("classId")
+        private final String classId;
+        @SerializedName("itemId")
+        private final String itemId;
+
+        public Target(String type, String classId, String itemId) {
+            this.type = type;
+            this.classId = classId;
+            this.itemId = itemId;
+        }
+
+        public String getType() {
+            return type;
+        }
+
+        public String getClassId() {
+            return classId;
+        }
+
+        public String getItemId() {
+            return itemId;
+        }
+    }
+
+    public Target getTarget() {
+        return target;
+    }
+
+    public void setTarget(Target target) {
+        this.target = target;
+    }
+
     public NotificationItemResponse() {}
 
     public NotificationItemResponse(String id, String title, String body, String courseCode,

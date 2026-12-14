@@ -16,8 +16,10 @@ import androidx.annotation.StringRes;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
-import com.ppquang06.uniclassapp.MainActivity;
+import com.ppquang06.uniclassapp.NotificationEntryActivity;
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
+import com.ppquang06.uniclassapp.ui.common.notifications.SystemNotificationNavigation;
 import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
 
 import java.time.Instant;
@@ -55,7 +57,7 @@ final class NotificationAlerts {
 
         for (NotificationItemResponse item : items) {
             if (item == null || TextUtils.isEmpty(item.getId()) || !shown.add(item.getId())) continue;
-            if (canPost && (hasBaseline || isRecent(item.getCreatedAt(), cutoff))) show(item);
+            if (canPost && (hasBaseline || isRecent(item.getCreatedAt(), cutoff))) show(userScope, item);
         }
 
         if (!hasBaseline || shown.size() != previousSize) {
@@ -72,9 +74,9 @@ final class NotificationAlerts {
         }
     }
 
-    private void show(NotificationItemResponse item) {
+    private void show(String userScope, NotificationItemResponse item) {
         String id = item.getId();
-        boolean attendance = id.startsWith("att-");
+        boolean attendance = NotificationNavigation.isAttendance(item);
         String channel = CHANNEL_CLASSES;
         if (attendance) channel = CHANNEL_ATTENDANCE;
         else if ("URGENT".equalsIgnoreCase(item.getCategory()) || id.startsWith("urgent-")) channel = CHANNEL_URGENT;
@@ -85,10 +87,10 @@ final class NotificationAlerts {
         String displayTitle = !TextUtils.isEmpty(code) && !title.contains(code) ? "[" + code + "] " + title : title;
         String body = TextUtils.isEmpty(item.getBody()) ? title : item.getBody();
 
-        Intent intent = new Intent(context, MainActivity.class)
+        Intent intent = new Intent(context, NotificationEntryActivity.class)
                 .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .setData(Uri.fromParts("uniclass-alert", id, null));
-        if (attendance) intent.putExtra("notificationId", id);
+                .setData(Uri.fromParts(SystemNotificationNavigation.SCHEME, id, null));
+        SystemNotificationNavigation.putRequest(intent, id, userScope);
         PendingIntent pendingIntent = PendingIntent.getActivity(context, 0, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 

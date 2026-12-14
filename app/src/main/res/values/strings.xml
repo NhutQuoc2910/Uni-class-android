@@ -167,6 +167,7 @@
 
     <!-- Edit Profile Dialog -->
     <string name="edit_profile_title">Chỉnh sửa hồ sơ</string>
+    <string name="edit_profile_academic_section">THÔNG TIN ĐỊNH DANH &amp; HỌC VỤ</string>
     <string name="edit_profile_desc">Cập nhật thông tin cá nhân của bạn</string>
     <string name="edit_profile_fullname_hint">Họ và tên</string>
     <string name="edit_profile_phone_hint">Số điện thoại</string>
@@ -176,7 +177,6 @@
     <string name="edit_profile_error_name_empty">Họ và tên không được để trống</string>
     <string name="profile_student_card_title">Thẻ sinh viên số</string>
     <string name="profile_lecturer_card_title">Thẻ giảng viên số</string>
-    <string name="profile_view_card">Xem thẻ chi tiết</string>
     <string name="profile_major">Ngành / chương trình</string>
     <string name="profile_faculty">Khoa phụ trách</string>
     <string name="profile_issuing_unit">Đơn vị khi cấp mã</string>
@@ -693,4 +693,5 @@
     <string name="notification_channel_attendance_description">Thông báo về các phiên điểm danh đang diễn ra</string>
     <string name="notification_channel_classes">Lớp học và thông báo</string>
     <string name="notification_channel_classes_description">Thông báo về bài tập, thông báo lớp học và tài liệu</string>
+    <string name="notification_target_unavailable">Không thể mở nội dung thông báo này</string>
 </resources>

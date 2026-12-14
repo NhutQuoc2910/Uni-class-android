@@ -12,6 +12,8 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.UiState;
+import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentClassMaterialsTabBinding;
 import com.ppquang06.uniclassapp.ui.common.adapter.MaterialAdapter;
@@ -34,6 +36,7 @@ public class ClassMaterialsTabFragment extends Fragment {
     private FragmentClassMaterialsTabBinding binding;
     private MaterialAdapter adapter;
     private ClassDetailViewModel viewModel;
+    private boolean handledNotificationItem;
     private final List<ClassDetailResponse.MaterialItem> masterMaterials = new ArrayList<>();
 
     @Nullable
@@ -105,6 +108,19 @@ public class ClassMaterialsTabFragment extends Fragment {
 
         List<ClassDetailResponse.MaterialItem> filtered = filterMaterials(masterMaterials, filter);
         adapter.submitList(filtered);
+        UiState<ClassDetailResponse> state = viewModel == null ? null : viewModel.getClassDetailState().getValue();
+        Bundle args = requireParentFragment().getArguments();
+        if (!handledNotificationItem && state != null && state.isSuccess() && args != null
+                && NotificationNavigation.MATERIAL.equals(args.getString(NotificationNavigation.TARGET_TYPE))) {
+            String itemId = args.getString(NotificationNavigation.ITEM_ID);
+            if (NotificationNavigation.revealItem(binding.rvTabItems, filtered, itemId,
+                    ClassDetailResponse.MaterialItem::getId)) {
+                handledNotificationItem = true;
+            } else if (itemId == null || masterMaterials.stream().noneMatch(item -> itemId.equals(item.getId()))) {
+                handledNotificationItem = true;
+                NotificationNavigation.showUnavailable(this);
+            }
+        }
 
         if (masterMaterials.isEmpty()) {
             binding.tvEmptyMessage.setText(R.string.empty_materials);

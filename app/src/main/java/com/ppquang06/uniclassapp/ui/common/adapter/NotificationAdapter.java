@@ -15,6 +15,7 @@ import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
 import com.ppquang06.uniclassapp.databinding.ItemNotificationRowBinding;
 import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationFilterHelper;
+import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -221,7 +222,7 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
                 binding.btnDeleteNotif.setOnClickListener(null);
             }
 
-            boolean attendance = item != null && item.getId() != null && item.getId().startsWith("att-");
+            boolean attendance = NotificationNavigation.isAttendance(item);
             binding.btnOpenAttendanceNotification.setVisibility(attendance && listener != null ? View.VISIBLE : View.GONE);
             binding.btnOpenAttendanceNotification.setOnClickListener(listener == null ? null : v -> listener.onNotificationClick(item));
 

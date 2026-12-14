@@ -13,7 +13,8 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
-import com.ppquang06.uniclassapp.ui.common.attendance.AttendanceNavigation;
+import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
+import com.ppquang06.uniclassapp.ui.common.notifications.SystemNotificationNavigation;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
 import com.ppquang06.uniclassapp.databinding.FragmentStudentNotificationsBinding;
@@ -25,7 +26,9 @@ import com.ppquang06.uniclassapp.ui.common.notifications.NotificationFilterHelpe
 import com.ppquang06.uniclassapp.ui.student.StudentMainActivity;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class StudentNotificationsFragment extends Fragment {
 
@@ -33,6 +36,7 @@ public class StudentNotificationsFragment extends Fragment {
     private HomeViewModel homeViewModel;
     private NotificationAdapter notificationAdapter;
     private final List<NotificationItemResponse> masterList = new ArrayList<>();
+    private final Set<String> openedNotificationIds = new HashSet<>();
     private StatusFilter currentStatusFilter = StatusFilter.ALL;
 
     @Nullable
@@ -52,6 +56,7 @@ public class StudentNotificationsFragment extends Fragment {
         setupRecyclerView();
         setupListeners();
         observeViewModel();
+        SystemNotificationNavigation.observeRequests(this, false, homeViewModel, this::openNotification);
         loadNotifications();
     }
 
@@ -82,22 +87,24 @@ public class StudentNotificationsFragment extends Fragment {
     }
 
     private void setupRecyclerView() {
-        notificationAdapter = new NotificationAdapter(item -> {
-            if (item == null) return;
-            if (item.isUnread()) {
-                item.setUnread(false);
-                applyCurrentFilter();
-            }
-            AttendanceNavigation.openNotification(this, false, item);
-        });
+        notificationAdapter = new NotificationAdapter(this::openNotification);
         notificationAdapter.setOnToggleReadClickListener(item -> {
             if (item != null) {
                 item.setUnread(!item.isUnread());
+                if (item.isUnread()) openedNotificationIds.remove(item.getId());
                 applyCurrentFilter();
             }
         });
         binding.rvNotifications.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvNotifications.setAdapter(notificationAdapter);
+    }
+
+    private void openNotification(NotificationItemResponse item) {
+        if (item == null) return;
+        if (item.getId() != null && !item.getId().isEmpty()) openedNotificationIds.add(item.getId());
+        item.setUnread(false);
+        applyCurrentFilter();
+        NotificationNavigation.open(this, false, item);
     }
 
     private void setupListeners() {
@@ -178,6 +185,7 @@ public class StudentNotificationsFragment extends Fragment {
         int urgentCount = 0;
         for (NotificationItemResponse item : masterList) {
             if (item != null) {
+                if (openedNotificationIds.contains(item.getId())) item.setUnread(false);
                 if (item.isUnread()) {
                     unreadCount++;
                 }

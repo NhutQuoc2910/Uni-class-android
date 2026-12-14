@@ -1,6 +1,7 @@
 package com.ppquang06.uniclassapp.ui.lecturer;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,6 +19,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.ui.common.notifications.SystemNotificationNavigation;
 import com.ppquang06.uniclassapp.databinding.ActivityLecturerMainBinding;
 import com.ppquang06.uniclassapp.utils.RealtimeNotificationPoller;
 import com.ppquang06.uniclassapp.utils.RoleRouter;
@@ -54,6 +56,14 @@ public class LecturerMainActivity extends AppCompatActivity {
         setupNavigation();
         notificationPoller = new RealtimeNotificationPoller(this, false);
         requestNotificationPermission();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        NavHostFragment navHost = (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host_lecturer);
+        if (navHost != null) SystemNotificationNavigation.handleIntent(navHost.getNavController(), true, intent);
     }
 
     @Override
@@ -106,6 +116,7 @@ public class LecturerMainActivity extends AppCompatActivity {
                     binding.bottomNavLecturer.setVisibility(View.GONE);
                 }
             });
+            SystemNotificationNavigation.handleIntent(navController, true, getIntent());
         }
     }
 }
