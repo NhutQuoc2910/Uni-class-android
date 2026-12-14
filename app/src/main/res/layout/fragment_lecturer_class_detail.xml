@@ -256,6 +256,20 @@
                             app:strokeWidth="1dp" />
                     </LinearLayout>
 
+                    <com.google.android.material.tabs.TabLayout
+                        android:id="@+id/classSectionTabs"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        app:tabMode="scrollable"
+                        app:tabGravity="start" />
+
+                    <LinearLayout
+                        android:id="@+id/sectionAnnouncements"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="visible">
                     <!-- Section: Announcements -->
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -306,6 +320,13 @@
                         android:textColor="@color/uc_text_secondary"
                         android:visibility="gone" />
 
+                    </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/sectionMaterials"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
                     <!-- Section: Materials -->
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -356,6 +377,13 @@
                         android:textColor="@color/uc_text_secondary"
                         android:visibility="gone" />
 
+                    </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/sectionAssignments"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
                     <!-- Section: Assignments -->
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -406,6 +434,13 @@
                         android:textColor="@color/uc_text_secondary"
                         android:visibility="gone" />
 
+                    </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/sectionSchedules"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
                     <!-- Section: Class Schedules -->
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -455,6 +490,13 @@
                         android:textColor="@color/uc_text_secondary"
                         android:visibility="gone" />
 
+                    </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/sectionExceptions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
                     <!-- Section: Schedule Exceptions -->
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -503,6 +545,7 @@
                         android:text="@string/empty_class_exceptions"
                         android:textColor="@color/uc_text_secondary"
                         android:visibility="gone" />
+                    </LinearLayout>
                 </LinearLayout>
             </androidx.core.widget.NestedScrollView>
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

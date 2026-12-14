@@ -73,9 +73,35 @@ public class LecturerClassDetailFragment extends Fragment {
         setupInitialHeaders();
         setupRecyclerViews();
         setupActionButtons();
+        setupSectionTabs(savedInstanceState == null ? 0 : savedInstanceState.getInt("classSection", 0));
         setupSwipeRefresh();
         observeViewModel();
         loadClassDetail();
+    }
+
+    private void setupSectionTabs(int initial) {
+        var tabs = binding.classSectionTabs;
+        String[] labels = {"Thông báo", "Bài tập", "Tài liệu", "Lịch dạy định kỳ", "Thay đổi lịch dạy"};
+        for (String label : labels) tabs.addTab(tabs.newTab().setText(label));
+        tabs.addOnTabSelectedListener(new com.google.android.material.tabs.TabLayout.OnTabSelectedListener() {
+            @Override public void onTabSelected(com.google.android.material.tabs.TabLayout.Tab tab) { showSection(tab.getPosition()); }
+            @Override public void onTabUnselected(com.google.android.material.tabs.TabLayout.Tab tab) {}
+            @Override public void onTabReselected(com.google.android.material.tabs.TabLayout.Tab tab) { showSection(tab.getPosition()); }
+        });
+        int index = Math.max(0, Math.min(initial, labels.length - 1));
+        tabs.selectTab(tabs.getTabAt(index));
+        showSection(index);
+    }
+
+    private void showSection(int index) {
+        View[] sections = {binding.sectionAnnouncements, binding.sectionAssignments, binding.sectionMaterials,
+                binding.sectionSchedules, binding.sectionExceptions};
+        for (int i = 0; i < sections.length; i++) sections[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
+    }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (binding != null) outState.putInt("classSection", binding.classSectionTabs.getSelectedTabPosition());
     }
 
     private void readArguments() {
@@ -229,10 +255,12 @@ public class LecturerClassDetailFragment extends Fragment {
         String type = args.getString(NotificationNavigation.TARGET_TYPE);
         boolean found;
         if (NotificationNavigation.ANNOUNCEMENT.equals(type)) {
+            binding.classSectionTabs.selectTab(binding.classSectionTabs.getTabAt(0));
             found = NotificationNavigation.revealItem(binding.rvAnnouncements, detail.getAnnouncements(), itemId,
                     item -> NotificationNavigation.announcementId(item.getId()));
         } else if (NotificationNavigation.MATERIAL.equals(type)) {
-            found = NotificationNavigation.revealItem(binding.rvMaterials, detail.getMaterials(), itemId,
+            binding.classSectionTabs.selectTab(binding.classSectionTabs.getTabAt(2));
+            found = NotificationNavigation.revealItem(binding.rvMaterials, com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment.filterMaterials(detail.getMaterials(), com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment.MaterialFilter.ALL), itemId,
                     ClassDetailResponse.MaterialItem::getId);
         } else {
             return;
@@ -554,7 +582,7 @@ public class LecturerClassDetailFragment extends Fragment {
         binding.tvAssignmentCount.setText(String.valueOf(assignCount));
 
         int attRate = Math.max(0, detail.getAttendanceRate());
-        binding.tvAttendanceRate.setText(attRate + "%");
+        binding.tvAttendanceRate.setText(detail.getAttendanceRecords() == null || detail.getAttendanceRecords().isEmpty() ? "—" : attRate + "%");
 
         // Announcements
         List<ClassDetailResponse.AnnouncementItem> announcements = detail.getAnnouncements();
@@ -573,7 +601,7 @@ public class LecturerClassDetailFragment extends Fragment {
         }
 
         // Materials
-        List<ClassDetailResponse.MaterialItem> materials = detail.getMaterials();
+        List<ClassDetailResponse.MaterialItem> materials = com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment.filterMaterials(detail.getMaterials(), com.ppquang06.uniclassapp.ui.student.classes.ClassMaterialsTabFragment.MaterialFilter.ALL);
         if (materials != null && !materials.isEmpty()) {
             materialAdapter.submitList(materials);
             binding.rvMaterials.setVisibility(View.VISIBLE);

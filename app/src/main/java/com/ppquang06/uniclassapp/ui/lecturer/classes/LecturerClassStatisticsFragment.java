@@ -166,27 +166,34 @@ public class LecturerClassStatisticsFragment extends Fragment {
 
         // Metric Cards
         int attendanceRate = data.getAttendanceRate();
-        binding.tvOverallAttendanceRate.setText(attendanceRate + "%");
+        binding.tvOverallAttendanceRate.setText(data.getRecordedAttendanceCount() > 0 ? attendanceRate + "%" : "—");
 
         int warningCount = data.getWarningAbsentCount();
-        binding.tvWarningAbsentCount.setText(warningCount + " sinh viên");
+        binding.tvWarningAbsentCount.setText(data.getPlannedSessions() > 0 && data.getRecordedAttendanceCount() > 0 ? String.valueOf(warningCount) : "—");
 
         double avgScore = data.getAverageScore();
-        binding.tvAverageScore.setText(String.format(Locale.US, "%.1f", avgScore));
+        binding.tvAverageScore.setText(data.getScoredCount() > 0 ? String.format(Locale.US, "%.1f", avgScore) : "—");
 
         // Attendance Overview
-        binding.progressAttendanceOverview.setProgress(attendanceRate);
-        binding.tvAttendanceOverviewPercent.setText(attendanceRate + "%");
-        binding.tvEnrolledSummary.setText("Sĩ số lớp: " + Math.max(0, data.getEnrolledCount()) + " sinh viên");
+        int planned = data.getPlannedSessions();
+        int completed = data.getCompletedAttendanceSessions();
+        int progress = planned > 0 ? (int) Math.min(100, Math.round(completed * 100.0 / planned)) : 0;
+        binding.progressAttendanceOverview.setProgress(progress);
+        binding.tvAttendanceOverviewPercent.setText(planned > 0 ? progress + "%" : "—");
+        binding.tvEnrolledSummary.setText("Đã điểm danh: " + completed + "/" + (planned > 0 ? planned : "chưa xác định") + " buổi · Sĩ số: " + data.getEnrolledCount());
+        binding.tvAttendancePolicy.setText(planned > 0
+                ? "Ngưỡng cảnh báo tham khảo: vắng quá 20% của " + planned + " buổi (từ " + (planned / 5 + 1) + " buổi). Kiểm tra quy chế của môn học trước khi xác định điều kiện dự thi."
+                : "Chưa có lịch học đầy đủ để tính ngưỡng vắng 20%. Vui lòng bổ sung lịch học.");
 
         // Warning Students List
-        renderWarningStudents(data.getWarningStudents());
+        renderWarningStudents(data.getWarningStudents(), planned);
+        binding.tvNoWarningStudents.setText(planned <= 0 ? "Chưa xác định tổng số buổi học" : data.getRecordedAttendanceCount() <= 0 ? "Chưa có dữ liệu điểm danh" : "Không có sinh viên vượt ngưỡng cảnh báo");
 
         // Score Distribution (6 buckets)
         renderScoreDistribution(data.getScoreDistribution());
     }
 
-    private void renderWarningStudents(List<ClassMemberItemResponse> warningStudents) {
+    private void renderWarningStudents(List<ClassMemberItemResponse> warningStudents, int planned) {
         if (binding == null) return;
 
         binding.layoutWarningStudentsList.removeAllViews();
@@ -201,12 +208,12 @@ public class LecturerClassStatisticsFragment extends Fragment {
         binding.layoutWarningStudentsList.setVisibility(View.VISIBLE);
 
         for (ClassMemberItemResponse student : warningStudents) {
-            View row = createWarningStudentRow(student);
+            View row = createWarningStudentRow(student, planned);
             binding.layoutWarningStudentsList.addView(row);
         }
     }
 
-    private View createWarningStudentRow(ClassMemberItemResponse student) {
+    private View createWarningStudentRow(ClassMemberItemResponse student, int planned) {
         MaterialCardView card = new MaterialCardView(requireContext());
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -264,9 +271,9 @@ public class LecturerClassStatisticsFragment extends Fragment {
         tvAbsence.setBackgroundResource(R.drawable.bg_pill_red);
         tvAbsence.setPadding(dpToPx(8), dpToPx(4), dpToPx(8), dpToPx(4));
         int absentSessions = student.getAbsentSessions();
-        int totalSessions = student.getTotalSessions() > 0 ? student.getTotalSessions() : 15;
-        int rate = student.getAttendanceRate();
-        tvAbsence.setText("Vắng " + absentSessions + "/" + totalSessions + " buổi (" + (100 - rate) + "%)");
+        int totalSessions = planned;
+        int absenceRate = totalSessions > 0 ? (int) Math.round(absentSessions * 100.0 / totalSessions) : 0;
+        tvAbsence.setText("Vắng " + absentSessions + "/" + (totalSessions > 0 ? totalSessions : "—") + " buổi" + (totalSessions > 0 ? " (" + absenceRate + "%)" : ""));
         tvAbsence.setTextColor(requireContext().getColor(R.color.color_error));
         tvAbsence.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         tvAbsence.setTypeface(null, android.graphics.Typeface.BOLD);

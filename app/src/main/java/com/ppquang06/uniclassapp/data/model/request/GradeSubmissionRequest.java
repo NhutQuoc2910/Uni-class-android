@@ -12,7 +12,26 @@ public class GradeSubmissionRequest {
     @SerializedName("publishAll")
     private Boolean publishAll;
 
+    @SerializedName("action")
+    private String action;
+
+    @SerializedName("submissionVersion") private String submissionVersion;
+    @SerializedName("draftVersion") private String draftVersion;
+    @SerializedName("draftBatchVersion") private String draftBatchVersion;
+
     public GradeSubmissionRequest() {}
+
+    public GradeSubmissionRequest withReviewVersions(String submissionVersion, String draftVersion, String draftBatchVersion) {
+        this.submissionVersion = submissionVersion;
+        this.draftVersion = draftVersion;
+        this.draftBatchVersion = draftBatchVersion;
+        return this;
+    }
+
+    public GradeSubmissionRequest(Double score, String feedback, Boolean publishAll, String action) {
+        this(score, feedback, publishAll);
+        this.action = action;
+    }
 
     public GradeSubmissionRequest(Double score, String feedback, Boolean publishAll) {
         this.score = score;

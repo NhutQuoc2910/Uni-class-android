@@ -25,6 +25,14 @@ public class ClassStatisticsResponse {
 
     @SerializedName("attendanceRate")
     private int attendanceRate;
+    @SerializedName("plannedSessions") private int plannedSessions;
+    @SerializedName("completedAttendanceSessions") private int completedAttendanceSessions;
+    @SerializedName("recordedAttendanceCount") private int recordedAttendanceCount;
+    @SerializedName("scoredCount") private int scoredCount;
+    public int getPlannedSessions() { return plannedSessions; }
+    public int getCompletedAttendanceSessions() { return completedAttendanceSessions; }
+    public int getRecordedAttendanceCount() { return recordedAttendanceCount; }
+    public int getScoredCount() { return scoredCount; }
 
     @SerializedName("warningAbsentCount")
     private int warningAbsentCount;

@@ -28,6 +28,13 @@ public final class RealtimeNotificationPoller {
     private final NotificationSubscription subscription;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable poll = this::refresh;
+    private final boolean student;
+    private java.util.function.IntConsumer badgeListener;
+    private Runnable feedListener;
+    private String feedFingerprint = "";
+    public void setBadgeListener(java.util.function.IntConsumer listener) { badgeListener = listener; }
+    public void setFeedListener(Runnable listener) { feedListener = listener; }
+    public void refreshNow() { refresh(); }
 
     private String activeToken;
     private String userScope;
@@ -35,10 +42,11 @@ public final class RealtimeNotificationPoller {
     private boolean refreshPending;
 
     public RealtimeNotificationPoller(@NonNull Context context, boolean student) {
+        this.student = student;
         appContext = context.getApplicationContext();
         session = SessionManager.getInstance(appContext);
         alerts = new NotificationAlerts(appContext);
-        subscription = student ? new NotificationSubscription(handler, session::getToken, this::refresh) : null;
+        subscription = new NotificationSubscription(handler, session::getToken, this::refresh);
     }
 
     public void start() {
@@ -78,7 +86,16 @@ public final class RealtimeNotificationPoller {
                 if (call != inFlight || !hasCurrentSession()) return;
                 ApiResponse<List<NotificationItemResponse>> body = response.body();
                 if (response.isSuccessful() && body != null && body.isSuccess() && body.getData() != null) {
-                    alerts.publish(userScope, body.getData());
+                    List<NotificationItemResponse> items = new java.util.ArrayList<>(body.getData());
+                    if (!student) items.removeIf(item -> "GRADE".equalsIgnoreCase(item.getCategory()));
+                    for (NotificationItemResponse item : items) NotificationReadState.apply(appContext, item);
+                    if (badgeListener != null) badgeListener.accept((int) items.stream().filter(NotificationItemResponse::isUnread).count());
+                    String fingerprint = new com.google.gson.Gson().toJson(items);
+                    if (!fingerprint.equals(feedFingerprint)) {
+                        feedFingerprint = fingerprint;
+                        if (feedListener != null) feedListener.run();
+                    }
+                    alerts.publish(userScope, items);
                 }
                 scheduleNextPoll();
             }

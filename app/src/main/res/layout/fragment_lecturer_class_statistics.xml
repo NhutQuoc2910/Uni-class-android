@@ -106,24 +106,32 @@
                                 android:background="@drawable/bg_unified_bento_stat"
                                 android:gravity="center"
                                 android:orientation="vertical"
-                                android:paddingVertical="12dp">
+                                android:paddingVertical="10dp">
 
                                 <TextView
                                     android:id="@+id/tvOverallAttendanceRate"
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="match_parent"
+                                    android:gravity="center"
+                                    android:maxLines="1"
+                                    android:paddingHorizontal="2dp"
+                                    app:autoSizeTextType="uniform"
+                                    app:autoSizeMinTextSize="12sp"
+                                    app:autoSizeMaxTextSize="16sp"
                                     android:layout_height="wrap_content"
                                     android:textColor="#FFFFFF"
-                                    android:textSize="22sp"
+                                    android:textSize="16sp"
                                     android:textStyle="bold"
                                     tools:text="88%" />
 
                                 <TextView
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:text="@string/stat_attendance_rate"
                                     android:textColor="#9BA8AB"
-                                    android:textSize="12sp" />
+                                    android:gravity="center"
+                                    android:paddingHorizontal="3dp"
+                                    android:textSize="11sp" />
                             </LinearLayout>
 
                             <!-- Metric 2: Vắng > 20% -->
@@ -135,24 +143,32 @@
                                 android:background="@drawable/bg_unified_bento_stat"
                                 android:gravity="center"
                                 android:orientation="vertical"
-                                android:paddingVertical="12dp">
+                                android:paddingVertical="10dp">
 
                                 <TextView
                                     android:id="@+id/tvWarningAbsentCount"
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="match_parent"
+                                    android:gravity="center"
+                                    android:maxLines="1"
+                                    android:paddingHorizontal="2dp"
+                                    app:autoSizeTextType="uniform"
+                                    app:autoSizeMinTextSize="12sp"
+                                    app:autoSizeMaxTextSize="16sp"
                                     android:layout_height="wrap_content"
                                     android:textColor="#C5BAC4"
-                                    android:textSize="22sp"
+                                    android:textSize="16sp"
                                     android:textStyle="bold"
                                     tools:text="3 SV" />
 
                                 <TextView
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:text="@string/stat_warning_absent"
                                     android:textColor="#9BA8AB"
-                                    android:textSize="12sp" />
+                                    android:gravity="center"
+                                    android:paddingHorizontal="3dp"
+                                    android:textSize="11sp" />
                             </LinearLayout>
 
                             <!-- Metric 3: Điểm TB -->
@@ -164,24 +180,32 @@
                                 android:background="@drawable/bg_unified_bento_stat"
                                 android:gravity="center"
                                 android:orientation="vertical"
-                                android:paddingVertical="12dp">
+                                android:paddingVertical="10dp">
 
                                 <TextView
                                     android:id="@+id/tvAverageScore"
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="match_parent"
+                                    android:gravity="center"
+                                    android:maxLines="1"
+                                    android:paddingHorizontal="2dp"
+                                    app:autoSizeTextType="uniform"
+                                    app:autoSizeMinTextSize="12sp"
+                                    app:autoSizeMaxTextSize="16sp"
                                     android:layout_height="wrap_content"
                                     android:textColor="#FFFFFF"
-                                    android:textSize="22sp"
+                                    android:textSize="16sp"
                                     android:textStyle="bold"
                                     tools:text="7.8" />
 
                                 <TextView
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:text="@string/stat_average_score"
                                     android:textColor="#9BA8AB"
-                                    android:textSize="12sp" />
+                                    android:gravity="center"
+                                    android:paddingHorizontal="3dp"
+                                    android:textSize="11sp" />
                             </LinearLayout>
                         </LinearLayout>
                     </LinearLayout>
@@ -214,7 +238,7 @@
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_weight="1"
-                                    android:text="Tiến độ chuyên cần toàn khóa"
+                                    android:text="Tiến độ điểm danh toàn khóa"
                                     android:textColor="@color/uc_text_primary"
                                     android:textSize="14sp"
                                     android:textStyle="bold" />
@@ -297,7 +321,8 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
-                                android:text="Quy chế đào tạo: Sinh viên vắng quá 20% tổng số buổi sẽ không đủ điều kiện dự thi cuối kỳ."
+                                android:id="@+id/tvAttendancePolicy"
+                                android:text="Ngưỡng cảnh báo tham khảo: vắng quá 20% tổng số buổi."
                                 android:textColor="@color/uc_text_secondary"
                                 android:textSize="12sp" />
 

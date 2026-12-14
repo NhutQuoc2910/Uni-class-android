@@ -175,7 +175,8 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
             if (binding.btnToggleRead != null) {
                 if (toggleReadClickListener != null) {
                     binding.btnToggleRead.setVisibility(View.VISIBLE);
-                    binding.btnToggleRead.setText(isUnread ? "Đã đọc ✓" : "Chưa đọc");
+                    binding.btnToggleRead.setText(isUnread ? "Chưa đọc" : "Đã đọc ✓");
+                    binding.btnToggleRead.setContentDescription(isUnread ? "Đánh dấu đã đọc" : "Đánh dấu chưa đọc");
                     binding.btnToggleRead.setOnClickListener(v -> toggleReadClickListener.onToggleReadClick(item));
                 } else {
                     binding.btnToggleRead.setVisibility(View.GONE);

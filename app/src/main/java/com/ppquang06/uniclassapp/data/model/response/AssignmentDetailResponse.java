@@ -30,6 +30,10 @@ public class AssignmentDetailResponse {
 
     @SerializedName("attachmentUrl")
     private String attachmentUrl;
+    private String attachmentFileName;
+    private String submittedFileName;
+    public String getAttachmentFileName() { return attachmentFileName; }
+    public String getSubmittedFileName() { return submittedFileName; }
 
     @SerializedName("submitted")
     private boolean submitted;

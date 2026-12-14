@@ -96,10 +96,11 @@ public final class StoredFileDownloader {
         HttpUrl api = HttpUrl.get(Constants.BASE_URL);
         HttpUrl file = HttpUrl.parse(UriFileMultipartHelper.resolveFullFileUrl(fileUrl, api.toString()));
         File directory = new File(context.getCacheDir(), CACHE_DIRECTORY);
-        File downloaded = download(ApiClient.getStorageClient(context), api, file, directory);
+        String[] displayName = new String[1];
+        File downloaded = download(ApiClient.getStorageClient(context), api, file, directory, displayName);
         String authority = context.getPackageName() + ".storagefiles";
         try {
-            return FileProvider.getUriForFile(context, authority, downloaded, file.pathSegments().get(5));
+            return FileProvider.getUriForFile(context, authority, downloaded, displayName[0] == null ? file.pathSegments().get(5) : displayName[0]);
         } catch (IllegalArgumentException e) {
             deleteCacheFile(downloaded);
             throw e;
@@ -109,6 +110,11 @@ public final class StoredFileDownloader {
     @WorkerThread
     static File download(Call.Factory authenticatedClient, HttpUrl api, @Nullable HttpUrl file, File directory)
             throws IOException {
+        return download(authenticatedClient, api, file, directory, null);
+    }
+
+    private static File download(Call.Factory authenticatedClient, HttpUrl api, @Nullable HttpUrl file,
+                                 File directory, @Nullable String[] displayName) throws IOException {
         if (file == null || !isStoredFile(api, file)) {
             throw new IllegalArgumentException("Expected a same-origin storage URL");
         }
@@ -123,6 +129,7 @@ public final class StoredFileDownloader {
                 throw new IOException("Could not cache the downloaded file");
             }
             String filename = file.pathSegments().get(5);
+            if (displayName != null) displayName[0] = originalDisplayName(response.header("Content-Disposition"), filename);
             int dot = filename.lastIndexOf('.');
             String suffix = dot >= 0 ? filename.substring(dot) : "";
             if (!suffix.matches("\\.[A-Za-z0-9]{1,16}")) suffix = ".bin";
@@ -138,6 +145,18 @@ public final class StoredFileDownloader {
                 throw e;
             }
         }
+    }
+
+    static String originalDisplayName(@Nullable String header, String fallback) {
+        if (header == null) return fallback;
+        java.util.regex.Matcher encoded = java.util.regex.Pattern.compile("(?i)(?:^|;)\\s*filename\\*=UTF-8''([^;]+)").matcher(header);
+        if (!encoded.find()) return fallback;
+        try {
+            String name = java.net.URLDecoder.decode(encoded.group(1).replace("+", "%2B"), "UTF-8");
+            if (name.isBlank() || name.equals(".") || name.equals("..") || name.contains("/") || name.contains("\\")
+                    || name.chars().anyMatch(Character::isISOControl)) return fallback;
+            return name;
+        } catch (Exception invalid) { return fallback; }
     }
 
     public static void cleanExpired(Context context) {

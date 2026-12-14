@@ -322,7 +322,7 @@ public final class UriFileMultipartHelper {
     ) throws IOException {
         String rawFileName = getFileName(context, uri);
         String mimeType = getMimeType(context, uri);
-        String fileName = ensureFileExtension(rawFileName, mimeType);
+        String fileName = rawFileName;
         byte[] bytes = readBytesFromUri(context, uri);
 
         MediaType mediaType = MediaType.parse(mimeType);

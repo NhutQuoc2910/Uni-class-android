@@ -248,7 +248,7 @@ public class LecturerCreateAssignmentFragment extends Fragment {
                     if (uploaded) {
                         attachmentUrl = data.getFileUrl();
                         String serverName = data.getFileName() == null ? "" : data.getFileName().trim();
-                        attachmentName = serverName.isEmpty() ? lastPickedFileName : serverName;
+                        attachmentName = lastPickedFileName.isEmpty() ? serverName : lastPickedFileName;
                         if (attachmentName.isEmpty()) attachmentName = getString(R.string.assignment_attachment_file);
                         showAttachmentLink = false;
                         binding.etAttachmentUrl.setText("");
