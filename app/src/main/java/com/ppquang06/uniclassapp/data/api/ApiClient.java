@@ -89,7 +89,7 @@ public class ApiClient {
             Retrofit base = getRetrofit(context);
             OkHttpClient.Builder client = ((OkHttpClient) base.callFactory()).newBuilder();
             client.interceptors().removeIf(interceptor -> interceptor instanceof AuthInterceptor);
-            client.addInterceptor(new AuthInterceptor(context, auth));
+            client.interceptors().add(0, new AuthInterceptor(context, auth));
             cacheApi = base.newBuilder().client(client.build()).build().create(UserClassApiService.class);
             cacheAuth = auth;
         }

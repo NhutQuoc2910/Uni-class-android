@@ -1,74 +1,185 @@
 package com.ppquang06.uniclassapp.utils;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+
+import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.api.ApiClient;
+import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
+import com.ppquang06.uniclassapp.utils.SessionManager.AuthSnapshot;
+
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
-/** UI overlays are scoped to the account; a durable mutation is serialized per notification. */
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
+/** Optimistic notification state on the main thread, for one authenticated session at a time. */
 public final class NotificationReadState {
-    private static final Map<String, Boolean> IN_FLIGHT = new HashMap<>();
-    private static String scope(Context c) {
-        var user = SessionManager.getInstance(c).getUser();
-        return user == null ? "unknown" : String.valueOf(user.getId());
-    }
-    private static SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences("notification_read_" + scope(c), Context.MODE_PRIVATE);
-    }
-    private static void changed(Context c) {
-        c.sendBroadcast(new android.content.Intent("com.ppquang06.uniclassapp.NOTIFICATION_CHANGED").setPackage(c.getPackageName()));
-    }
-    public static void apply(Context c, NotificationItemResponse item) {
-        if (item == null || item.getId() == null) return;
-        SharedPreferences p = prefs(c);
-        String id = item.getId();
-        if (!p.contains(id)) return;
-        boolean target = p.getBoolean(id, item.isUnread());
-        // Keep the pending value until a server feed confirms it. Legacy items are local-only.
-        if (id.startsWith("evt-") && !IN_FLIGHT.containsKey(scope(c) + ":" + id)
-                && p.getBoolean(id + ":accepted", false) && item.isUnread() == target) {
-            p.edit().remove(id).remove(id + ":accepted").apply();
+    public static final String ACTION_CHANGED = "com.ppquang06.uniclassapp.NOTIFICATION_CHANGED";
+
+    private static final Sessions SESSIONS = new Sessions();
+
+    private NotificationReadState() {}
+
+    public static final class Feed {
+        private final AuthSnapshot auth;
+        private final Writes writes;
+        private final long revision;
+
+        private Feed(AuthSnapshot auth, Writes writes) {
+            this.auth = auth;
+            this.writes = writes;
+            this.revision = writes.revision();
         }
-        item.setUnread(target);
-        if (id.startsWith("evt-") && p.contains(id) && !p.getBoolean(id + ":accepted", false))
-            send(c.getApplicationContext(), p, scope(c), id);
+
+        public boolean isCurrentSession(Context context) {
+            return SessionManager.getInstance(context).isCurrent(auth);
+        }
+
+        public boolean apply(Context context, List<NotificationItemResponse> items) {
+            if (!isCurrentSession(context) || !writes.accepts(revision)) return false;
+            for (NotificationItemResponse item : items) {
+                if (item == null || item.getId() == null) continue;
+                if (isDurable(item.getId())) {
+                    Boolean pending = writes.overlay(item.getId());
+                    if (pending != null) item.setUnread(pending);
+                } else {
+                    applyLegacy(context, item);
+                }
+            }
+            return true;
+        }
     }
+
+    public static Feed beginFeed(Context context) {
+        AuthSnapshot auth = SessionManager.getInstance(context).captureAuth();
+        return new Feed(auth, SESSIONS.forSession(auth));
+    }
+
+    public static void applyLegacy(Context context, NotificationItemResponse item) {
+        if (item == null || item.getId() == null || isDurable(item.getId())) return;
+        String account = SessionManager.getInstance(context).captureAuth().userId;
+        if (account != null) {
+            item.setUnread(preferences(context, account).getBoolean(item.getId(), item.isUnread()));
+        }
+    }
+
     public static void save(Context context, NotificationItemResponse item) {
         if (item == null || item.getId() == null) return;
-        Context c = context.getApplicationContext();
-        String id = item.getId(), user = scope(c);
-        SharedPreferences p = prefs(c);
-        p.edit().putBoolean(id, item.isUnread()).remove(id + ":accepted").apply();
-        if (id.startsWith("evt-")) send(c, p, user, id);
-        changed(c);
+        Context app = context.getApplicationContext();
+        AuthSnapshot auth = SessionManager.getInstance(app).captureAuth();
+        if (auth.userId == null || auth.token == null) return;
+
+        String id = item.getId();
+        if (isDurable(id)) {
+            Writes writes = SESSIONS.forSession(auth);
+            writes.choose(id, item.isUnread());
+            send(app, auth, writes, id);
+        } else {
+            preferences(app, auth.userId).edit().putBoolean(id, item.isUnread()).apply();
+        }
+        changed(app);
     }
-    private static void send(Context c, SharedPreferences p, String user, String id) {
-        String key = user + ":" + id;
-        if (!user.equals(scope(c)) || IN_FLIGHT.containsKey(key) || !p.contains(id)) return;
-        boolean unread = p.getBoolean(id, true);
-        IN_FLIGHT.put(key, unread);
-        com.ppquang06.uniclassapp.data.api.ApiClient.getUserClassApiService(c).markNotificationRead(id, unread)
-                .enqueue(new retrofit2.Callback<com.ppquang06.uniclassapp.data.model.ApiResponse<Boolean>>() {
-            @Override public void onResponse(retrofit2.Call<com.ppquang06.uniclassapp.data.model.ApiResponse<Boolean>> call,
-                    retrofit2.Response<com.ppquang06.uniclassapp.data.model.ApiResponse<Boolean>> response) {
-                finish(response.isSuccessful() && response.body() != null && response.body().isSuccess()
-                        && Boolean.TRUE.equals(response.body().getData()));
+
+    private static void send(Context app, AuthSnapshot auth, Writes writes, String id) {
+        if (!SessionManager.getInstance(app).isCurrent(auth)) return;
+        Boolean unread = writes.take(id);
+        if (unread == null) return;
+
+        ApiClient.getScopedUserClassApiService(app, auth).markNotificationRead(id, unread)
+                .enqueue(new Callback<ApiResponse<Boolean>>() {
+                    @Override
+                    public void onResponse(@NonNull Call<ApiResponse<Boolean>> call,
+                                           @NonNull Response<ApiResponse<Boolean>> response) {
+                        ApiResponse<Boolean> body = response.body();
+                        finish(response.isSuccessful() && body != null && body.isSuccess()
+                                && Boolean.TRUE.equals(body.getData()));
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<ApiResponse<Boolean>> call, @NonNull Throwable error) {
+                        finish(false);
+                    }
+
+                    private void finish(boolean accepted) {
+                        if (!SessionManager.getInstance(app).isCurrent(auth)) return;
+                        if (writes.finish(id, unread, accepted)) {
+                            Toast.makeText(app, R.string.error_notification_read_sync, Toast.LENGTH_SHORT).show();
+                        }
+                        send(app, auth, writes, id);
+                        changed(app);
+                    }
+                });
+    }
+
+    private static SharedPreferences preferences(Context context, String userId) {
+        return context.getSharedPreferences("notification_read_" + userId, Context.MODE_PRIVATE);
+    }
+
+    private static boolean isDurable(String id) {
+        return id.startsWith("evt-");
+    }
+
+    private static void changed(Context app) {
+        app.sendBroadcast(new Intent(ACTION_CHANGED).setPackage(app.getPackageName()));
+    }
+
+    static final class Sessions {
+        private Object auth;
+        private Writes writes;
+
+        Writes forSession(Object expected) {
+            if (writes == null || auth != expected) {
+                auth = expected;
+                writes = new Writes();
             }
-            @Override public void onFailure(retrofit2.Call<com.ppquang06.uniclassapp.data.model.ApiResponse<Boolean>> call, Throwable t) { finish(false); }
-            private void finish(boolean ok) {
-                IN_FLIGHT.remove(key);
-                if (!user.equals(scope(c))) return;
-                if (p.contains(id) && p.getBoolean(id, !unread) != unread) {
-                    send(c, p, user, id);
-                } else if (ok) {
-                    p.edit().putBoolean(id + ":accepted", true).apply();
-                } else {
-                    p.edit().remove(id).remove(id + ":accepted").apply();
-                    android.widget.Toast.makeText(c, "Không đồng bộ được trạng thái thông báo. Vui lòng thử lại.", android.widget.Toast.LENGTH_SHORT).show();
-                }
-                changed(c);
-            }
-        });
+            return writes;
+        }
+    }
+
+    static final class Writes {
+        private final Map<String, Boolean> desired = new HashMap<>();
+        private final Map<String, Boolean> inFlight = new HashMap<>();
+        private long revision;
+
+        void choose(String id, boolean unread) {
+            desired.put(id, unread);
+        }
+
+        Boolean take(String id) {
+            Boolean next = desired.get(id);
+            if (next == null || inFlight.containsKey(id)) return null;
+            inFlight.put(id, next);
+            return next;
+        }
+
+        boolean finish(String id, boolean sent, boolean accepted) {
+            inFlight.remove(id);
+            // A response to a GET that started before this write resolved can carry the old value.
+            revision++;
+            if (!Boolean.valueOf(sent).equals(desired.get(id))) return false;
+            desired.remove(id);
+            return !accepted;
+        }
+
+        Boolean overlay(String id) {
+            return desired.get(id);
+        }
+
+        long revision() {
+            return revision;
+        }
+
+        boolean accepts(long feedRevision) {
+            return feedRevision == revision;
+        }
     }
 }

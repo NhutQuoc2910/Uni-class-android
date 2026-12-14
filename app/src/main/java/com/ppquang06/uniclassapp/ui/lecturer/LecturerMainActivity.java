@@ -21,6 +21,7 @@ import androidx.navigation.ui.NavigationUI;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.ui.common.notifications.SystemNotificationNavigation;
 import com.ppquang06.uniclassapp.databinding.ActivityLecturerMainBinding;
+import com.ppquang06.uniclassapp.utils.NotificationReadState;
 import com.ppquang06.uniclassapp.utils.RealtimeNotificationPoller;
 import com.ppquang06.uniclassapp.utils.RoleRouter;
 import com.ppquang06.uniclassapp.utils.ThemeHelper;
@@ -81,7 +82,7 @@ public class LecturerMainActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         if (notificationPoller != null) {
-            ContextCompat.registerReceiver(this, readReceiver, new android.content.IntentFilter("com.ppquang06.uniclassapp.NOTIFICATION_CHANGED"), ContextCompat.RECEIVER_NOT_EXPORTED);
+            ContextCompat.registerReceiver(this, readReceiver, new android.content.IntentFilter(NotificationReadState.ACTION_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED);
             readReceiverRegistered = true;
             notificationPoller.start();
         }

@@ -63,7 +63,7 @@ public class StudentGradesFragment extends Fragment {
     }
 
     private void setupTopAppBar() {
-        binding.topAppBar.tvTitle.setText("Bảng điểm & Nhận xét");
+        binding.topAppBar.tvTitle.setText(R.string.grades_screen_title);
         binding.topAppBar.ivBack.setVisibility(View.VISIBLE);
         binding.topAppBar.ivBack.setOnClickListener(v -> {
             try {
@@ -83,6 +83,13 @@ public class StudentGradesFragment extends Fragment {
     private void setupListeners() {
         binding.swipeRefresh.setColorSchemeResources(R.color.color_primary);
         binding.swipeRefresh.setOnRefreshListener(this::loadGradesData);
+        binding.btnRetryGrades.setOnClickListener(v -> loadGradesData());
+    }
+
+    private void showLoadError(String message) {
+        binding.tvGradesLoadError.setText(message);
+        binding.tvGradesLoadError.setVisibility(View.VISIBLE);
+        binding.btnRetryGrades.setVisibility(View.VISIBLE);
     }
 
     private void observeViewModel() {
@@ -90,20 +97,18 @@ public class StudentGradesFragment extends Fragment {
             if (state == null || binding == null) return;
             switch (state.getStatus()) {
                 case LOADING:
+                    binding.tvGradesLoadError.setVisibility(View.GONE);
+                    binding.btnRetryGrades.setVisibility(View.GONE);
                     binding.swipeRefresh.setRefreshing(true);
                     break;
                 case SUCCESS:
                     binding.swipeRefresh.setRefreshing(false);
-                    if (state.getData() != null) {
-                        bindData(state.getData());
-                    }
+                    if (state.getData() != null) bindData(state.getData());
+                    else showLoadError(getString(R.string.error_grades_load));
                     break;
                 case ERROR:
                     binding.swipeRefresh.setRefreshing(false);
-                    String msg = state.getMessage() != null ? state.getMessage() : "Không thể tải bảng điểm";
-                    if (getContext() != null) {
-                        Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
-                    }
+                    showLoadError(state.getMessage() == null ? getString(R.string.error_grades_load) : state.getMessage());
                     break;
                 case IDLE:
                     break;
@@ -116,13 +121,7 @@ public class StudentGradesFragment extends Fragment {
 
         if (classId == null || classId.trim().isEmpty()) {
             binding.swipeRefresh.setRefreshing(false);
-            Toast.makeText(requireContext(), "Mã lớp học không hợp lệ", Toast.LENGTH_SHORT).show();
-            ClassGradesResponse empty = new ClassGradesResponse();
-            empty.setClassId("");
-            empty.setClassCode(classCode);
-            empty.setClassName(className);
-            empty.setGrades(Collections.emptyList());
-            bindData(empty);
+            showLoadError(getString(R.string.error_grades_load));
             return;
         }
 
@@ -132,40 +131,18 @@ public class StudentGradesFragment extends Fragment {
     private void bindData(@NonNull ClassGradesResponse data) {
         if (binding == null || getContext() == null) return;
 
-        double avg = data.getAverageScore();
-        int gradedCount = data.getGradedCount();
-        int total = data.getTotalAssignments();
+        var grades = data.getGrades() == null ? Collections.<ClassGradesResponse.GradeItem>emptyList() : data.getGrades();
+        var publishedScores = grades.stream().map(ClassGradesResponse.GradeItem::getScore)
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toList());
+        int total = Math.max(data.getTotalAssignments(), grades.size());
+        var average = publishedScores.stream().mapToDouble(Double::doubleValue).average();
 
-        List<ClassGradesResponse.GradeItem> grades = data.getGrades();
-        if (grades != null && !grades.isEmpty()) {
-            if (total == 0) total = grades.size();
-            if (gradedCount == 0) {
-                int g = 0;
-                double sum = 0;
-                for (ClassGradesResponse.GradeItem item : grades) {
-                    if (item.getScore() != null) {
-                        g++;
-                        sum += item.getScore();
-                    }
-                }
-                gradedCount = g;
-                if (g > 0 && avg == 0.0) {
-                    avg = sum / g;
-                }
-            }
-        }
-
-        if (gradedCount > 0) {
-            binding.tvAverageScore.setText(formatAverageScore(avg));
-        } else {
-            binding.tvAverageScore.setText("-");
-        }
-
-        binding.tvGradingScale.setText("Thang 10");
-        binding.tvGradesOverviewTitle.setText("Điểm trung bình tích lũy");
-        binding.tvGradesOverviewDesc.setText(buildGradesOverviewDesc(total, gradedCount));
-
-        adapter.submitList(grades != null ? grades : Collections.emptyList());
+        binding.tvAverageScore.setText(average.isPresent() ? formatAverageScore(average.getAsDouble())
+                : getString(R.string.grades_unknown_average));
+        binding.tvGradingScale.setText(R.string.grades_scale);
+        binding.tvGradesOverviewTitle.setText(R.string.grades_published_average);
+        binding.tvGradesOverviewDesc.setText(getString(R.string.grades_overview_count, publishedScores.size(), total));
+        adapter.submitList(grades);
 
         boolean isEmpty = (grades == null || grades.isEmpty());
         binding.rvGrades.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
@@ -174,12 +151,6 @@ public class StudentGradesFragment extends Fragment {
 
     public static String formatAverageScore(double averageScore) {
         return String.format(Locale.getDefault(), "%.1f", averageScore);
-    }
-
-    public static String buildGradesOverviewDesc(int totalAssignments, int gradedCount) {
-        return String.format(Locale.getDefault(),
-                "Đã hoàn thành %d bài tập · %d bài đã có điểm",
-                totalAssignments, gradedCount);
     }
 
     @Override

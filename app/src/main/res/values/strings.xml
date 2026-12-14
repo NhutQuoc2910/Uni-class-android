@@ -707,4 +707,21 @@
     <string name="notification_channel_classes">Lớp học và thông báo</string>
     <string name="notification_channel_classes_description">Thông báo về bài tập, thông báo lớp học và tài liệu</string>
     <string name="notification_target_unavailable">Không thể mở nội dung thông báo này</string>
+    <string name="error_notification_feed">Không thể tải danh sách thông báo.</string>
+    <string name="error_notification_read_sync">Không đồng bộ được trạng thái thông báo. Vui lòng thử lại.</string>
+    <string name="grades_screen_title">Bảng điểm &amp; Nhận xét</string>
+    <string name="grades_published">Đã công bố</string>
+    <string name="grades_waiting">Đã nộp · Chờ chấm</string>
+    <string name="grades_not_submitted">Chưa nộp</string>
+    <string name="grades_status_with_time">%1$s · %2$s</string>
+    <string name="grades_overview_count">%1$d/%2$d bài đã có điểm</string>
+    <string name="grades_published_average">Điểm trung bình đã công bố</string>
+    <string name="grades_unknown_average">—</string>
+    <string name="grades_scale">Thang 10</string>
+    <string name="error_grades_load">Không thể tải bảng điểm.</string>
+    <string name="grading_review_refreshing">Đang tải lại bài nộp. Điểm và nhận xét bạn nhập đã được giữ.</string>
+    <string name="grading_review_updated">Đã tải lại dữ liệu. Hãy xem bài nộp và bản nháp hiện tại trước khi xác nhận lại.</string>
+    <string name="grading_review_load_failed">Không tải được bài nộp mới nhất. Thử lại để tiếp tục chấm.</string>
+    <string name="grading_drafts_unavailable">Máy chủ chưa hỗ trợ chấm điểm có phiên bản.</string>
+    <string name="grading_no_students">Không có sinh viên để chấm điểm.</string>
 </resources>

@@ -448,6 +448,24 @@
 
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/tvGradeReviewStatus"
+                style="@style/TextAppearance.EduLens.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_12"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/uc_text_primary"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRetryGradeData"
+                style="@style/Widget.EduLens.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/action_retry"
+                android:visibility="gone" />
+
             <ProgressBar
                 android:id="@+id/pbLoading"
                 android:layout_width="wrap_content"

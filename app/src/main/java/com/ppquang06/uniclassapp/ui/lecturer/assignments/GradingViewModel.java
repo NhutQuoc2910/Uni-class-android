@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.CreateAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
@@ -17,6 +18,7 @@ import com.ppquang06.uniclassapp.ui.common.UiState;
 
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
+import retrofit2.Call;
 
 /**
  * ViewModel managing lecturer assignment creation, attachment upload, submission list retrieval,
@@ -25,6 +27,11 @@ import okhttp3.RequestBody;
 public class GradingViewModel extends BaseViewModel {
 
     private final AssignmentRepository assignmentRepository;
+    private Call<ApiResponse<AssignmentSubmissionListResponse>> reviewCall;
+    final GradingEdits edits = new GradingEdits();
+    String gradingStudentId;
+    boolean publishesGrade;
+    boolean refreshAfterGradeError;
 
     private final MutableLiveData<UiState<ClassDetailResponse.ClassAssignmentItem>> createAssignmentState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<FileUploadResponse>> uploadFileState = new MutableLiveData<>(UiState.idle());
@@ -78,8 +85,10 @@ public class GradingViewModel extends BaseViewModel {
     }
 
     public void loadSubmissions(@NonNull String assignmentId) {
+        if (reviewCall != null) reviewCall.cancel();
+        reviewCall = assignmentRepository.getAssignmentSubmissions(assignmentId);
         executeCall(
-                assignmentRepository.getAssignmentSubmissions(assignmentId),
+                reviewCall,
                 submissionsState,
                 "Không thể tải danh sách bài nộp"
         );
@@ -88,6 +97,8 @@ public class GradingViewModel extends BaseViewModel {
     public void gradeSubmission(@NonNull String assignmentId,
                                 @NonNull String studentId,
                                 @NonNull GradeSubmissionRequest request) {
+        gradingStudentId = studentId;
+        publishesGrade = !"SAVE_DRAFT".equals(request.getAction());
         executeCall(
                 assignmentRepository.gradeSubmission(assignmentId, studentId, request),
                 gradeState,

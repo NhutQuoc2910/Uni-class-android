@@ -8,6 +8,7 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
@@ -49,6 +50,7 @@ import org.junit.runner.RunWith;
 import java.lang.reflect.Field;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
@@ -68,6 +70,9 @@ public class LecturerAssignmentDeviceTest {
     private static final String FIRST_SUBMISSION = "{\"studentId\":\"student1\",\"studentName\":\"" + STUDENT
             + "\",\"studentCode\":\"SV2602000\",\"submitted\":true,\"late\":false,"
             + "\"submittedAt\":\"2026-12-14T15:15:00Z\",\"fileUrl\":\"" + FILE_PATH + "\"}";
+    private static final String SECOND_SUBMISSION = "{\"studentId\":\"student2\",\"studentName\":\"Nguyễn Văn An\"}";
+    private final AtomicInteger submissionsRead = new AtomicInteger();
+    private final ArrayBlockingQueue<String> draftRequests = new ArrayBlockingQueue<>(3);
     private final Context context = ApplicationProvider.getApplicationContext();
     private final ArrayBlockingQueue<String> creationRequests = new ArrayBlockingQueue<>(1);
     private Field retrofitField;
@@ -92,9 +97,22 @@ public class LecturerAssignmentDeviceTest {
                     data = profile;
                     break;
                 case "/assignments/test-assignment/submissions":
-                    data = "{\"deadline\":\"2026-12-14T16:59:00Z\",\"totalStudents\":1,\"submittedCount\":1,"
-                            + "\"onTimeCount\":1,\"submissions\":[" + FIRST_SUBMISSION + "]}";
+                    int version = submissionsRead.incrementAndGet();
+                    String review = FIRST_SUBMISSION.substring(0, FIRST_SUBMISSION.length() - 1)
+                            + ",\"submissionVersion\":\"submission-" + version + "\",\"draftVersion\":\"draft-" + version + "\"}";
+                    data = "{\"deadline\":\"2026-12-14T16:59:00Z\",\"totalStudents\":2,\"submittedCount\":1,"
+                            + "\"draftActionsSupported\":true,\"onTimeCount\":1,\"submissions\":["
+                            + review + "," + SECOND_SUBMISSION + "]}";
                     break;
+                case "/assignments/test-assignment/submissions/student1/grade":
+                    Buffer grade = new Buffer();
+                    request.body().writeTo(grade);
+                    draftRequests.offer(grade.readUtf8());
+                    return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                            .code(409).message("Conflict")
+                            .body(ResponseBody.create(MediaType.get("application/json"),
+                                    "{\"success\":false,\"message\":\"Phiên bản đã thay đổi\"}"))
+                            .build();
                 case "/storage/upload":
                     data = "{\"fileUrl\":\"" + FILE_PATH + "\",\"fileName\":\"de-bai.pdf\"}";
                     break;
@@ -180,6 +198,43 @@ public class LecturerAssignmentDeviceTest {
     }
 
     @Test
+    public void gradingConflictPreservesEnteredValuesAndRetriesWithFreshVersions() throws Exception {
+        try (ActivityScenario<LecturerMainActivity> host = ActivityScenario.launch(LecturerMainActivity.class)) {
+            Bundle args = new Bundle();
+            args.putString("assignmentId", "test-assignment");
+            args.putString("submissionsJson", "[" + FIRST_SUBMISSION + "," + SECOND_SUBMISSION + "]");
+            host.onActivity(activity -> nav(activity).getNavController().navigate(R.id.nav_lecturer_grading, args));
+            long deadline = SystemClock.uptimeMillis() + 5000;
+            boolean[] sent = {false};
+            while (!sent[0]) {
+                assertTrue("Expected the form to load fresh versions", SystemClock.uptimeMillis() < deadline);
+                host.onActivity(activity -> {
+                    View save = activity.findViewById(R.id.btnSaveDraft);
+                    if (save == null || !save.isEnabled()) return;
+                    ((EditText) activity.findViewById(R.id.etScore)).setText("8,5");
+                    ((EditText) activity.findViewById(R.id.etFeedback)).setText("Nhận xét giữ lại");
+                    sent[0] = save.performClick();
+                });
+                if (!sent[0]) SystemClock.sleep(50);
+            }
+            String first = draftRequests.poll(5, TimeUnit.SECONDS);
+            assertNotNull(first);
+            assertEquals("submission-1", new JSONObject(first).getString("submissionVersion"));
+            awaitText(R.id.tvGradeReviewStatus, context.getString(R.string.grading_review_updated));
+            onView(withId(R.id.etScore)).check(matches(withText("8,5")));
+            onView(withId(R.id.etFeedback)).check(matches(withText("Nhận xét giữ lại")));
+            host.onActivity(activity -> assertTrue(activity.findViewById(R.id.btnSaveDraft).performClick()));
+            String retried = draftRequests.poll(5, TimeUnit.SECONDS);
+            assertNotNull(retried);
+            JSONObject payload = new JSONObject(retried);
+            assertEquals("submission-2", payload.getString("submissionVersion"));
+            assertEquals("draft-2", payload.getString("draftVersion"));
+            assertEquals(8.5, payload.getDouble("score"), 0.0);
+            assertEquals("Nhận xét giữ lại", payload.getString("feedback"));
+        }
+    }
+
+    @Test
     public void uploadedAttachmentDisplaysItsNameAndSendsTheSelectedDeadline() throws Exception {
         try (ActivityScenario<LecturerMainActivity> host = ActivityScenario.launch(LecturerMainActivity.class)) {
             Bundle args = new Bundle();
@@ -261,7 +316,7 @@ public class LecturerAssignmentDeviceTest {
         long deadline = SystemClock.uptimeMillis() + 5000;
         while (true) {
             try {
-                onView(withId(id)).check(matches(withText(text)));
+                onView(allOf(withId(id), withText(text))).check(matches(isDisplayed()));
                 return;
             } catch (NoMatchingViewException | AssertionError mismatch) {
                 if (SystemClock.uptimeMillis() >= deadline) throw mismatch;

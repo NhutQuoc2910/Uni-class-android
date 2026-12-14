@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.utils.NotificationReadState;
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 import com.ppquang06.uniclassapp.ui.common.notifications.SystemNotificationNavigation;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
@@ -41,7 +42,7 @@ public class StudentNotificationsFragment extends Fragment {
     @Override public void onStart() {
         super.onStart();
         android.content.IntentFilter filter = new android.content.IntentFilter("com.ppquang06.uniclassapp.NOTIFICATION_FEED");
-        filter.addAction("com.ppquang06.uniclassapp.NOTIFICATION_CHANGED");
+        filter.addAction(NotificationReadState.ACTION_CHANGED);
         androidx.core.content.ContextCompat.registerReceiver(requireContext(), feedReceiver,
                 filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
     }
@@ -102,7 +103,7 @@ public class StudentNotificationsFragment extends Fragment {
         notificationAdapter.setOnToggleReadClickListener(item -> {
             if (item != null) {
                 item.setUnread(!item.isUnread());
-                com.ppquang06.uniclassapp.utils.NotificationReadState.save(requireContext(), item);
+                NotificationReadState.save(requireContext(), item);
                 applyCurrentFilter();
             }
         });
@@ -114,7 +115,7 @@ public class StudentNotificationsFragment extends Fragment {
         if (item == null) return;
         if (item.isUnread()) {
             item.setUnread(false);
-            com.ppquang06.uniclassapp.utils.NotificationReadState.save(requireContext(), item);
+            NotificationReadState.save(requireContext(), item);
         }
         applyCurrentFilter();
         NotificationNavigation.open(this, false, item);
@@ -139,7 +140,7 @@ public class StudentNotificationsFragment extends Fragment {
             int marked = 0;
             for (NotificationItemResponse item : masterList) if (item.isUnread()) {
                 item.setUnread(false); marked++;
-                com.ppquang06.uniclassapp.utils.NotificationReadState.save(requireContext(), item);
+                NotificationReadState.save(requireContext(), item);
             }
             applyCurrentFilter();
             if (getContext() != null) {
@@ -165,14 +166,14 @@ public class StudentNotificationsFragment extends Fragment {
                     hasServerFeed = true;
                     masterList.clear();
                     masterList.addAll(state.getData());
-                    for (NotificationItemResponse item : masterList) com.ppquang06.uniclassapp.utils.NotificationReadState.apply(requireContext(), item);
                     hideLoading();
                     applyCurrentFilter();
                 } else {
                     homeViewModel.loadHomeSummary();
                 }
             } else if (state.isError()) {
-                homeViewModel.loadHomeSummary();
+                if (hasServerFeed) hideLoading();
+                else homeViewModel.loadHomeSummary();
             }
         });
 
@@ -186,7 +187,7 @@ public class StudentNotificationsFragment extends Fragment {
             if (state.getData() != null) {
                 List<AssignmentItem> assignments = state.getData().getDueSoonAssignments();
                 masterList.addAll(NotificationFilterHelper.synthesizeFromAssignments(assignments));
-                for (NotificationItemResponse item : masterList) com.ppquang06.uniclassapp.utils.NotificationReadState.apply(requireContext(), item);
+                for (NotificationItemResponse item : masterList) NotificationReadState.applyLegacy(requireContext(), item);
             }
             applyCurrentFilter();
         });

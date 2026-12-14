@@ -95,13 +95,18 @@ public class AttendanceHistoryAndGradesFlowTest {
     }
 
     @Test
-    public void averageScoreAndOverview_formatsCorrectly() {
+    public void averageScore_formatsCorrectly() {
         assertEquals("8.5", StudentGradesFragment.formatAverageScore(8.5));
         assertEquals("7.0", StudentGradesFragment.formatAverageScore(7.0));
         assertEquals("10.0", StudentGradesFragment.formatAverageScore(10.0));
 
-        String desc = StudentGradesFragment.buildGradesOverviewDesc(3, 2);
-        assertEquals("Đã hoàn thành 3 bài tập · 2 bài đã có điểm", desc);
+    }
+
+    @Test
+    public void directGradeAtZeroIsPublishedEvenWithoutASubmission() {
+        var directGrade = new ClassGradesResponse.GradeItem(
+                "direct", "Bài", null, false, 0.0, "Nhận xét", "GV", "GV");
+        assertEquals(R.string.grades_published, com.ppquang06.uniclassapp.ui.common.adapter.GradeAdapter.statusLabel(directGrade));
     }
 
     @Test

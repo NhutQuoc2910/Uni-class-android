@@ -6,6 +6,8 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.HomeSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.NotificationItemResponse;
@@ -14,7 +16,13 @@ import com.ppquang06.uniclassapp.data.model.response.TodayScheduleItem;
 import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 import com.ppquang06.uniclassapp.data.repository.UserRepository;
 
+import com.ppquang06.uniclassapp.utils.NotificationReadState;
+
 import java.util.List;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 /**
  * ViewModel managing home summary (with offline Room caching), today's schedule,
@@ -23,6 +31,7 @@ import java.util.List;
 public class HomeViewModel extends BaseViewModel {
 
     private final UserRepository userRepository;
+    private Call<ApiResponse<List<NotificationItemResponse>>> visibleFeed;
 
     private final MutableLiveData<UiState<HomeSummaryResponse>> homeSummaryState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<List<TodayScheduleItem>>> todayScheduleState = new MutableLiveData<>(UiState.idle());
@@ -104,7 +113,47 @@ public class HomeViewModel extends BaseViewModel {
     }
 
     private void loadNotifications(MutableLiveData<UiState<List<NotificationItemResponse>>> state) {
-        executeCall(userRepository.getNotifications(), state, "Không thể tải danh sách thông báo");
+        var started = NotificationReadState.beginFeed(getApplication());
+        var request = userRepository.getNotifications();
+        if (state == notificationsState) {
+            if (visibleFeed != null) visibleFeed.cancel();
+            visibleFeed = request;
+        }
+        getActiveCallsMutable().add(request);
+        var previous = state.getValue() == null ? null : state.getValue().getData();
+        dispatchState(state, UiState.loading(previous));
+        request.enqueue(new Callback<ApiResponse<List<NotificationItemResponse>>>() {
+            @Override
+            public void onResponse(@NonNull Call<ApiResponse<List<NotificationItemResponse>>> call,
+                                   @NonNull Response<ApiResponse<List<NotificationItemResponse>>> response) {
+                if (!complete()) return;
+                var body = response.body();
+                if (!response.isSuccessful() || body == null || !body.isSuccess() || body.getData() == null) {
+                    fail();
+                } else if (started.apply(getApplication(), body.getData())) {
+                    dispatchState(state, UiState.success(body.getData()));
+                } else {
+                    loadNotifications(state);
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ApiResponse<List<NotificationItemResponse>>> call,
+                                  @NonNull Throwable error) {
+                if (complete()) fail();
+            }
+
+            private boolean complete() {
+                getActiveCallsMutable().remove(request);
+                if (visibleFeed == request) visibleFeed = null;
+                return !request.isCanceled() && started.isCurrentSession(getApplication());
+            }
+
+            private void fail() {
+                dispatchState(state, UiState.error(getApplication().getString(R.string.error_notification_feed),
+                        0, previous));
+            }
+        });
     }
 
     public void loadCurrentUser() {

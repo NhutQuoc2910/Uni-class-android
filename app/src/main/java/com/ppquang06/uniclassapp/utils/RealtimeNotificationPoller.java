@@ -78,6 +78,7 @@ public final class RealtimeNotificationPoller {
             return;
         }
         handler.removeCallbacks(poll);
+        var started = NotificationReadState.beginFeed(appContext);
         inFlight = ApiClient.getUserClassApiService(appContext).getNotifications();
         inFlight.enqueue(new Callback<ApiResponse<List<NotificationItemResponse>>>() {
             @Override
@@ -87,8 +88,12 @@ public final class RealtimeNotificationPoller {
                 ApiResponse<List<NotificationItemResponse>> body = response.body();
                 if (response.isSuccessful() && body != null && body.isSuccess() && body.getData() != null) {
                     List<NotificationItemResponse> items = new java.util.ArrayList<>(body.getData());
-                    if (!student) items.removeIf(item -> "GRADE".equalsIgnoreCase(item.getCategory()));
-                    for (NotificationItemResponse item : items) NotificationReadState.apply(appContext, item);
+                    items.removeIf(item -> item == null || (!student && "GRADE".equalsIgnoreCase(item.getCategory())));
+                    if (!started.apply(appContext, items)) {
+                        refreshPending = true;
+                        scheduleNextPoll();
+                        return;
+                    }
                     if (badgeListener != null) badgeListener.accept((int) items.stream().filter(NotificationItemResponse::isUnread).count());
                     String fingerprint = new com.google.gson.Gson().toJson(items);
                     if (!fingerprint.equals(feedFingerprint)) {

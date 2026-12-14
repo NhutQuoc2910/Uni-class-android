@@ -39,6 +39,10 @@ public class GradeSubmissionRequest {
         this.publishAll = publishAll;
     }
 
+    public String getAction() {
+        return action;
+    }
+
     public Double getScore() {
         return score;
     }

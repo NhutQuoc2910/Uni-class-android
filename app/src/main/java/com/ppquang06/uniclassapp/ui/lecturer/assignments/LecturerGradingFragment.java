@@ -45,7 +45,8 @@ public class LecturerGradingFragment extends Fragment {
 
     private List<SubmissionItem> submissions = new ArrayList<>();
     private int currentIndex = 0;
-    private boolean isLastActionPublish = false;
+    private String renderedScore = "";
+    private String renderedFeedback = "";
     private boolean draftActionsSupported;
 
     @Nullable
@@ -61,6 +62,8 @@ public class LecturerGradingFragment extends Fragment {
 
         viewModel = new ViewModelProvider(this).get(GradingViewModel.class);
 
+        String lastStudent = submissions.isEmpty() ? null : submissions.get(currentIndex).getStudentId();
+        submissions.clear();
         parseArguments();
         if (submissions.isEmpty()) {
             Toast.makeText(requireContext(), "Không có bài nộp nào để chấm", Toast.LENGTH_SHORT).show();
@@ -68,15 +71,17 @@ public class LecturerGradingFragment extends Fragment {
             return;
         }
 
+        String restoredStudent = savedInstanceState == null ? lastStudent : savedInstanceState.getString("gradingStudent");
+        currentIndex = indexOfStudent(submissions, restoredStudent, currentIndex);
         setupTopBar();
         setupQuickScoreChips();
         setupStudentSwitcher();
         setupActionButtons();
-        observeViewModel();
-
         displayStudent(currentIndex);
         setGradeActionsEnabled(false);
-        viewModel.loadSubmissions(assignmentId);
+        observeViewModel();
+        UiState<AssignmentSubmissionListResponse> write = viewModel.getGradeState().getValue();
+        if (write == null || !write.isLoading()) viewModel.loadSubmissions(assignmentId);
     }
 
     private void parseArguments() {
@@ -148,6 +153,7 @@ public class LecturerGradingFragment extends Fragment {
         binding.btnPublishGrade.getLayoutParams().height = actionHeight;
         binding.btnPrevStudent.setOnClickListener(v -> {
             if (currentIndex > 0) {
+                rememberInputs(false);
                 currentIndex--;
                 displayStudent(currentIndex);
             }
@@ -155,6 +161,7 @@ public class LecturerGradingFragment extends Fragment {
 
         binding.btnNextStudent.setOnClickListener(v -> {
             if (currentIndex < submissions.size() - 1) {
+                rememberInputs(false);
                 currentIndex++;
                 displayStudent(currentIndex);
             }
@@ -174,67 +181,103 @@ public class LecturerGradingFragment extends Fragment {
         binding.btnOpenFile.setOnClickListener(v -> openSubmittedFile());
         binding.btnSaveDraft.setOnClickListener(v -> saveDraftGrade());
         binding.btnPublishGrade.setOnClickListener(v -> showPublishGradeDialog());
+        binding.btnRetryGradeData.setOnClickListener(v -> {
+            rememberInputs(false);
+            viewModel.loadSubmissions(assignmentId);
+        });
+    }
+
+    private void showReviewMessage(int message, boolean retry) {
+        binding.tvGradeReviewStatus.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+        if (message != 0) binding.tvGradeReviewStatus.setText(message);
+        binding.btnRetryGradeData.setVisibility(retry ? View.VISIBLE : View.GONE);
     }
 
     private void observeViewModel() {
         viewModel.getSubmissionsState().observe(getViewLifecycleOwner(), state -> {
             if (state == null || binding == null || state.isIdle()) return;
-            if (state.isLoading()) { setGradeActionsEnabled(false); return; }
-            if (state.isSuccess() && state.getData() != null) {
-                draftActionsSupported = state.getData().isDraftActionsSupported();
-                if (state.getData().getSubmissions() != null) {
-                    String selected = submissions.isEmpty() ? studentId : submissions.get(currentIndex).getStudentId();
-                    List<SubmissionItem> updated = new ArrayList<>(state.getData().getSubmissions());
-                    submissions = updated;
-                    currentIndex = 0;
-                    for (int i = 0; i < updated.size(); i++) if (java.util.Objects.equals(selected, updated.get(i).getStudentId())) currentIndex = i;
-                    if (!updated.isEmpty()) displayStudent(currentIndex);
-                    else draftActionsSupported = false;
-                }
-            } else { draftActionsSupported = false; }
-            setGradeActionsEnabled(true);
-            if (!draftActionsSupported) Toast.makeText(requireContext(),
-                    "Backend chưa hỗ trợ lưu nháp an toàn hoặc không tải được dữ liệu. Hãy cập nhật Backend và mở lại bài chấm.", Toast.LENGTH_LONG).show();
+            binding.pbLoading.setVisibility(state.isLoading() ? View.VISIBLE : View.GONE);
+            if (state.isLoading()) {
+                setGradeActionsEnabled(false);
+                return;
+            }
+            if (!state.isSuccess() || state.getData() == null || state.getData().getSubmissions() == null) {
+                draftActionsSupported = false;
+                showReviewMessage(R.string.grading_review_load_failed, true);
+            } else {
+                applySubmissions(state.getData());
+                if (submissions.isEmpty()) showReviewMessage(R.string.grading_no_students, false);
+                else if (!draftActionsSupported) showReviewMessage(R.string.grading_drafts_unavailable, true);
+                else if (viewModel.refreshAfterGradeError) showReviewMessage(R.string.grading_review_updated, false);
+                else showReviewMessage(0, false);
+            }
+            var write = viewModel.getGradeState().getValue();
+            setGradeActionsEnabled(write == null || !write.isLoading());
         });
         viewModel.getGradeState().observe(getViewLifecycleOwner(), state -> {
-            if (state == null || binding == null) return;
-            switch (state.getStatus()) {
-                case LOADING:
-                    binding.pbLoading.setVisibility(View.VISIBLE);
-                    setGradeActionsEnabled(false);
-                    break;
-                case SUCCESS:
-                    binding.pbLoading.setVisibility(View.GONE);
-                    if (state.getData() != null && state.getData().getSubmissions() != null) {
-                        String selected = submissions.isEmpty() ? studentId : submissions.get(currentIndex).getStudentId();
-                        submissions = new ArrayList<>(state.getData().getSubmissions());
-                        currentIndex = 0;
-                        for (int i = 0; i < submissions.size(); i++) if (java.util.Objects.equals(selected, submissions.get(i).getStudentId())) currentIndex = i;
-                        if (!submissions.isEmpty()) displayStudent(currentIndex);
-                        else draftActionsSupported = false;
-                    }
-                    setGradeActionsEnabled(true);
-                    viewModel.resetGradeState();
-                    if (isLastActionPublish) {
-                        onGradePublishedSuccess();
-                    } else {
-                        Toast.makeText(requireContext(), R.string.toast_draft_saved, Toast.LENGTH_SHORT).show();
-                    }
-                    break;
-                case ERROR:
-                    binding.pbLoading.setVisibility(View.GONE);
-                    setGradeActionsEnabled(true);
-                    String msg = (state.getMessage() != null && !state.getMessage().trim().isEmpty())
-                            ? state.getMessage() : (isLastActionPublish ? "Chấm điểm thất bại" : "Lưu bản nháp thất bại");
-                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
-                    viewModel.resetGradeState();
-                    setGradeActionsEnabled(false);
-                    viewModel.loadSubmissions(assignmentId);
-                    break;
-                case IDLE:
-                    break;
+            if (state == null || binding == null || state.isIdle()) return;
+            binding.pbLoading.setVisibility(state.isLoading() ? View.VISIBLE : View.GONE);
+            if (state.isLoading()) {
+                setGradeActionsEnabled(false);
+                return;
             }
+            viewModel.resetGradeState();
+            if (state.isError()) {
+                viewModel.refreshAfterGradeError = true;
+                setGradeActionsEnabled(false);
+                showReviewMessage(R.string.grading_review_refreshing, false);
+                if (state.getMessage() != null) {
+                    Toast.makeText(requireContext(), state.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+                viewModel.loadSubmissions(assignmentId);
+                return;
+            }
+            viewModel.edits.clear(assignmentId, viewModel.gradingStudentId);
+            viewModel.refreshAfterGradeError = false;
+            showReviewMessage(0, false);
+            if (state.getData() != null && state.getData().getSubmissions() != null) {
+                applySubmissions(state.getData());
+                setGradeActionsEnabled(true);
+            } else {
+                setGradeActionsEnabled(false);
+                viewModel.loadSubmissions(assignmentId);
+            }
+            if (viewModel.publishesGrade) onGradePublishedSuccess();
+            else Toast.makeText(requireContext(), R.string.toast_draft_saved, Toast.LENGTH_SHORT).show();
         });
+    }
+
+    private void applySubmissions(AssignmentSubmissionListResponse data) {
+        String selected = submissions.isEmpty() ? studentId : submissions.get(currentIndex).getStudentId();
+        submissions = new ArrayList<>(data.getSubmissions());
+        currentIndex = indexOfStudent(submissions, selected, 0);
+        draftActionsSupported = data.isDraftActionsSupported() && !submissions.isEmpty();
+        if (!submissions.isEmpty()) displayStudent(currentIndex);
+    }
+
+    private static int indexOfStudent(List<SubmissionItem> items, String studentId, int fallback) {
+        for (int index = 0; index < items.size(); index++) {
+            if (java.util.Objects.equals(items.get(index).getStudentId(), studentId)) return index;
+        }
+        return fallback;
+    }
+
+    private void rememberInputs(boolean submitting) {
+        if (binding == null || submissions.isEmpty()) return;
+        String score = binding.etScore.getText().toString();
+        String feedback = binding.etFeedback.getText().toString();
+        if (submitting || !score.equals(renderedScore) || !feedback.equals(renderedFeedback)) {
+            viewModel.edits.put(assignmentId, submissions.get(currentIndex).getStudentId(), score, feedback);
+        }
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        rememberInputs(false);
+        if (!submissions.isEmpty()) {
+            outState.putString("gradingStudent", submissions.get(currentIndex).getStudentId());
+        }
+        super.onSaveInstanceState(outState);
     }
 
     private void displayStudent(int index) {
@@ -309,6 +352,14 @@ public class LecturerGradingFragment extends Fragment {
             binding.etFeedback.setText("");
         }
 
+        GradingEdits.Edit kept = viewModel.edits.get(assignmentId, item.getStudentId());
+        if (kept != null) {
+            binding.etScore.setText(kept.score);
+            binding.etFeedback.setText(kept.feedback);
+        }
+        renderedScore = binding.etScore.getText().toString();
+        renderedFeedback = binding.etFeedback.getText().toString();
+
         // Navigation buttons state
         binding.btnPrevStudent.setEnabled(index > 0);
         binding.btnNextStudent.setEnabled(index < submissions.size() - 1);
@@ -361,7 +412,7 @@ public class LecturerGradingFragment extends Fragment {
 
         GradeSubmissionRequest request = new GradeSubmissionRequest(score, feedback, false, "SAVE_DRAFT")
                 .withReviewVersions(item.getSubmissionVersion(), item.getDraftVersion(), null);
-        isLastActionPublish = false;
+        rememberInputs(true);
         viewModel.gradeSubmission(assignmentId, item.getStudentId(), request);
     }
 
@@ -391,7 +442,7 @@ public class LecturerGradingFragment extends Fragment {
         GradeSubmissionRequest request = new GradeSubmissionRequest(score, feedback, publishAll, publishAll ? "PUBLISH_ALL" : "PUBLISH_ONE")
                 .withReviewVersions(item.getSubmissionVersion(), publishAll ? null : item.getDraftVersion(),
                         publishAll ? item.getDraftBatchVersion() : null);
-        isLastActionPublish = true;
+        rememberInputs(true);
         viewModel.gradeSubmission(assignmentId, item.getStudentId(), request);
     }
 
@@ -402,6 +453,8 @@ public class LecturerGradingFragment extends Fragment {
         if (currentIndex < submissions.size() - 1) {
             currentIndex++;
             displayStudent(currentIndex);
+            var loading = viewModel.getSubmissionsState().getValue();
+            setGradeActionsEnabled(loading == null || !loading.isLoading());
         } else {
             NavHostFragment.findNavController(this).popBackStack();
         }
