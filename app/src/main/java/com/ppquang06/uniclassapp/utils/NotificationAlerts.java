@@ -16,7 +16,7 @@ import androidx.annotation.StringRes;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
-import com.ppquang06.uniclassapp.MainActivity;
+import com.ppquang06.uniclassapp.NotificationEntryActivity;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.ui.common.notifications.NotificationNavigation;
 import com.ppquang06.uniclassapp.ui.common.notifications.SystemNotificationNavigation;
@@ -87,7 +87,7 @@ final class NotificationAlerts {
         String displayTitle = !TextUtils.isEmpty(code) && !title.contains(code) ? "[" + code + "] " + title : title;
         String body = TextUtils.isEmpty(item.getBody()) ? title : item.getBody();
 
-        Intent intent = new Intent(context, MainActivity.class)
+        Intent intent = new Intent(context, NotificationEntryActivity.class)
                 .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .setData(Uri.fromParts(SystemNotificationNavigation.SCHEME, id, null));
         SystemNotificationNavigation.putRequest(intent, id, userScope);

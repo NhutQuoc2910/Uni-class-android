@@ -114,9 +114,14 @@ public class MainActivity extends AppCompatActivity {
         splashHandler.post(navigateRunnable);
     }
 
+    boolean acceptsNotificationRequests() {
+        return false;
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!acceptsNotificationRequests()) SystemNotificationNavigation.clearRequest(getIntent());
         askingLocalNetwork = savedInstanceState != null && savedInstanceState.getBoolean(ASKING_LAN);
         StoredFileDownloader.cleanExpired(this);
         EdgeToEdge.enable(this);
@@ -133,6 +138,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (!acceptsNotificationRequests()) SystemNotificationNavigation.clearRequest(intent);
         setIntent(intent);
         splashHandler.removeCallbacks(navigateRunnable);
         splashHandler.post(navigateRunnable);

@@ -8,6 +8,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.allOf;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
@@ -15,6 +16,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.UiAutomation;
 import android.service.notification.StatusBarNotification;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -34,6 +36,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.google.gson.Gson;
+import com.ppquang06.uniclassapp.MainActivity;
+import com.ppquang06.uniclassapp.NotificationEntryActivity;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.api.ApiClient;
 import com.ppquang06.uniclassapp.data.api.UserClassApiService;
@@ -204,6 +208,14 @@ public class NotificationNavigationDeviceTest {
         } finally {
             refresh.countDown();
         }
+    }
+
+    @Test
+    public void systemNotificationAndLauncherUseSeparateEntryPoints() throws Exception {
+        assertTrue(context.getPackageManager()
+                .getActivityInfo(new ComponentName(context, MainActivity.class), 0).exported);
+        assertFalse(context.getPackageManager()
+                .getActivityInfo(new ComponentName(context, NotificationEntryActivity.class), 0).exported);
     }
 
     @Test

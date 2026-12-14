@@ -39,14 +39,18 @@ public final class SystemNotificationNavigation {
         }
     }
 
-    public static void handleIntent(NavController nav, boolean lecturer, @Nullable Intent intent) {
-        Bundle request = readRequest(intent);
-        if (request == null) return;
-
+    public static void clearRequest(@Nullable Intent intent) {
+        if (intent == null) return;
         intent.removeExtra(NOTIFICATION_ID);
         intent.removeExtra(OWNER_ID);
         intent.removeExtra(LEGACY_ATTENDANCE);
         if (intent.getData() != null && SCHEME.equals(intent.getData().getScheme())) intent.setData(null);
+    }
+
+    public static void handleIntent(NavController nav, boolean lecturer, @Nullable Intent intent) {
+        Bundle request = readRequest(intent);
+        if (request == null) return;
+        clearRequest(intent);
 
         int destination = NotificationNavigation.notificationsDestination(lecturer);
         NavDestination current = nav.getCurrentDestination();
