@@ -14,7 +14,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.Manifest;
 import android.content.Context;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
@@ -75,6 +77,11 @@ public class LecturerAssignmentDeviceTest {
 
     @Before
     public void useLocalApiFixture() throws Exception {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                    .grantRuntimePermission(context.getPackageName(), Manifest.permission.POST_NOTIFICATIONS);
+        }
+
         String profile = "{\"id\":\"12345678-1234-1234-1234-123456789abc\","
                 + "\"fullName\":\"Giảng viên thử\",\"role\":\"ROLE_LECTURER\"}";
         OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
