@@ -16,6 +16,7 @@ import com.ppquang06.uniclassapp.data.model.response.CourseClassItem;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse;
 import com.ppquang06.uniclassapp.data.model.response.LiveAttendanceSessionResponse.AttendeeItem;
 import com.ppquang06.uniclassapp.ui.lecturer.attendance.AttendanceRoster;
+import com.ppquang06.uniclassapp.ui.lecturer.classes.LecturerClassStatisticsFragment;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -31,6 +32,33 @@ public class LecturerAttendanceAndStatsFlowTest {
     @Before
     public void setUp() {
         gson = new Gson();
+    }
+
+    @Test
+    public void statisticsSeparatesAttendanceOfCompletedLessonsFromSessionProgress() {
+        ClassStatisticsResponse stats = gson.fromJson(
+                "{\"attendanceRate\":80,\"plannedSessions\":10,\"completedAttendanceSessions\":5,"
+                        + "\"recordedAttendanceCount\":100,\"attendanceSummary\":{\"plannedLessonCount\":10,"
+                        + "\"completedLessonCount\":7,\"closedSessionCount\":5,\"presentCount\":80,"
+                        + "\"expectedCount\":140,\"rate\":57.1}}", ClassStatisticsResponse.class);
+
+        assertEquals("57,1%", LecturerClassStatisticsFragment.formatAttendanceRate(stats));
+        assertEquals(50, LecturerClassStatisticsFragment.sessionProgress(5, 10));
+        assertEquals(100, LecturerClassStatisticsFragment.sessionProgress(12, 10));
+        assertEquals(0, LecturerClassStatisticsFragment.sessionProgress(5, 0));
+    }
+
+    @Test
+    public void statisticsDoesNotTreatUnknownAttendanceAsZero() {
+        ClassStatisticsResponse legacy = gson.fromJson("{\"attendanceRate\":85}", ClassStatisticsResponse.class);
+        ClassStatisticsResponse beforeFirstLesson = gson.fromJson(
+                "{\"attendanceSummary\":{\"expectedCount\":0,\"rate\":null}}", ClassStatisticsResponse.class);
+        ClassStatisticsResponse noCheckIn = gson.fromJson(
+                "{\"attendanceSummary\":{\"expectedCount\":1,\"rate\":0}}", ClassStatisticsResponse.class);
+
+        assertEquals("—", LecturerClassStatisticsFragment.formatAttendanceRate(legacy));
+        assertEquals("—", LecturerClassStatisticsFragment.formatAttendanceRate(beforeFirstLesson));
+        assertEquals("0%", LecturerClassStatisticsFragment.formatAttendanceRate(noCheckIn));
     }
 
     @Test

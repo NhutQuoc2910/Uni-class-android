@@ -431,7 +431,7 @@
     <string name="create_class_success_title">Tạo lớp học thành công!</string>
     <string name="share_code_format">Mã tham gia lớp học %1$s: %2$s</string>
     <string name="share_code_subject">Tham gia lớp học trên UniClass</string>
-    <string name="class_statistics_title">Thống kê lớp học</string>
+    <string name="class_statistics_title">Thống kê điểm danh</string>
     <string name="btn_archive_confirm">Lưu trữ lớp</string>
     <string name="dialog_archive_class_msg">Bạn có chắc chắn muốn lưu trữ lớp học này không?</string>
     <string name="dialog_archive_class_title">Xác nhận lưu trữ</string>
@@ -755,4 +755,31 @@
     <string name="attendance_summary_warning_title">Cảnh báo chuyên cần</string>
     <string name="attendance_summary_warning_body">Tỷ lệ vắng đã ghi nhận (%1$s) vượt ngưỡng 20%%.</string>
 
+    <string name="stats_attendance_heading">Tỷ lệ chuyên cần</string>
+    <string name="stats_attendance_ratio">%1$d/%2$d lượt có mặt trong các buổi đã học</string>
+    <string name="stats_attendance_unknown">Chưa có số liệu chuyên cần</string>
+    <string name="stats_enrolled_count">%1$d sinh viên</string>
+    <string name="stats_lessons_and_enrollment">%1$d buổi đã học · %2$d sinh viên</string>
+    <string name="stats_session_progress_label">Phiên đã chốt / Tổng buổi theo lịch</string>
+    <string name="stats_session_progress_value">%1$d/%2$d</string>
+    <string name="stats_session_progress_no_plan">%1$d phiên đã chốt · Chưa có lịch</string>
+    <string name="stats_warning_heading">Cảnh báo vắng</string>
+    <string name="stats_warning_policy" formatted="false">Ngưỡng cảnh báo khi số buổi vắng đã ghi nhận vượt 20% số buổi theo lịch.</string>
+    <string name="stats_warning_count">%1$d sinh viên vượt ngưỡng</string>
+    <string name="stats_warning_no_schedule">Chưa xác định tổng số buổi theo lịch.</string>
+    <string name="stats_warning_no_members">Lớp chưa có sinh viên.</string>
+    <string name="stats_warning_no_attendance">Chưa có phiên điểm danh đã chốt.</string>
+    <string name="stats_warning_empty">Không có sinh viên vượt ngưỡng cảnh báo.</string>
+    <string name="stats_warning_student_code">MSSV %1$s</string>
+    <string name="stats_warning_absence_ratio">Vắng %1$d/%2$d buổi · %3$s</string>
+    <string name="stats_scores_heading">Phổ điểm</string>
+    <string name="stats_scores_empty">Chưa có điểm đã công bố.</string>
+    <string name="stats_average_value">Trung bình %1$s điểm</string>
+    <string name="stats_score_count">%1$d điểm đã công bố</string>
+    <string name="stats_score_bucket_label">Khoảng %1$s · %2$d điểm (%3$s)</string>
+    <string name="stats_loading">Đang tải thống kê…</string>
+    <string name="stats_load_error">Không thể tải thống kê lớp học.</string>
+    <string name="stats_refresh_error">Chưa thể cập nhật. Đang hiển thị số liệu đã tải trước đó.</string>
+    <string name="stats_missing_class">Thiếu thông tin lớp học.</string>
+    <string name="stats_no_data">Chưa có thống kê cho lớp này.</string>
 </resources>

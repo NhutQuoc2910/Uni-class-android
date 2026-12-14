@@ -2,48 +2,43 @@ package com.ppquang06.uniclassapp.ui.lecturer.classes;
 
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
 
-import com.google.android.material.card.MaterialCardView;
 import com.ppquang06.uniclassapp.R;
+import com.ppquang06.uniclassapp.data.model.response.AttendanceSummaryResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse;
-import com.ppquang06.uniclassapp.data.model.response.ClassStatisticsResponse.ScoreBucket;
 import com.ppquang06.uniclassapp.databinding.FragmentLecturerClassStatisticsBinding;
+import com.ppquang06.uniclassapp.databinding.ItemLecturerStatsScoreBucketBinding;
+import com.ppquang06.uniclassapp.databinding.ItemLecturerStatsWarningBinding;
 import com.ppquang06.uniclassapp.ui.common.UiState;
+import com.ppquang06.uniclassapp.utils.AttendanceSummaryFormatter;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.text.NumberFormat;
 import java.util.Locale;
 
 public class LecturerClassStatisticsFragment extends Fragment {
-
     private FragmentLecturerClassStatisticsBinding binding;
     private LecturerManagementViewModel viewModel;
-
+    private ClassStatisticsResponse renderedSnapshot;
     private String classId = "";
     private String classCode = "";
     private String className = "";
     private String semester = "";
 
-    @Nullable
+    @NonNull
     @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
         binding = FragmentLecturerClassStatisticsBinding.inflate(inflater, container, false);
         return binding.getRoot();
     }
@@ -51,9 +46,7 @@ public class LecturerClassStatisticsFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-
         viewModel = new ViewModelProvider(this).get(LecturerManagementViewModel.class);
-
         if (getArguments() != null) {
             classId = getArguments().getString("classId", "");
             classCode = getArguments().getString("classCode", "");
@@ -62,305 +55,205 @@ public class LecturerClassStatisticsFragment extends Fragment {
         }
 
         setupTopBar();
-        setupHeader();
-        setupSwipeRefresh();
-        observeViewModel();
+        renderHeader(null);
+        ViewCompat.setAccessibilityHeading(binding.tvStatsAttendanceHeading, true);
+        ViewCompat.setAccessibilityHeading(binding.tvStatsWarningHeading, true);
+        ViewCompat.setAccessibilityHeading(binding.tvStatsScoresHeading, true);
+
+        binding.swipeRefreshStats.setColorSchemeResources(R.color.color_primary);
+        binding.swipeRefreshStats.setOnRefreshListener(this::loadStatistics);
+        binding.btnRetryStats.setOnClickListener(v -> loadStatistics());
+        viewModel.getStatisticsState().observe(getViewLifecycleOwner(), this::render);
         loadStatistics();
     }
 
     private void setupTopBar() {
-        binding.topAppBar.tvTitle.setText(R.string.class_statistics_title);
-        binding.topAppBar.tvRoleBadge.setVisibility(View.GONE);
-        binding.topAppBar.ivAvatar.setVisibility(View.GONE);
-        binding.topAppBar.ivBack.setVisibility(View.VISIBLE);
-        binding.topAppBar.ivBack.setOnClickListener(v -> NavHostFragment.findNavController(this).popBackStack());
-    }
-
-    private void setupHeader() {
-        if (!TextUtils.isEmpty(className)) {
-            binding.tvStatClassName.setText(className);
-        } else {
-            binding.tvStatClassName.setText("Lớp học");
-        }
-
-        StringBuilder subtitle = new StringBuilder();
-        if (!TextUtils.isEmpty(classCode)) {
-            subtitle.append(classCode);
-        }
-        if (!TextUtils.isEmpty(semester)) {
-            if (subtitle.length() > 0) subtitle.append(" · ");
-            subtitle.append(semester);
-        }
-        if (subtitle.length() > 0) {
-            binding.tvStatClassCodeSemester.setText(subtitle.toString());
-        }
-    }
-
-    private void setupSwipeRefresh() {
-        binding.swipeRefreshStats.setColorSchemeResources(R.color.color_primary);
-        binding.swipeRefreshStats.setOnRefreshListener(this::loadStatistics);
-    }
-
-    private void observeViewModel() {
-        viewModel.getStatisticsState().observe(getViewLifecycleOwner(), state -> {
-            if (state == null || binding == null) return;
-            switch (state.getStatus()) {
-                case LOADING:
-                    if (!binding.swipeRefreshStats.isRefreshing()) {
-                        binding.pbLoadingStats.setVisibility(View.VISIBLE);
-                    }
-                    break;
-                case SUCCESS:
-                    binding.pbLoadingStats.setVisibility(View.GONE);
-                    binding.swipeRefreshStats.setRefreshing(false);
-                    bindData(state.getData());
-                    break;
-                case ERROR:
-                    binding.pbLoadingStats.setVisibility(View.GONE);
-                    binding.swipeRefreshStats.setRefreshing(false);
-                    String msg = (state.getMessage() != null && !state.getMessage().trim().isEmpty())
-                            ? state.getMessage() : "Không thể tải thống kê lớp học";
-                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
-                    break;
-                case IDLE:
-                    break;
-            }
-        });
+        var topBar = binding.topAppBar;
+        topBar.getRoot().getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        topBar.getRoot().setMinimumHeight(Math.round(getResources().getDisplayMetrics().density * 60));
+        topBar.tvTitle.setText(R.string.class_statistics_title);
+        topBar.tvTitle.setMaxLines(2);
+        topBar.tvRoleBadge.setVisibility(View.GONE);
+        topBar.ivAvatar.setVisibility(View.GONE);
+        topBar.flBrandLogo.setVisibility(View.GONE);
+        topBar.ivBack.setVisibility(View.VISIBLE);
+        int size = Math.round(getResources().getDisplayMetrics().density * 48);
+        topBar.ivBack.getLayoutParams().width = size;
+        topBar.ivBack.getLayoutParams().height = size;
+        topBar.ivBack.setOnClickListener(v -> NavHostFragment.findNavController(this).popBackStack());
     }
 
     private void loadStatistics() {
-        if (getContext() == null || binding == null) return;
-
         if (TextUtils.isEmpty(classId)) {
-            binding.pbLoadingStats.setVisibility(View.GONE);
             binding.swipeRefreshStats.setRefreshing(false);
-            Toast.makeText(requireContext(), "Thiếu thông tin lớp học", Toast.LENGTH_SHORT).show();
-            return;
+            showMessage(getString(R.string.stats_missing_class), false, false);
+        } else {
+            viewModel.loadClassStatistics(classId);
+        }
+    }
+
+    private void render(UiState<ClassStatisticsResponse> state) {
+        if (binding == null || state == null || state.isIdle()) return;
+        ClassStatisticsResponse data = state.getData();
+        boolean hasSnapshot = data != null;
+        binding.statsCards.setVisibility(hasSnapshot ? View.VISIBLE : View.GONE);
+        binding.swipeRefreshStats.setRefreshing(state.isLoading() && hasSnapshot);
+        if (hasSnapshot && data != renderedSnapshot) {
+            bindData(data);
+            renderedSnapshot = data;
         }
 
-        viewModel.loadClassStatistics(classId);
+        if (state.isLoading() && !hasSnapshot) {
+            showMessage(getString(R.string.stats_loading), true, false);
+        } else if (state.isError()) {
+            if (hasSnapshot) {
+                String message = getString(R.string.stats_refresh_error);
+                if (!TextUtils.isEmpty(state.getMessage())) {
+                    message += "\n" + state.getMessage();
+                }
+                showMessage(message, false, true);
+            } else {
+                showMessage(TextUtils.isEmpty(state.getMessage())
+                        ? getString(R.string.stats_load_error) : state.getMessage(), false, true);
+            }
+        } else if (state.isSuccess() && !hasSnapshot) {
+            showMessage(getString(R.string.stats_no_data), false, false);
+        } else {
+            binding.cardStatsMessage.setVisibility(View.GONE);
+        }
+    }
+
+    private void showMessage(String message, boolean loading, boolean retry) {
+        binding.cardStatsMessage.setVisibility(View.VISIBLE);
+        binding.tvStatsMessage.setText(message);
+        binding.pbLoadingStats.setVisibility(loading ? View.VISIBLE : View.GONE);
+        binding.btnRetryStats.setVisibility(retry ? View.VISIBLE : View.GONE);
+    }
+
+    private void renderHeader(@Nullable ClassStatisticsResponse data) {
+        if (data != null) {
+            if (!TextUtils.isEmpty(data.getClassName())) className = data.getClassName();
+            if (!TextUtils.isEmpty(data.getClassCode())) classCode = data.getClassCode();
+            if (!TextUtils.isEmpty(data.getSemester())) semester = data.getSemester();
+        }
+        binding.tvStatClassName.setText(className.isEmpty() ? getString(R.string.nav_classes) : className);
+        binding.tvStatClassCodeSemester.setText(classCode.isEmpty() ? semester
+                : semester.isEmpty() ? classCode : classCode + " · " + semester);
+        binding.tvStatClassCodeSemester.setVisibility(classCode.isEmpty() && semester.isEmpty() ? View.GONE : View.VISIBLE);
+        binding.tvStatClassStatus.setVisibility(data == null ? View.GONE : View.VISIBLE);
+        if (data != null) {
+            boolean archived = "ARCHIVED".equalsIgnoreCase(data.getStatus());
+            binding.tvStatClassStatus.setText(archived ? R.string.status_archived_pill : R.string.status_active_pill);
+            binding.tvStatClassStatus.setBackgroundResource(archived ? R.drawable.bg_pill_gray : R.drawable.bg_pill_green);
+            binding.tvStatClassStatus.setTextColor(requireContext().getColor(archived ? R.color.uc_text_secondary : R.color.color_success));
+        }
     }
 
     private void bindData(ClassStatisticsResponse data) {
-        if (data == null || binding == null) return;
-
-        if (!TextUtils.isEmpty(data.getClassName())) {
-            className = data.getClassName();
-            binding.tvStatClassName.setText(className);
-        }
-        if (!TextUtils.isEmpty(data.getClassCode())) {
-            classCode = data.getClassCode();
-            binding.tvStatClassCodeSemester.setText(classCode + (!TextUtils.isEmpty(data.getSemester()) ? " · " + data.getSemester() : ""));
-        }
-
-        // Status check
-        if ("ARCHIVED".equalsIgnoreCase(data.getStatus())) {
-            binding.tvStatClassStatus.setText(R.string.status_archived_pill);
-            binding.tvStatClassStatus.setBackgroundResource(R.drawable.bg_pill_gray);
-            binding.tvStatClassStatus.setTextColor(requireContext().getColor(R.color.uc_text_secondary));
-        } else {
-            binding.tvStatClassStatus.setText(R.string.status_active_pill);
-            binding.tvStatClassStatus.setBackgroundResource(R.drawable.bg_pill_green);
-            binding.tvStatClassStatus.setTextColor(requireContext().getColor(R.color.color_success));
-        }
-
-        // Metric Cards
-        int attendanceRate = data.getAttendanceRate();
-        binding.tvOverallAttendanceRate.setText(data.getRecordedAttendanceCount() > 0 ? attendanceRate + "%" : "—");
-
-        int warningCount = data.getWarningAbsentCount();
-        binding.tvWarningAbsentCount.setText(data.getPlannedSessions() > 0 && data.getRecordedAttendanceCount() > 0 ? String.valueOf(warningCount) : "—");
-
-        double avgScore = data.getAverageScore();
-        binding.tvAverageScore.setText(data.getScoredCount() > 0 ? String.format(Locale.US, "%.1f", avgScore) : "—");
-
-        // Attendance Overview
-        int planned = data.getPlannedSessions();
-        int completed = data.getCompletedAttendanceSessions();
-        int progress = planned > 0 ? (int) Math.min(100, Math.round(completed * 100.0 / planned)) : 0;
-        binding.progressAttendanceOverview.setProgress(progress);
-        binding.tvAttendanceOverviewPercent.setText(planned > 0 ? progress + "%" : "—");
-        binding.tvEnrolledSummary.setText("Đã điểm danh: " + completed + "/" + (planned > 0 ? planned : "chưa xác định") + " buổi · Sĩ số: " + data.getEnrolledCount());
-        binding.tvAttendancePolicy.setText(planned > 0
-                ? "Ngưỡng cảnh báo tham khảo: vắng quá 20% của " + planned + " buổi (từ " + (planned / 5 + 1) + " buổi). Kiểm tra quy chế của môn học trước khi xác định điều kiện dự thi."
-                : "Chưa có lịch học đầy đủ để tính ngưỡng vắng 20%. Vui lòng bổ sung lịch học.");
-
-        // Warning Students List
-        renderWarningStudents(data.getWarningStudents(), planned);
-        binding.tvNoWarningStudents.setText(planned <= 0 ? "Chưa xác định tổng số buổi học" : data.getRecordedAttendanceCount() <= 0 ? "Chưa có dữ liệu điểm danh" : "Không có sinh viên vượt ngưỡng cảnh báo");
-
-        // Score Distribution (6 buckets)
-        renderScoreDistribution(data.getScoreDistribution());
+        renderHeader(data);
+        AttendanceSummaryResponse summary = data.getAttendanceSummary();
+        bindOverview(data, summary);
+        renderWarningStudents(data, summary);
+        renderScoreDistribution(data);
     }
 
-    private void renderWarningStudents(List<ClassMemberItemResponse> warningStudents, int planned) {
-        if (binding == null) return;
+    private void bindOverview(ClassStatisticsResponse data, @Nullable AttendanceSummaryResponse summary) {
+        binding.tvOverallAttendanceRate.setText(formatAttendanceRate(data));
+        boolean knownCounts = summary != null && summary.getExpectedCount() != null && summary.getExpectedCount() > 0
+                && summary.getPresentCount() != null;
+        binding.tvAttendanceRatio.setText(knownCounts
+                ? getString(R.string.stats_attendance_ratio, summary.getPresentCount(), summary.getExpectedCount())
+                : getString(R.string.stats_attendance_unknown));
+        binding.tvEnrolledSummary.setText(summary != null && summary.getCompletedLessonCount() != null
+                ? getString(R.string.stats_lessons_and_enrollment, summary.getCompletedLessonCount(), data.getEnrolledCount())
+                : getString(R.string.stats_enrolled_count, data.getEnrolledCount()));
 
+        long planned = summary != null && summary.getPlannedLessonCount() != null
+                ? summary.getPlannedLessonCount() : data.getPlannedSessions();
+        long closed = summary != null && summary.getClosedSessionCount() != null
+                ? summary.getClosedSessionCount() : data.getCompletedAttendanceSessions();
+        binding.tvClosedSessionProgress.setText(planned > 0
+                ? getString(R.string.stats_session_progress_value, closed, planned)
+                : getString(R.string.stats_session_progress_no_plan, closed));
+        binding.progressAttendanceOverview.setVisibility(planned > 0 ? View.VISIBLE : View.GONE);
+        binding.progressAttendanceOverview.setProgress(sessionProgress(closed, planned));
+    }
+
+    private void renderWarningStudents(ClassStatisticsResponse data, @Nullable AttendanceSummaryResponse summary) {
         binding.layoutWarningStudentsList.removeAllViews();
-
-        if (warningStudents == null || warningStudents.isEmpty()) {
-            binding.tvNoWarningStudents.setVisibility(View.VISIBLE);
-            binding.layoutWarningStudentsList.setVisibility(View.GONE);
-            return;
+        if (summary != null && data.getWarningStudents() != null) {
+            for (ClassMemberItemResponse student : data.getWarningStudents()) {
+                AttendanceSummaryResponse attendance = student.getAttendanceSummary();
+                if (attendance != null && attendance.exceedsAbsenceThreshold()) addWarningRow(student, attendance);
+            }
         }
 
-        binding.tvNoWarningStudents.setVisibility(View.GONE);
-        binding.layoutWarningStudentsList.setVisibility(View.VISIBLE);
+        int warningCount = binding.layoutWarningStudentsList.getChildCount();
+        binding.tvWarningAbsentCount.setVisibility(warningCount > 0 ? View.VISIBLE : View.GONE);
+        binding.tvWarningAbsentCount.setText(getString(R.string.stats_warning_count, warningCount));
+        int emptyMessage;
+        if (summary == null || summary.getPlannedLessonCount() == null || summary.getPlannedLessonCount() <= 0) {
+            emptyMessage = R.string.stats_warning_no_schedule;
+        } else if (data.getEnrolledCount() <= 0) {
+            emptyMessage = R.string.stats_warning_no_members;
+        } else if (summary.getClosedSessionCount() == null || summary.getClosedSessionCount() <= 0) {
+            emptyMessage = R.string.stats_warning_no_attendance;
+        } else {
+            emptyMessage = R.string.stats_warning_empty;
+        }
+        binding.tvNoWarningStudents.setVisibility(warningCount == 0 ? View.VISIBLE : View.GONE);
+        binding.tvNoWarningStudents.setText(emptyMessage);
+    }
 
-        for (ClassMemberItemResponse student : warningStudents) {
-            View row = createWarningStudentRow(student, planned);
-            binding.layoutWarningStudentsList.addView(row);
+    private void addWarningRow(ClassMemberItemResponse student, AttendanceSummaryResponse attendance) {
+        var row = ItemLecturerStatsWarningBinding.inflate(getLayoutInflater(), binding.layoutWarningStudentsList, false);
+        row.tvWarningStudentName.setText(TextUtils.isEmpty(student.getFullName())
+                ? getString(R.string.role_badge_student) : student.getFullName());
+        row.tvWarningStudentCode.setVisibility(TextUtils.isEmpty(student.getStudentCode()) ? View.GONE : View.VISIBLE);
+        row.tvWarningStudentCode.setText(getString(R.string.stats_warning_student_code, student.getStudentCode()));
+        row.tvWarningStudentAbsence.setText(getString(R.string.stats_warning_absence_ratio,
+                attendance.getRecordedAbsentCount(), attendance.getPlannedExpectedCount(),
+                AttendanceSummaryFormatter.formatRate(attendance.getAbsenceRate())));
+        binding.layoutWarningStudentsList.addView(row.getRoot());
+    }
+
+    private void renderScoreDistribution(ClassStatisticsResponse data) {
+        binding.layoutScoreDistribution.removeAllViews();
+        boolean hasPublishedScores = data.getScoredCount() > 0;
+        binding.tvStatsScoresEmpty.setVisibility(hasPublishedScores ? View.GONE : View.VISIBLE);
+        binding.tvAverageScore.setVisibility(hasPublishedScores ? View.VISIBLE : View.GONE);
+        binding.tvScoredCount.setVisibility(hasPublishedScores ? View.VISIBLE : View.GONE);
+        if (!hasPublishedScores) return;
+
+        NumberFormat number = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
+        number.setMaximumFractionDigits(1);
+        binding.tvAverageScore.setText(getString(R.string.stats_average_value, number.format(data.getAverageScore())));
+        binding.tvScoredCount.setText(getString(R.string.stats_score_count, data.getScoredCount()));
+        if (data.getScoreDistribution() == null) return;
+
+        for (var bucket : data.getScoreDistribution()) {
+            if (bucket == null || TextUtils.isEmpty(bucket.getLabel())) continue;
+            var row = ItemLecturerStatsScoreBucketBinding.inflate(getLayoutInflater(), binding.layoutScoreDistribution, false);
+            row.tvScoreBucketLabel.setText(getString(R.string.stats_score_bucket_label, bucket.getLabel().replace('-', '–'),
+                    bucket.getCount(), AttendanceSummaryFormatter.formatRate((double) bucket.getPercentage())));
+            row.scoreBucketBar.setProgress(bucket.getPercentage());
+            binding.layoutScoreDistribution.addView(row.getRoot());
         }
     }
 
-    private View createWarningStudentRow(ClassMemberItemResponse student, int planned) {
-        MaterialCardView card = new MaterialCardView(requireContext());
-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cardParams.bottomMargin = dpToPx(8);
-        card.setLayoutParams(cardParams);
-        card.setCardBackgroundColor(requireContext().getColor(R.color.uc_surface_elevated));
-        card.setRadius(dpToPx(14));
-        card.setStrokeColor(requireContext().getColor(R.color.uc_border_card));
-        card.setStrokeWidth(dpToPx(1));
-        card.setCardElevation(0f);
-
-        LinearLayout root = new LinearLayout(requireContext());
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setGravity(Gravity.CENTER_VERTICAL);
-        root.setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(8));
-
-        // Initial Avatar
-        FrameLayout avatarFrame = new FrameLayout(requireContext());
-        avatarFrame.setLayoutParams(new LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)));
-        avatarFrame.setBackgroundResource(R.drawable.bg_circle_red_light);
-
-        TextView tvInitial = new TextView(requireContext());
-        tvInitial.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        tvInitial.setTextColor(requireContext().getColor(R.color.color_absence));
-        tvInitial.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tvInitial.setTypeface(null, android.graphics.Typeface.BOLD);
-        tvInitial.setText(!TextUtils.isEmpty(student.getAvatarInitial()) ? student.getAvatarInitial() : "SV");
-        avatarFrame.addView(tvInitial);
-        root.addView(avatarFrame);
-
-        // Name & Info
-        LinearLayout infoLayout = new LinearLayout(requireContext());
-        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        infoParams.leftMargin = dpToPx(10);
-        infoLayout.setLayoutParams(infoParams);
-        infoLayout.setOrientation(LinearLayout.VERTICAL);
-
-        TextView tvName = new TextView(requireContext());
-        tvName.setText(student.getFullName() != null ? student.getFullName() : "Sinh viên");
-        tvName.setTextColor(requireContext().getColor(R.color.uc_text_primary));
-        tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tvName.setTypeface(null, android.graphics.Typeface.BOLD);
-        infoLayout.addView(tvName);
-
-        TextView tvCode = new TextView(requireContext());
-        tvCode.setText("MSSV: " + (student.getStudentCode() != null ? student.getStudentCode() : ""));
-        tvCode.setTextColor(requireContext().getColor(R.color.uc_text_secondary));
-        tvCode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        infoLayout.addView(tvCode);
-
-        root.addView(infoLayout);
-
-        // Absence count pill
-        TextView tvAbsence = new TextView(requireContext());
-        tvAbsence.setBackgroundResource(R.drawable.bg_pill_red);
-        tvAbsence.setPadding(dpToPx(8), dpToPx(4), dpToPx(8), dpToPx(4));
-        int absentSessions = student.getAbsentSessions();
-        int totalSessions = planned;
-        int absenceRate = totalSessions > 0 ? (int) Math.round(absentSessions * 100.0 / totalSessions) : 0;
-        tvAbsence.setText("Vắng " + absentSessions + "/" + (totalSessions > 0 ? totalSessions : "—") + " buổi" + (totalSessions > 0 ? " (" + absenceRate + "%)" : ""));
-        tvAbsence.setTextColor(requireContext().getColor(R.color.color_error));
-        tvAbsence.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        tvAbsence.setTypeface(null, android.graphics.Typeface.BOLD);
-        root.addView(tvAbsence);
-
-        card.addView(root);
-        return card;
+    public static String formatAttendanceRate(ClassStatisticsResponse data) {
+        AttendanceSummaryResponse summary = data.getAttendanceSummary();
+        return AttendanceSummaryFormatter.formatRate(summary == null ? null : summary.getRate());
     }
 
-    private void renderScoreDistribution(List<ScoreBucket> distribution) {
-        if (binding == null) return;
-
-        // Default empty buckets if null
-        if (distribution == null || distribution.size() < 6) {
-            distribution = buildEmptyScoreBuckets();
-        }
-
-        int maxCount = 1;
-        for (ScoreBucket b : distribution) {
-            if (b.getCount() > maxCount) maxCount = b.getCount();
-        }
-
-        // Max visual bar height in pixels (100dp)
-        int maxBarPx = dpToPx(100);
-        int minBarPx = dpToPx(10);
-
-        // Bucket 0: 0-2
-        ScoreBucket b0 = distribution.get(0);
-        binding.tvScoreBar02Count.setText(String.valueOf(b0.getCount()));
-        binding.tvScoreBar02Percent.setText(b0.getPercentage() + "%");
-        setBarHeight(binding.viewScoreBar02Fill, minBarPx + (int) ((maxBarPx - minBarPx) * ((float) b0.getCount() / maxCount)));
-
-        // Bucket 1: 2-4
-        ScoreBucket b1 = distribution.get(1);
-        binding.tvScoreBar24Count.setText(String.valueOf(b1.getCount()));
-        binding.tvScoreBar24Percent.setText(b1.getPercentage() + "%");
-        setBarHeight(binding.viewScoreBar24Fill, minBarPx + (int) ((maxBarPx - minBarPx) * ((float) b1.getCount() / maxCount)));
-
-        // Bucket 2: 4-6
-        ScoreBucket b2 = distribution.get(2);
-        binding.tvScoreBar46Count.setText(String.valueOf(b2.getCount()));
-        binding.tvScoreBar46Percent.setText(b2.getPercentage() + "%");
-        setBarHeight(binding.viewScoreBar46Fill, minBarPx + (int) ((maxBarPx - minBarPx) * ((float) b2.getCount() / maxCount)));
-
-        // Bucket 3: 6-8
-        ScoreBucket b3 = distribution.get(3);
-        binding.tvScoreBar68Count.setText(String.valueOf(b3.getCount()));
-        binding.tvScoreBar68Percent.setText(b3.getPercentage() + "%");
-        setBarHeight(binding.viewScoreBar68Fill, minBarPx + (int) ((maxBarPx - minBarPx) * ((float) b3.getCount() / maxCount)));
-
-        // Bucket 4: 8-9
-        ScoreBucket b4 = distribution.get(4);
-        binding.tvScoreBar89Count.setText(String.valueOf(b4.getCount()));
-        binding.tvScoreBar89Percent.setText(b4.getPercentage() + "%");
-        setBarHeight(binding.viewScoreBar89Fill, minBarPx + (int) ((maxBarPx - minBarPx) * ((float) b4.getCount() / maxCount)));
-
-        // Bucket 5: 9-10
-        ScoreBucket b5 = distribution.get(5);
-        binding.tvScoreBar910Count.setText(String.valueOf(b5.getCount()));
-        binding.tvScoreBar910Percent.setText(b5.getPercentage() + "%");
-        setBarHeight(binding.viewScoreBar910Fill, minBarPx + (int) ((maxBarPx - minBarPx) * ((float) b5.getCount() / maxCount)));
-    }
-
-    private void setBarHeight(View barView, int heightPx) {
-        ViewGroup.LayoutParams lp = barView.getLayoutParams();
-        lp.height = Math.max(dpToPx(8), heightPx);
-        barView.setLayoutParams(lp);
-    }
-
-    private int dpToPx(float dp) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, getResources().getDisplayMetrics());
-    }
-
-    private List<ScoreBucket> buildEmptyScoreBuckets() {
-        List<ScoreBucket> list = new ArrayList<>();
-        list.add(new ScoreBucket("0–2", 0, 0));
-        list.add(new ScoreBucket("2–4", 0, 0));
-        list.add(new ScoreBucket("4–6", 0, 0));
-        list.add(new ScoreBucket("6–8", 0, 0));
-        list.add(new ScoreBucket("8–9", 0, 0));
-        list.add(new ScoreBucket("9–10", 0, 0));
-        return list;
+    public static int sessionProgress(long closed, long planned) {
+        return planned > 0 ? (int) Math.min(100, Math.round(closed * 100.0 / planned)) : 0;
     }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        renderedSnapshot = null;
         binding = null;
     }
 }

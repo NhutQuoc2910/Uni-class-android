@@ -8,6 +8,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.ApiResponse;
 import com.ppquang06.uniclassapp.data.model.request.AddClassStudentRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateClassScheduleRequest;
@@ -267,10 +268,12 @@ public class LecturerManagementViewModel extends BaseViewModel {
     }
 
     public void loadClassStatistics(@NonNull String classId) {
+        if (statisticsState.getValue().isLoading()) return;
         executeCall(
                 classRepository.getClassStatistics(classId),
                 statisticsState,
-                "Không thể tải thống kê lớp học"
+                getApplication().getString(R.string.stats_load_error),
+                true
         );
     }
 
