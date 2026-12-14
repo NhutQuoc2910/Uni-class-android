@@ -24,37 +24,19 @@
             android:paddingHorizontal="@dimen/space_16"
             android:paddingVertical="@dimen/space_16">
 
-            <!-- Student Switcher Bento Hero Card -->
             <LinearLayout
                 android:id="@+id/cardStudentSwitcherHero"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_unified_bento_hero"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
+                android:orientation="vertical"
                 android:padding="@dimen/space_12">
 
-                <!-- Previous Student Button -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnPrevStudent"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/btn_prev_student"
-                    android:textColor="#C5BAC4"
-                    android:textSize="13sp"
-                    app:icon="@drawable/ic_chevron_left"
-                    app:iconGravity="textStart"
-                    app:iconTint="#C5BAC4" />
-
-                <!-- Student Center Info -->
                 <LinearLayout
-                    android:id="@+id/layoutStudentCenter"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
                     <FrameLayout
                         android:layout_width="40dp"
@@ -66,79 +48,89 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_gravity="center"
+                            android:importantForAccessibility="no"
                             android:textColor="#FFFFFF"
                             android:textSize="15sp"
                             android:textStyle="bold"
                             tools:text="NA" />
                     </FrameLayout>
 
-                    <TextView
-                        android:id="@+id/tvStudentName"
-                        style="@style/TextAppearance.EduLens.Subtitle"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_4"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textColor="#FFFFFF"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        tools:text="Nguyễn Văn An" />
+                        android:layout_marginStart="@dimen/space_12"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
-                    <!-- Semantic View ID alias for tvCurrentStudentName -->
-                    <TextView
-                        android:id="@+id/tvCurrentStudentName"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/tvStudentName"
+                            style="@style/TextAppearance.EduLens.Subtitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="3"
+                            android:textColor="#FFFFFF"
+                            android:textSize="16sp"
+                            android:textStyle="bold"
+                            tools:text="Nguyễn Hoàng Minh Phương" />
 
-                    <TextView
-                        android:id="@+id/tvStudentCode"
-                        style="@style/TextAppearance.EduLens.Caption"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="#CCD0CF"
-                        android:textSize="13sp"
-                        tools:text="MSSV: 21520001" />
+                        <TextView
+                            android:id="@+id/tvStudentCode"
+                            style="@style/TextAppearance.EduLens.Caption"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="#CCD0CF"
+                            android:textSize="13sp"
+                            tools:text="MSSV: SV2602000" />
+                    </LinearLayout>
 
-                    <!-- Semantic View ID alias for tvCurrentStudentCode -->
-                    <TextView
-                        android:id="@+id/tvCurrentStudentCode"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:visibility="gone" />
-
-                    <!-- Student position indicator in grading queue -->
                     <TextView
                         android:id="@+id/tvStudentPositionIndicator"
                         style="@style/TextAppearance.EduLens.Caption"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:textColor="#9BA8AB"
+                        android:layout_marginStart="@dimen/space_8"
+                        android:textColor="#CCD0CF"
                         android:textSize="12sp"
                         tools:text="1 / 45" />
-
-                    <TextView
-                        android:id="@+id/tvCurrentStudentInfo"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:visibility="gone"
-                        tools:text="Nguyễn Văn An - 21520001" />
                 </LinearLayout>
 
-                <!-- Next Student Button -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnNextStudent"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/btn_next_student"
-                    android:textColor="#C5BAC4"
-                    android:textSize="13sp"
-                    app:icon="@drawable/ic_chevron_right"
-                    app:iconGravity="textEnd"
-                    app:iconTint="#C5BAC4" />
+                    android:layout_marginTop="@dimen/space_4"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPrevStudent"
+                        style="@style/Widget.MaterialComponents.Button.TextButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:contentDescription="@string/btn_prev_student"
+                        android:minHeight="48dp"
+                        android:text="@string/grading_prev_student_short"
+                        android:textAllCaps="false"
+                        android:textColor="#CCD0CF"
+                        app:icon="@drawable/ic_chevron_left"
+                        app:iconGravity="textStart"
+                        app:iconTint="#CCD0CF" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnNextStudent"
+                        style="@style/Widget.MaterialComponents.Button.TextButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:contentDescription="@string/btn_next_student"
+                        android:minHeight="48dp"
+                        android:text="@string/grading_next_student_short"
+                        android:textAllCaps="false"
+                        android:textColor="#CCD0CF"
+                        app:icon="@drawable/ic_chevron_right"
+                        app:iconGravity="textEnd"
+                        app:iconTint="#CCD0CF" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Grading Progress Bar Surface Card -->

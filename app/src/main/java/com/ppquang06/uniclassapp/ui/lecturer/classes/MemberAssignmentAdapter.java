@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.ppquang06.uniclassapp.R;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
 import com.ppquang06.uniclassapp.databinding.ItemMemberAssignmentRowBinding;
+import com.ppquang06.uniclassapp.ui.common.UiBadgeHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,12 +62,14 @@ public class MemberAssignmentAdapter extends RecyclerView.Adapter<MemberAssignme
             binding.tvAssignmentTitle.setText(item.getTitle() != null ? item.getTitle() : "Bài tập");
 
             StringBuilder subtitle = new StringBuilder();
-            if (item.getDeadline() != null && !item.getDeadline().isEmpty()) {
-                subtitle.append("Hạn: ").append(item.getDeadline());
+            String deadline = UiBadgeHelper.formatIsoDateShort(item.getDeadline());
+            String submittedAt = UiBadgeHelper.formatIsoDateShort(item.getSubmittedAt());
+            if (!deadline.isEmpty()) {
+                subtitle.append(context.getString(R.string.member_assignment_deadline, deadline));
             }
-            if (item.isSubmitted() && item.getSubmittedAt() != null && !item.getSubmittedAt().isEmpty()) {
-                if (subtitle.length() > 0) subtitle.append(" · ");
-                subtitle.append("Nộp: ").append(item.getSubmittedAt());
+            if (item.isSubmitted() && !submittedAt.isEmpty()) {
+                if (subtitle.length() > 0) subtitle.append('\n');
+                subtitle.append(context.getString(R.string.member_assignment_submitted_at, submittedAt));
             }
             binding.tvAssignmentSubtitle.setText(subtitle.toString());
 

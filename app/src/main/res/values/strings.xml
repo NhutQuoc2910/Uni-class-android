@@ -269,7 +269,14 @@
     <string name="btn_create_class">Tạo lớp mới</string>
     <string name="label_assignment_title">Tiêu đề bài tập</string>
     <string name="label_assignment_description">Mô tả bài tập</string>
-    <string name="label_attachment_url">Đường dẫn tệp đính kèm (nếu có)</string>
+    <string name="label_attachment_url">Liên kết đính kèm</string>
+    <string name="assignment_pick_attachment">Chọn tệp đính kèm</string>
+    <string name="assignment_attach_link">Thêm liên kết</string>
+    <string name="assignment_remove_attachment">Bỏ tệp</string>
+    <string name="assignment_attachment_file">Tệp đính kèm</string>
+    <string name="assignment_attachment_filename">Đã đính kèm: %1$s</string>
+    <string name="assignment_attachment_uploaded">Tải tệp đính kèm thành công</string>
+    <string name="assignment_attachment_upload_failed">Tải tệp đính kèm thất bại</string>
     <string name="label_max_score">Thang điểm</string>
     <string name="switch_notify_students">Gửi thông báo tới sinh viên</string>
     <string name="desc_notify_students">Thông báo cho toàn bộ sinh viên trong lớp</string>
@@ -292,7 +299,9 @@
     <string name="label_room">Phòng học</string>
     <string name="btn_submit_create_class">Tạo lớp học</string>
     <string name="btn_prev_student">Sinh viên trước</string>
-    <string name="btn_next_student">Sinh viên tiếp</string>
+    <string name="btn_next_student">Sinh viên tiếp theo</string>
+    <string name="grading_prev_student_short">Trước</string>
+    <string name="grading_next_student_short">Tiếp</string>
     <string name="submitted_file_title">Tệp bài nộp</string>
     <string name="btn_open_file">Mở tệp</string>
     <string name="label_score">Điểm số</string>
@@ -354,6 +363,9 @@
     <string name="assignment_detail_title">Chi tiết bài tập</string>
     <string name="assignment_submit_success">Nộp bài tập thành công!</string>
     <string name="assignment_due_prefix">Hạn nộp: %s</string>
+    <string name="assignment_submission_time_prefix">Nộp lúc: %1$s</string>
+    <string name="member_assignment_deadline">Hạn: %1$s</string>
+    <string name="member_assignment_submitted_at">Nộp: %1$s</string>
     <string name="assignment_warning_overdue">Bài tập này đã quá hạn nộp!</string>
     <string name="assignment_warning_due_soon">Sắp hết hạn nộp bài!</string>
     <string name="assignment_submitted_at_prefix">Đã nộp vào lúc: %s</string>
@@ -397,6 +409,7 @@
     <string name="create_assignment_title">Tạo bài tập mới</string>
     <string name="label_due_date">Hạn nộp bài</string>
     <string name="label_due_time">Giờ hạn nộp</string>
+    <string name="assignment_due_time_short">Giờ</string>
     <string name="toast_create_assignment_success">Tạo bài tập thành công!</string>
     <string name="err_empty_assignment_title">Vui lòng nhập tiêu đề bài tập</string>
     <string name="err_empty_due_date">Vui lòng chọn hạn nộp bài</string>

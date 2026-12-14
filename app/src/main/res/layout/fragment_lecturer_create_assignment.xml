@@ -124,7 +124,8 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_12"
                     android:minHeight="@dimen/button_height_md"
-                    android:text="Chọn tệp đính kèm bài tập"
+                    android:text="@string/assignment_pick_attachment"
+                    android:textAllCaps="false"
                     android:textColor="@color/uc_text_primary"
                     app:backgroundTint="@color/uc_surface_elevated"
                     app:cornerRadius="@dimen/radius_sm"
@@ -133,7 +134,25 @@
                     app:iconTint="@color/uc_text_primary"
                     app:strokeColor="@color/uc_border_card" />
 
-                <!-- Đường dẫn tệp đính kèm -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAddAttachmentLink"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/assignment_attach_link"
+                    android:textAllCaps="false" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRemoveAssignmentFile"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/assignment_remove_attachment"
+                    android:textAllCaps="false"
+                    android:visibility="gone" />
+
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilAttachmentUrl"
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
@@ -141,9 +160,8 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_8"
                     android:hint="@string/label_attachment_url"
-                    app:boxStrokeColor="@color/color_primary"
-                    app:startIconDrawable="@drawable/ic_download"
-                    app:startIconTint="@color/uc_text_secondary">
+                    android:visibility="gone"
+                    app:boxStrokeColor="@color/color_primary">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etAttachmentUrl"
@@ -153,8 +171,8 @@
                         android:textColor="@color/uc_text_primary" />
                 </com.google.android.material.textfield.TextInputLayout>
 
-                <!-- Row for Due Date & Due Time -->
                 <LinearLayout
+                    android:id="@+id/layoutDeadlineFields"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_12"
@@ -167,9 +185,10 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="@dimen/space_8"
-                        android:layout_weight="1"
+                        android:layout_weight="1.2"
                         android:hint="@string/label_due_date"
                         app:boxStrokeColor="@color/color_primary"
+                        app:endIconContentDescription="@string/label_due_date"
                         app:endIconDrawable="@drawable/ic_calendar_check"
                         app:endIconMode="custom"
                         app:endIconTint="@color/color_primary">
@@ -182,7 +201,9 @@
                             android:cursorVisible="false"
                             android:focusable="false"
                             android:inputType="none"
-                            android:textColor="@color/uc_text_primary" />
+                            android:paddingStart="@dimen/space_12"
+                            android:textColor="@color/uc_text_primary"
+                            android:textSize="14sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <!-- Giờ hạn nộp -->
@@ -191,10 +212,10 @@
                         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/space_8"
-                        android:layout_weight="1"
-                        android:hint="@string/label_due_time"
+                        android:layout_weight="0.8"
+                        android:hint="@string/assignment_due_time_short"
                         app:boxStrokeColor="@color/color_primary"
+                        app:endIconContentDescription="@string/label_due_time"
                         app:endIconDrawable="@drawable/ic_clock"
                         app:endIconMode="custom"
                         app:endIconTint="@color/color_primary">
@@ -207,8 +228,10 @@
                             android:cursorVisible="false"
                             android:focusable="false"
                             android:inputType="none"
+                            android:paddingStart="@dimen/space_12"
                             android:text="23:59"
-                            android:textColor="@color/uc_text_primary" />
+                            android:textColor="@color/uc_text_primary"
+                            android:textSize="14sp" />
                     </com.google.android.material.textfield.TextInputLayout>
                 </LinearLayout>
 
