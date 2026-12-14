@@ -9,11 +9,13 @@ public class ChangePasswordRequest {
     @SerializedName("newPassword")
     private String newPassword;
 
-    public ChangePasswordRequest() {}
+    @SerializedName("otpCode")
+    private final String otpCode;
 
-    public ChangePasswordRequest(String currentPassword, String newPassword) {
+    public ChangePasswordRequest(String currentPassword, String newPassword, String otpCode) {
         this.currentPassword = currentPassword;
         this.newPassword = newPassword;
+        this.otpCode = otpCode;
     }
 
     public String getCurrentPassword() {

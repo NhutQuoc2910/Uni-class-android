@@ -158,10 +158,16 @@
     <string name="change_pass_new_hint">Mật khẩu mới</string>
     <string name="change_pass_confirm_hint">Xác nhận mật khẩu mới</string>
     <string name="change_pass_btn_submit">Cập nhật mật khẩu</string>
+    <string name="change_pass_otp_send">Gửi mã OTP</string>
+    <string name="change_pass_otp_sent">Mã xác thực đã được gửi đến %1$s.</string>
+    <string name="change_pass_otp_expired">Mã xác thực không còn hiệu lực. Vui lòng yêu cầu mã mới.</string>
+    <string name="change_pass_otp_error_send">Không thể gửi mã xác thực. Vui lòng thử lại.</string>
+    <string name="change_pass_otp_error_format">Vui lòng nhập mã OTP gồm 6 chữ số.</string>
     <string name="change_pass_success">Đổi mật khẩu thành công!</string>
     <string name="change_pass_error_generic">Không thể đổi mật khẩu, vui lòng thử lại</string>
     <string name="change_pass_error_current_empty">Vui lòng nhập mật khẩu hiện tại</string>
     <string name="change_pass_error_new_short">Mật khẩu mới phải có ít nhất 8 ký tự</string>
+    <string name="change_pass_error_new_format">Mật khẩu phải từ 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt</string>
     <string name="change_pass_error_same_as_old">Mật khẩu mới không được trùng mật khẩu cũ</string>
     <string name="change_pass_error_confirm_mismatch">Mật khẩu xác nhận không trùng khớp</string>
 

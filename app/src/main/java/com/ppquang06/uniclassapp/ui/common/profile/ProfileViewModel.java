@@ -7,7 +7,9 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.ppquang06.uniclassapp.data.model.request.ChangePasswordRequest;
+import com.ppquang06.uniclassapp.data.model.request.RequestChangePasswordOtpRequest;
 import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
+import com.ppquang06.uniclassapp.data.model.response.ChangePasswordOtpResponse;
 import com.ppquang06.uniclassapp.data.model.response.FileUploadResponse;
 import com.ppquang06.uniclassapp.data.model.response.UserResponse;
 import com.ppquang06.uniclassapp.data.repository.UserRepository;
@@ -27,6 +29,7 @@ public class ProfileViewModel extends BaseViewModel {
 
     private final MutableLiveData<UiState<UserResponse>> profileState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<UserResponse>> updateProfileState = new MutableLiveData<>(UiState.idle());
+    private final MutableLiveData<UiState<ChangePasswordOtpResponse>> passwordOtpState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<Void>> changePasswordState = new MutableLiveData<>(UiState.idle());
     private final MutableLiveData<UiState<FileUploadResponse>> uploadAvatarState = new MutableLiveData<>(UiState.idle());
 
@@ -55,6 +58,10 @@ public class ProfileViewModel extends BaseViewModel {
         return changePasswordState;
     }
 
+    public LiveData<UiState<ChangePasswordOtpResponse>> getPasswordOtpState() {
+        return passwordOtpState;
+    }
+
     public LiveData<UiState<FileUploadResponse>> getUploadAvatarState() {
         return uploadAvatarState;
     }
@@ -79,16 +86,23 @@ public class ProfileViewModel extends BaseViewModel {
         );
     }
 
-    public void changePassword(String currentPassword, String newPassword) {
-        changePassword(new ChangePasswordRequest(currentPassword, newPassword));
+    public void requestPasswordOtp(@NonNull String currentPassword) {
+        if (isPasswordRequestPending() || currentPassword.isEmpty()) return;
+        executeCall(userRepository.requestPasswordOtp(new RequestChangePasswordOtpRequest(currentPassword)), passwordOtpState);
     }
 
-    public void changePassword(@NonNull ChangePasswordRequest request) {
-        executeCall(
-                userRepository.changePassword(request),
-                changePasswordState,
-                "Không thể đổi mật khẩu. Vui lòng thử lại."
-        );
+    public void changePassword(String currentPassword, String newPassword, String otpCode) {
+        if (isPasswordRequestPending() || !isValidPasswordOtp(otpCode)) return;
+        ChangePasswordRequest request = new ChangePasswordRequest(currentPassword, newPassword, otpCode);
+        executeCall(userRepository.changePassword(request), changePasswordState);
+    }
+
+    static boolean isValidPasswordOtp(String code) {
+        return code != null && code.matches("[0-9]{6}");
+    }
+
+    boolean isPasswordRequestPending() {
+        return passwordOtpState.getValue().isLoading() || changePasswordState.getValue().isLoading();
     }
 
     public void uploadAvatar(@NonNull MultipartBody.Part file) {
@@ -104,7 +118,9 @@ public class ProfileViewModel extends BaseViewModel {
         dispatchState(updateProfileState, UiState.idle());
     }
 
-    public void resetChangePasswordState() {
+    void closePasswordForm() {
+        cancelAllCalls();
+        dispatchState(passwordOtpState, UiState.idle());
         dispatchState(changePasswordState, UiState.idle());
     }
 

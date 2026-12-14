@@ -26,6 +26,7 @@ import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
 import com.ppquang06.uniclassapp.data.model.request.OpenAttendanceSessionRequest;
+import com.ppquang06.uniclassapp.data.model.request.RequestChangePasswordOtpRequest;
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
 import com.ppquang06.uniclassapp.data.model.request.UpdateAttendanceStatusRequest;
@@ -33,6 +34,7 @@ import com.ppquang06.uniclassapp.data.model.response.AssignmentDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
 import com.ppquang06.uniclassapp.data.model.response.AttendanceCheckInResponse;
+import com.ppquang06.uniclassapp.data.model.response.ChangePasswordOtpResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassGradesResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
@@ -251,6 +253,9 @@ public class RepositoryOfflineCachingTest {
 
         @Override
         public Call<ApiResponse<Void>> changePassword(ChangePasswordRequest request) { return null; }
+
+        @Override
+        public Call<ApiResponse<ChangePasswordOtpResponse>> requestPasswordOtp(RequestChangePasswordOtpRequest request) { return null; }
 
         @Override
         public Call<ApiResponse<HomeSummaryResponse>> getHomeSummary() { return homeSummaryCall; }

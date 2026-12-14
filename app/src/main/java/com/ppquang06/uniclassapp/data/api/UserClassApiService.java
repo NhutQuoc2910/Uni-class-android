@@ -10,6 +10,7 @@ import com.ppquang06.uniclassapp.data.model.request.CreateMaterialRequest;
 import com.ppquang06.uniclassapp.data.model.request.CreateScheduleExceptionRequest;
 import com.ppquang06.uniclassapp.data.model.request.GradeSubmissionRequest;
 import com.ppquang06.uniclassapp.data.model.request.OpenAttendanceSessionRequest;
+import com.ppquang06.uniclassapp.data.model.request.RequestChangePasswordOtpRequest;
 import com.ppquang06.uniclassapp.data.model.request.SubmitAssignmentRequest;
 import com.ppquang06.uniclassapp.data.model.request.UpdateProfileRequest;
 import com.ppquang06.uniclassapp.data.model.request.UpdateAttendanceStatusRequest;
@@ -17,6 +18,7 @@ import com.ppquang06.uniclassapp.data.model.response.AssignmentDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentItem;
 import com.ppquang06.uniclassapp.data.model.response.AssignmentSubmissionListResponse;
 import com.ppquang06.uniclassapp.data.model.response.AttendanceCheckInResponse;
+import com.ppquang06.uniclassapp.data.model.response.ChangePasswordOtpResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassDetailResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassGradesResponse;
 import com.ppquang06.uniclassapp.data.model.response.ClassMemberItemResponse;
@@ -57,6 +59,9 @@ public interface UserClassApiService {
 
     @PUT("users/me")
     Call<ApiResponse<UserResponse>> updateCurrentUser(@Body UpdateProfileRequest request);
+
+    @POST("users/me/password/otp")
+    Call<ApiResponse<ChangePasswordOtpResponse>> requestPasswordOtp(@Body RequestChangePasswordOtpRequest request);
 
     @PUT("users/me/password")
     Call<ApiResponse<Void>> changePassword(@Body ChangePasswordRequest request);
